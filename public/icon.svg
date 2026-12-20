@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#132217" />
+  <!-- Official KOJI SPACE 4-Quadrant Amber Mark (PDF p.1 App Icon) -->
+  <!-- Top-Left: /Time /Waktu & /Corner /Bulat -->
+  <path
+    d="M108 98H236C245 98 252 105 252 114V234C252 244.5 243.5 252 232 252C164 252 108 196 101 128C99.5 113 102 98 108 98Z"
+    fill="#E8751A"
+  />
+  <!-- Top-Right: /Leaf /Daun -->
+  <path
+    d="M266 234C264 148 318 98 400 98C408 98 412 102 412 110C412 192 362 248 278 246C270 246 266.3 242 266 234Z"
+    fill="#E8751A"
+  />
+  <!-- Bottom-Left: /Corner /Bulat -->
+  <path
+    d="M101 384C108 316 164 260 232 260C243.5 260 252 267.5 252 278V398C252 407 245 414 236 414H114C104 414 99.5 399 101 384Z"
+    fill="#E8751A"
+  />
+  <!-- Bottom-Right: /Space /Wadah Kopi -->
+  <rect x="260" y="260" width="152" height="154" rx="30" fill="#E8751A" />
+</svg>

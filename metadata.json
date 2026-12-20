@@ -1,0 +1,6 @@
+{
+  "name": "KOJI SPACE — Coffee & Hospitality",
+  "description": "KOJI SPACE — Take your Pleasure in your Leisure. Green Cozy Industrial Coffee Space in Perumahan Griya Shanta, Blok K No. 360, Mojolangu, Kec. Lowokwaru, Kota Malang, Jawa Timur 65142.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

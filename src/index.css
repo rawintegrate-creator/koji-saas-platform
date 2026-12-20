@@ -1,0 +1,244 @@
+@import "tailwindcss";
+@import "./styles/command-center.css";
+
+:root {
+  --koji-primary: #132217;
+  --koji-accent: #E8751A;
+  --koji-deep-forest: #132217;
+  --koji-forest-deep: #0B281D;
+  --koji-green: #153B2C;
+  --koji-bottle-green: #1C4B2C;
+  --koji-obsidian: #060907;
+  --koji-dark-surface: #0B0F0D;
+  --koji-black-tile: #0B0C0B;
+  --koji-amber: #E8751A;
+  --koji-amber-soft: #F5D388;
+  --koji-gold: #F59E0B;
+  --koji-cta: #F15A0A;
+  --koji-cta-hover: #D94D05;
+  --koji-cta-deep: #9E3702;
+  --koji-vermilion: #DC2610;
+  --koji-warm-white: #FAF9F5;
+  --koji-oat-cream: #F3ECDC;
+  --koji-cream-border: #E5DEC8;
+  --koji-tan: #D5B895;
+  --koji-card-bg: #FFFFFF;
+  --koji-text: #20231F;
+  --koji-text-strong: #141514;
+  --koji-border: #ECEAE2;
+  --koji-border-strong: #E5E3DC;
+  --koji-border-muted: #D6D3C9;
+  --koji-border-subtle: #EAE8E1;
+  --koji-surface-warm: #F3F2ED;
+  --koji-surface-muted: #F1F2EF;
+  --koji-sage: #E8EEE6;
+  --koji-sage-border: #DCE4D8;
+  --koji-sage-light: #F6F9F4;
+  --koji-blush: #F3C5BA;
+  --koji-success: #2E9D57;
+  --koji-success-soft: #A7F3D0;
+  --koji-pill-top: #132217;
+  --koji-pill-bottom: #E8751A;
+
+  --koji-radius-card: 20px;
+  --koji-radius-btn: 9999px;
+  --koji-font-scale: 1;
+  --koji-hero-scale: 1;
+  --koji-heading-weight: 700;
+  --koji-glass-blur: 16px;
+  --koji-scrim-opacity: 0.72;
+
+  --koji-font-display: "Plus Jakarta Sans", "Helvetica Neue", Helvetica, system-ui, sans-serif;
+  --koji-font-sans: "DM Sans", "Helvetica Neue", Helvetica, system-ui, sans-serif;
+  --koji-font-serif: "Playfair Display", Georgia, serif;
+  --koji-font-condensed: "Bebas Neue", "Oswald", Impact, sans-serif;
+}
+
+@theme {
+  --font-display: var(--koji-font-display);
+  --font-sans: var(--koji-font-sans);
+  --font-serif: var(--koji-font-serif);
+  --font-condensed: var(--koji-font-condensed);
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --color-koji-primary: var(--koji-primary);
+  --color-koji-accent: var(--koji-accent);
+  --color-koji-forest: var(--koji-deep-forest);
+  --color-koji-forest-deep: var(--koji-forest-deep);
+  --color-koji-green: var(--koji-green);
+  --color-koji-leaf: var(--koji-bottle-green);
+  --color-koji-obsidian: var(--koji-obsidian);
+  --color-koji-dark-surface: var(--koji-dark-surface);
+  --color-koji-black-tile: var(--koji-black-tile);
+  --color-koji-amber: var(--koji-amber);
+  --color-koji-amber-soft: var(--koji-amber-soft);
+  --color-koji-gold: var(--koji-gold);
+  --color-koji-cta: var(--koji-cta);
+  --color-koji-cta-hover: var(--koji-cta-hover);
+  --color-koji-cta-deep: var(--koji-cta-deep);
+  --color-koji-vermilion: var(--koji-vermilion);
+  --color-koji-canvas: var(--koji-warm-white);
+  --color-koji-cream: var(--koji-oat-cream);
+  --color-koji-cream-border: var(--koji-cream-border);
+  --color-koji-tan: var(--koji-tan);
+  --color-koji-card: var(--koji-card-bg);
+  --color-koji-ink: var(--koji-text);
+  --color-koji-ink-strong: var(--koji-text-strong);
+  --color-koji-border: var(--koji-border);
+  --color-koji-border-strong: var(--koji-border-strong);
+  --color-koji-border-muted: var(--koji-border-muted);
+  --color-koji-border-subtle: var(--koji-border-subtle);
+  --color-koji-surface-warm: var(--koji-surface-warm);
+  --color-koji-muted: var(--koji-surface-muted);
+  --color-koji-sage: var(--koji-sage);
+  --color-koji-sage-border: var(--koji-sage-border);
+  --color-koji-sage-light: var(--koji-sage-light);
+  --color-koji-blush: var(--koji-blush);
+  --color-koji-success: var(--koji-success);
+  --color-koji-success-soft: var(--koji-success-soft);
+
+  /* Legacy @theme aliases mapped cleanly to CSS vars */
+  --color-warm-white: var(--koji-warm-white);
+  --color-oat-cream: var(--koji-oat-cream);
+  --color-bottle-green: var(--koji-bottle-green);
+  --color-deep-forest: var(--koji-deep-forest);
+  --color-koji-orange: var(--koji-cta);
+  --color-soft-blush: var(--koji-blush);
+  --color-soft-sage: var(--koji-sage);
+  --color-light-gray: var(--koji-surface-muted);
+  --color-charcoal: var(--koji-text);
+}
+
+@layer base {
+  html {
+    font-size: calc(16px * var(--koji-font-scale, 1));
+    overflow-x: clip;
+  }
+
+  html,
+  body {
+    font-family: var(--koji-font-sans);
+    background-color: var(--koji-warm-white);
+    color: var(--koji-text);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: var(--koji-font-display);
+    text-wrap: balance;
+  }
+}
+
+@layer components {
+  .koji-card {
+    background-color: var(--koji-card-bg);
+    border-radius: var(--koji-radius-card);
+    border: 1px solid var(--koji-border);
+    box-shadow: 0 2px 14px color-mix(in srgb, var(--koji-deep-forest) 4%, transparent);
+  }
+
+  .glassmorphism {
+    @apply backdrop-blur-2xl bg-white/15 border border-white/20;
+  }
+
+  .ios-glass-chrome {
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.84) 0%,
+      rgba(241, 244, 247, 0.76) 55%,
+      rgba(227, 232, 238, 0.72) 100%
+    );
+    backdrop-filter: blur(20px) saturate(165%);
+    -webkit-backdrop-filter: blur(20px) saturate(165%);
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.9),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.45),
+      0 10px 28px rgba(19, 34, 23, 0.08);
+  }
+
+  .ios-glass-btn {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.85) 0%, rgba(235, 239, 244, 0.65) 100%);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      0 2px 8px rgba(19, 34, 23, 0.07);
+  }
+
+  .ios-glass-search {
+    background: rgba(255, 255, 255, 0.65);
+    border: 1px solid rgba(255, 255, 255, 0.72);
+    box-shadow:
+      inset 0 1px 3px rgba(19, 34, 23, 0.07),
+      0 1px 0 rgba(255, 255, 255, 0.7);
+  }
+}
+
+.font-serif {
+  font-family: var(--koji-font-serif);
+}
+
+.font-condensed {
+  font-family: var(--koji-font-condensed);
+}
+
+.koji-hero-title {
+  font-weight: var(--koji-heading-weight, 700);
+  transform-origin: left center;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.koji-cond {
+  font-family: var(--koji-font-condensed);
+  letter-spacing: 0.03em;
+}
+
+.koji-laurel {
+  width: 28px;
+  height: 48px;
+  color: currentColor;
+  flex-shrink: 0;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body * {
+    visibility: hidden;
+  }
+  #koji-print-root,
+  #koji-print-root * {
+    visibility: visible;
+  }
+  #koji-print-root {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    padding: 0;
+    margin: 0;
+  }
+}

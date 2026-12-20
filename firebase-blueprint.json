@@ -1,0 +1,95 @@
+{
+  "project": {
+    "projectId": "gen-lang-client-0652176200",
+    "databaseId": "ai-studio-stride-2151ea9d-ecf2-4d50-8408-7c09d00d7e16",
+    "bootstrapOwnerEmail": "adhibbagusnf009@gmail.com"
+  },
+  "collections": {
+    "products": {
+      "description": "Catalog items synced between Back Office and Storefront",
+      "requiredFields": ["id", "name", "category", "price", "description", "ingredients", "color", "badge", "featured3D", "available", "stock", "sortOrder", "updatedAt"]
+    },
+    "orders": {
+      "description": "Web QR, Delivery, and POS orders with payment, loyalty, COGS & inventory deduction tracking",
+      "subcollections": ["messages", "internalNotes"]
+    },
+    "storeConfig": {
+      "description": "Outlet metadata, Wi-Fi config, branches, geo-fence radius, and delivery links"
+    },
+    "admins": {
+      "description": "Staff RBAC directory keyed by UID or invite ID (owner, manager, barista, kasir, runner)"
+    },
+    "kojiPeople": {
+      "description": "Loyalty members, tier points, habit pass cycle progress, referral attribution"
+    },
+    "referralCodes": {
+      "description": "Non-PII referral code lookup index"
+    },
+    "qrTables": {
+      "description": "Floor table registry with area, branchId, capacity, and QR mapping"
+    },
+    "qrEntries": {
+      "description": "Multi-purpose QR entry points (public, wifi, table, campaign)"
+    },
+    "kojiRedemptions": {
+      "description": "Member loyalty vouchers and Habit Pass / Full Circle reward redemptions"
+    },
+    "warehouseItems": {
+      "description": "Raw material and packaging inventory with minStock and costPerUnit"
+    },
+    "recipes": {
+      "description": "Product Bill-of-Materials linking products to warehouseItems"
+    },
+    "inventoryLogs": {
+      "description": "Immutable stock movement ledger (in, out, adjustment, order_deduct, order_restore)"
+    },
+    "attendance": {
+      "description": "Geo-radius photo attendance records for staff clock_in / clock_out"
+    },
+    "growthConfig": {
+      "description": "Loyalty guardrail config, Full Circle merch stock, referral bonuses & budgets"
+    },
+    "habitCampaigns": {
+      "description": "Daypart habit pass campaigns (kopag-pass, daylight-pass, afterdark-pass)"
+    },
+    "daypartBundles": {
+      "description": "Combo bundles constrained by margin and daypart hours"
+    },
+    "habitVisits": {
+      "description": "Idempotent visit ledger per order and habit campaign"
+    },
+    "pointLedger": {
+      "description": "Immutable point balance transactions (earn, reserve, release, settle, reversal)"
+    },
+    "memberExceptions": {
+      "description": "Staff-requested manual point/visit exceptions requiring manager/owner approval"
+    },
+    "fullCircleClaims": {
+      "description": "Full Circle milestone reward and merch fulfillment records"
+    },
+    "referrals": {
+      "description": "Referral attribution and qualification ledger"
+    },
+    "crmAutomations": {
+      "description": "Automated CRM notification templates and frequency caps"
+    },
+    "crmLogs": {
+      "description": "CRM dispatch and suppression audit log"
+    },
+    "auditLogs": {
+      "description": "Security and financial guardrail audit trail"
+    },
+    "marketingCampaigns": {
+      "description": "Dynamic promotional campaigns with smart pairing rules"
+    },
+    "tableServiceRequests": {
+      "description": "Live guest/member table service calls (water, tissue, barista, bill, cleaning)"
+    },
+    "tableMoves": {
+      "description": "Append-only log of staff table reassignments"
+    },
+    "growthEvents": {
+      "description": "First-party QR scan, conversion, and engagement funnel telemetry"
+    }
+  }
+}

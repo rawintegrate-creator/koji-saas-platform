@@ -1,0 +1,1574 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Health check document for connection validation
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Core Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrapOwner() {
+      return isVerified() && (
+        request.auth.token.email == 'adhibbagusnf009@gmail.com' ||
+        request.auth.token.email == 'cultureterate@gmail.com'
+      );
+    }
+
+    function hasActiveStaffDoc() {
+      return exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true;
+    }
+
+    function staffRole() {
+      return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role;
+    }
+
+    function isOwner() {
+      return isBootstrapOwner() || (isVerified() && hasActiveStaffDoc() && staffRole() == 'owner');
+    }
+
+    function isManagerOrOwner() {
+      return isOwner() || (isVerified() && hasActiveStaffDoc() && staffRole() == 'manager');
+    }
+
+    function isStaff() {
+      return isBootstrapOwner() || (isVerified() && hasActiveStaffDoc());
+    }
+
+    // Validation Helpers
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'category', 'price', 'description', 'ingredients',
+          'color', 'badge', 'featured3D', 'available', 'stock', 'sortOrder', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'category', 'price', 'description', 'ingredients',
+          'color', 'badge', 'featured3D', 'available', 'stock', 'sortOrder',
+          'imageUrl', 'extraToppings', 'smartPairingIds', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id.size() <= 64
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.category is string && data.category in [
+          'Signature', 'Espresso', 'Kopi Susu', 'Manual Brew', 'Non-Coffee',
+          'Mocktails', 'Tea', 'Snack', 'Main Course', 'Beans 250g'
+        ]
+        && data.price is number && data.price >= 0 && data.price <= 10000000
+        && data.description is string && data.description.size() <= 300
+        && data.ingredients is string && data.ingredients.size() <= 240
+        && data.color is string && data.color.size() == 7 && data.color.matches('^#[0-9a-fA-F]{6}$')
+        && data.badge is string && data.badge.size() <= 32
+        && data.featured3D is bool
+        && data.available is bool
+        && data.stock is number && data.stock >= 0 && data.stock <= 100000
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500))
+        && (!('extraToppings' in data) || (data.extraToppings is list && data.extraToppings.size() <= 20))
+        && (!('smartPairingIds' in data) || (data.smartPairingIds is list && data.smartPairingIds.size() <= 20))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'orderNumber', 'userId', 'customerName', 'customerPhone', 'orderType',
+          'orderChannel', 'tableOrAddress', 'notes', 'items', 'subtotal', 'discount',
+          'total', 'paymentMethod', 'paymentStatus', 'paymentRef', 'memberId',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'orderNumber', 'userId', 'customerName', 'customerPhone', 'orderType',
+          'orderChannel', 'tableOrAddress', 'notes', 'items', 'subtotal', 'discount',
+          'total', 'paymentMethod', 'paymentStatus', 'paymentRef', 'memberId',
+          'status', 'posConfirmed', 'posConfirmedBy', 'posConfirmedAt',
+          'cashTendered', 'changeAmount', 'inventoryDeducted',
+          'promoKind', 'appliedVoucherId', 'appliedVoucherDiscount', 'tierDiscountApplied',
+          'bundleId', 'bundleDiscount', 'referralCodeUsed', 'memberQrVerified',
+          'earnedPoints', 'eligibleNetAmount', 'cogsAmount', 'rewardCostIdr',
+          'campaignCostIdr', 'habitCampaignId', 'loyaltySettled',
+          'refundReason', 'refundedBy', 'refundedAt', 'paymentExpiresAtMs', 'cancelReason',
+          'branchId', 'qrEntryId', 'qrType', 'qrSource', 'campaignId', 'visitorId', 'isGuestOrder',
+          'createdAt', 'updatedAt'
+        ])
+        && data.orderNumber is string && data.orderNumber.size() >= 1 && data.orderNumber.size() <= 32
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80
+        && data.customerPhone is string && data.customerPhone.size() <= 30
+        && data.orderType is string && data.orderType in ['Dine In', 'Takeaway', 'Delivery']
+        && data.orderChannel is string && data.orderChannel in [
+          'QR Meja', 'Takeaway Self', 'GrabFood', 'ShopeeFood', 'GoFood', 'Web Delivery', 'POS Kasir'
+        ]
+        && data.tableOrAddress is string && data.tableOrAddress.size() <= 180
+        && data.notes is string && data.notes.size() <= 250
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 30
+        && data.items[0] is map
+        && data.items[0].price is number && data.items[0].price >= 0 && data.items[0].price <= 10000000
+        && data.items[0].qty is number && data.items[0].qty >= 1 && data.items[0].qty <= 100
+        && data.items[0].name is string && data.items[0].name.size() >= 1 && data.items[0].name.size() <= 80
+        && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 100000000
+        && data.discount is number && data.discount >= 0 && data.discount <= 100000000
+        && data.total is number && data.total >= 0 && data.total <= 100000000
+        && data.total == (data.subtotal > data.discount ? data.subtotal - data.discount : 0)
+        && data.paymentMethod is string && data.paymentMethod in [
+          'QRIS', 'Tunai', 'Partner App', 'GoPay', 'ShopeePay', 'OVO',
+          'Virtual Account', 'Kartu Debit/Kredit', 'Bayar di Kasir'
+        ]
+        && data.paymentStatus is string && data.paymentStatus in [
+          'unpaid', 'waiting_payment', 'paid', 'refunded'
+        ]
+        && data.paymentRef is string && data.paymentRef.size() <= 64
+        && data.memberId is string && data.memberId.size() <= 128
+        && data.status is string && data.status in ['pending', 'preparing', 'ready', 'completed', 'cancelled']
+        && (!('posConfirmed' in data) || data.posConfirmed is bool)
+        && (!('posConfirmedBy' in data) || (data.posConfirmedBy is string && data.posConfirmedBy.size() <= 120))
+        && (!('posConfirmedAt' in data) || data.posConfirmedAt is timestamp || data.posConfirmedAt == null)
+        && (!('cashTendered' in data) || (data.cashTendered is number && data.cashTendered >= 0 && data.cashTendered <= 100000000))
+        && (!('changeAmount' in data) || (data.changeAmount is number && data.changeAmount >= 0 && data.changeAmount <= 100000000))
+        && (!('inventoryDeducted' in data) || data.inventoryDeducted is bool)
+        && (!('promoKind' in data) || (data.promoKind is string && data.promoKind in ['none', 'tier-perk', 'redemption', 'bundle']))
+        && (!('appliedVoucherId' in data) || (data.appliedVoucherId is string && data.appliedVoucherId.size() <= 128))
+        && (!('appliedVoucherDiscount' in data) || (data.appliedVoucherDiscount is number && data.appliedVoucherDiscount >= 0 && data.appliedVoucherDiscount <= 10000000))
+        && (!('tierDiscountApplied' in data) || (data.tierDiscountApplied is number && data.tierDiscountApplied >= 0 && data.tierDiscountApplied <= 10000000))
+        && (!('bundleId' in data) || (data.bundleId is string && data.bundleId.size() <= 64))
+        && (!('bundleDiscount' in data) || (data.bundleDiscount is number && data.bundleDiscount >= 0 && data.bundleDiscount <= 10000000))
+        && (!('referralCodeUsed' in data) || (data.referralCodeUsed is string && data.referralCodeUsed.size() <= 32))
+        && (!('memberQrVerified' in data) || data.memberQrVerified is bool)
+        && (!('earnedPoints' in data) || (data.earnedPoints is number && data.earnedPoints >= 0 && data.earnedPoints <= 1000000))
+        && (!('eligibleNetAmount' in data) || (data.eligibleNetAmount is number && data.eligibleNetAmount >= 0 && data.eligibleNetAmount <= 100000000))
+        && (!('cogsAmount' in data) || (data.cogsAmount is number && data.cogsAmount >= 0 && data.cogsAmount <= 100000000))
+        && (!('rewardCostIdr' in data) || (data.rewardCostIdr is number && data.rewardCostIdr >= 0 && data.rewardCostIdr <= 100000000))
+        && (!('campaignCostIdr' in data) || (data.campaignCostIdr is number && data.campaignCostIdr >= 0 && data.campaignCostIdr <= 100000000))
+        && (!('habitCampaignId' in data) || (data.habitCampaignId is string && data.habitCampaignId.size() <= 64))
+        && (!('loyaltySettled' in data) || data.loyaltySettled is bool)
+        && (!('refundReason' in data) || (data.refundReason is string && data.refundReason.size() <= 240))
+        && (!('refundedBy' in data) || (data.refundedBy is string && data.refundedBy.size() <= 120))
+        && (!('refundedAt' in data) || data.refundedAt is timestamp || data.refundedAt == null)
+        && (!('paymentExpiresAtMs' in data) || (data.paymentExpiresAtMs is number && data.paymentExpiresAtMs > 0))
+        && (!('cancelReason' in data) || (data.cancelReason is string && data.cancelReason.size() <= 240))
+        && (!('branchId' in data) || (data.branchId is string && data.branchId.size() <= 64))
+        && (!('qrEntryId' in data) || (data.qrEntryId is string && data.qrEntryId.size() <= 64))
+        && (!('qrType' in data) || (data.qrType is string && data.qrType in ['table', 'public', 'wifi', 'campaign', 'direct']))
+        && (!('qrSource' in data) || (data.qrSource is string && data.qrSource.size() <= 64))
+        && (!('campaignId' in data) || (data.campaignId is string && data.campaignId.size() <= 64))
+        && (!('visitorId' in data) || (data.visitorId is string && data.visitorId.size() <= 64))
+        && (!('isGuestOrder' in data) || data.isGuestOrder is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrderChatMessage(data) {
+      return data.keys().hasAll(['id', 'orderId', 'senderUid', 'senderName', 'senderRole', 'text', 'createdAt'])
+        && data.keys().hasOnly(['id', 'orderId', 'senderUid', 'senderName', 'senderRole', 'text', 'createdAt'])
+        && isValidId(data.id) && data.id.size() <= 64
+        && isValidId(data.orderId) && data.orderId.size() <= 128
+        && data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80
+        && data.senderRole is string && data.senderRole in ['customer', 'staff']
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    function isValidOrderInternalNote(data) {
+      return data.keys().hasAll(['id', 'orderId', 'senderUid', 'senderName', 'senderRole', 'text', 'createdAt'])
+        && data.keys().hasOnly(['id', 'orderId', 'senderUid', 'senderName', 'senderRole', 'text', 'createdAt'])
+        && isValidId(data.id) && data.id.size() <= 64
+        && isValidId(data.orderId) && data.orderId.size() <= 128
+        && data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80
+        && data.senderRole is string && data.senderRole in ['owner', 'manager', 'barista', 'kasir', 'runner']
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStoreConfig(data) {
+      return data.keys().hasAll([
+          'storeName', 'tagline', 'address', 'phone', 'email', 'openHours',
+          'isOpen', 'bundleDiscount', 'promoBanner', 'kojiListenNote',
+          'grabFoodUrl', 'shopeeFoodUrl', 'goFoodUrl', 'paymentGatewayName',
+          'qrisMerchantId', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'storeName', 'tagline', 'address', 'phone', 'email', 'openHours',
+          'isOpen', 'bundleDiscount', 'promoBanner', 'kojiListenNote',
+          'grabFoodUrl', 'shopeeFoodUrl', 'goFoodUrl', 'paymentGatewayName',
+          'qrisMerchantId', 'storeLat', 'storeLng', 'attendanceRadiusMeters',
+          'defaultBranchId', 'branches', 'wifiSsid', 'wifiPassword', 'wifiSecurity',
+          'wifiNote', 'wifiQrImageUrl', 'googleReviewUrl', 'instagramHandle', 'instagramUrl', 'facilities',
+          'heroVideoUrlMyKoji', 'heroVideoUrlLanding',
+          'updatedAt'
+        ])
+        && data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 60
+        && data.tagline is string && data.tagline.size() >= 1 && data.tagline.size() <= 120
+        && data.address is string && data.address.size() >= 1 && data.address.size() <= 200
+        && data.phone is string && data.phone.size() >= 1 && data.phone.size() <= 40
+        && data.email is string && data.email.size() >= 1 && data.email.size() <= 80
+        && data.openHours is string && data.openHours.size() >= 1 && data.openHours.size() <= 80
+        && data.isOpen is bool
+        && data.bundleDiscount is number && data.bundleDiscount >= 0 && data.bundleDiscount <= 1000000
+        && data.promoBanner is string && data.promoBanner.size() <= 160
+        && data.kojiListenNote is string && data.kojiListenNote.size() <= 180
+        && data.grabFoodUrl is string && data.grabFoodUrl.size() <= 240
+        && data.shopeeFoodUrl is string && data.shopeeFoodUrl.size() <= 240
+        && data.goFoodUrl is string && data.goFoodUrl.size() <= 240
+        && data.paymentGatewayName is string && data.paymentGatewayName.size() <= 60
+        && data.qrisMerchantId is string && data.qrisMerchantId.size() <= 80
+        && (!('storeLat' in data) || (data.storeLat is number && data.storeLat >= -90 && data.storeLat <= 90))
+        && (!('storeLng' in data) || (data.storeLng is number && data.storeLng >= -180 && data.storeLng <= 180))
+        && (!('attendanceRadiusMeters' in data) || (data.attendanceRadiusMeters is number && data.attendanceRadiusMeters >= 10 && data.attendanceRadiusMeters <= 5000))
+        && (!('defaultBranchId' in data) || (data.defaultBranchId is string && data.defaultBranchId.size() <= 64))
+        && (!('branches' in data) || (data.branches is list && data.branches.size() <= 20))
+        && (!('wifiSsid' in data) || (data.wifiSsid is string && data.wifiSsid.size() <= 64))
+        && (!('wifiPassword' in data) || (data.wifiPassword is string && data.wifiPassword.size() <= 64))
+        && (!('wifiSecurity' in data) || (data.wifiSecurity is string && data.wifiSecurity in ['WPA2', 'Open', 'Captive Portal']))
+        && (!('wifiNote' in data) || (data.wifiNote is string && data.wifiNote.size() <= 240))
+        && (!('wifiQrImageUrl' in data) || (data.wifiQrImageUrl is string && data.wifiQrImageUrl.size() <= 300))
+        && (!('googleReviewUrl' in data) || (data.googleReviewUrl is string && data.googleReviewUrl.size() <= 300))
+        && (!('instagramHandle' in data) || (data.instagramHandle is string && data.instagramHandle.size() <= 60))
+        && (!('instagramUrl' in data) || (data.instagramUrl is string && data.instagramUrl.size() <= 300))
+        && (!('facilities' in data) || (data.facilities is list && data.facilities.size() <= 20))
+        && (!('heroVideoUrlMyKoji' in data) || (data.heroVideoUrlMyKoji is string && data.heroVideoUrlMyKoji.size() <= 300))
+        && (!('heroVideoUrlLanding' in data) || (data.heroVideoUrlLanding is string && data.heroVideoUrlLanding.size() <= 300))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'name', 'role', 'area', 'active', 'createdAt'])
+        && data.keys().hasOnly(['email', 'name', 'role', 'area', 'active', 'createdAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.role is string && data.role in ['owner', 'manager', 'barista', 'kasir', 'runner']
+        && data.area is string && data.area.size() <= 60
+        && data.active is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidKojiMember(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'memberCode', 'name', 'phone', 'email',
+          'points', 'tier', 'totalOrders', 'totalSpent', 'joinedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'memberCode', 'name', 'phone', 'email',
+          'points', 'spendablePoints', 'pendingPoints', 'reservedPoints', 'lifetimeTierPoints',
+          'tier', 'totalOrders', 'totalSpent', 'qrNonce',
+          'referredByMemberId', 'referredByCode', 'referralQualified', 'referralAttributedAt', 'referralCount',
+          'habitProgress', 'fullCircleCompletedCount', 'digitalAchievements',
+          'firstPurchaseAt', 'lastPurchaseAt', 'marketingConsent', 'optedOut', 'lastCrmSentAtMs',
+          'joinedAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.userId is string && data.userId.size() <= 128
+        && data.memberCode is string && data.memberCode.size() >= 3 && data.memberCode.size() <= 24
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.phone is string && data.phone.size() <= 30
+        && data.email is string && data.email.size() <= 120
+        && data.points is number && data.points >= 0 && data.points <= 10000000
+        && (!('spendablePoints' in data) || (data.spendablePoints is number && data.spendablePoints >= 0 && data.spendablePoints <= 10000000))
+        && (!('pendingPoints' in data) || (data.pendingPoints is number && data.pendingPoints >= 0 && data.pendingPoints <= 10000000))
+        && (!('reservedPoints' in data) || (data.reservedPoints is number && data.reservedPoints >= 0 && data.reservedPoints <= 10000000))
+        && (!('lifetimeTierPoints' in data) || (data.lifetimeTierPoints is number && data.lifetimeTierPoints >= 0 && data.lifetimeTierPoints <= 100000000))
+        && data.tier is string && data.tier in ['Seed', 'Brew', 'Roast', 'Reserve']
+        && data.totalOrders is number && data.totalOrders >= 0 && data.totalOrders <= 1000000
+        && data.totalSpent is number && data.totalSpent >= 0 && data.totalSpent <= 1000000000
+        && (!('qrNonce' in data) || (data.qrNonce is string && data.qrNonce.size() <= 40))
+        && (!('referredByMemberId' in data) || (data.referredByMemberId is string && data.referredByMemberId.size() <= 128))
+        && (!('referredByCode' in data) || (data.referredByCode is string && data.referredByCode.size() <= 24))
+        && (!('referralQualified' in data) || data.referralQualified is bool)
+        && (!('referralAttributedAt' in data) || data.referralAttributedAt is timestamp || data.referralAttributedAt == null)
+        && (!('referralCount' in data) || (data.referralCount is number && data.referralCount >= 0 && data.referralCount <= 10000))
+        && (!('habitProgress' in data) || data.habitProgress is map)
+        && (!('fullCircleCompletedCount' in data) || (data.fullCircleCompletedCount is number && data.fullCircleCompletedCount >= 0 && data.fullCircleCompletedCount <= 1000))
+        && (!('digitalAchievements' in data) || (data.digitalAchievements is list && data.digitalAchievements.size() <= 30))
+        && (!('firstPurchaseAt' in data) || data.firstPurchaseAt is timestamp || data.firstPurchaseAt == null)
+        && (!('lastPurchaseAt' in data) || data.lastPurchaseAt is timestamp || data.lastPurchaseAt == null)
+        && (!('marketingConsent' in data) || data.marketingConsent is bool)
+        && (!('optedOut' in data) || data.optedOut is bool)
+        && (!('lastCrmSentAtMs' in data) || (data.lastCrmSentAtMs is number && data.lastCrmSentAtMs >= 0))
+        && data.joinedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReferralCodeLookup(data) {
+      return data.keys().hasAll([
+          'id', 'memberId', 'memberCode', 'ownerUid', 'displayName', 'referralCount', 'active', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'memberId', 'memberCode', 'ownerUid', 'displayName', 'referralCount', 'active', 'createdAt'
+        ])
+        && isValidId(data.id) && data.id.size() <= 24
+        && isValidId(data.memberId) && data.memberId.size() <= 128
+        && data.memberCode is string && data.memberCode.size() >= 3 && data.memberCode.size() <= 24
+        && data.ownerUid is string && data.ownerUid.size() <= 128
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.referralCount is number && data.referralCount >= 0 && data.referralCount <= 10000
+        && data.active is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidQrTable(data) {
+      return data.keys().hasAll(['id', 'tableCode', 'label', 'area', 'active', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'tableCode', 'label', 'area', 'branchId', 'capacity', 'active', 'updatedAt'])
+        && isValidId(data.id) && data.id.size() <= 64
+        && data.tableCode is string && data.tableCode.size() >= 1 && data.tableCode.size() <= 20
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 40
+        && data.area is string && data.area in ['Indoor AC', 'Outdoor Taman', 'Co-Working Bar', 'VIP Corner']
+        && (!('branchId' in data) || (data.branchId is string && data.branchId.size() <= 64))
+        && (!('capacity' in data) || (data.capacity is int && data.capacity >= 1 && data.capacity <= 20))
+        && data.active is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidKojiRedemption(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'memberId', 'rewardId', 'rewardTitle',
+          'pointsCost', 'discountAmount', 'status', 'orderId', 'orderNumber',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'memberId', 'rewardId', 'rewardTitle',
+          'pointsCost', 'discountAmount', 'status', 'orderId', 'orderNumber',
+          'sourceType', 'campaignId', 'rewardProductIds', 'rewardCostIdr', 'reservedAt', 'expiresAt',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id.size() <= 128
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && isValidId(data.memberId) && data.memberId.size() <= 128
+        && data.rewardTitle is string && data.rewardTitle.size() >= 1 && data.rewardTitle.size() <= 100
+        && data.pointsCost is number && data.pointsCost >= 0 && data.pointsCost <= 10000
+        && data.discountAmount is number && data.discountAmount >= 0 && data.discountAmount <= 1000000
+        && (
+          (data.rewardId == 'voucher-5k' && data.pointsCost == 25 && data.discountAmount == 5000) ||
+          (data.rewardId == 'voucher-12k' && data.pointsCost == 55 && data.discountAmount == 12000) ||
+          (data.rewardId == 'beans-15k' && data.pointsCost == 70 && data.discountAmount == 15000) ||
+          (data.rewardId == 'signature-25k' && data.pointsCost == 110 && data.discountAmount == 25000) ||
+          (data.rewardId in ['kopag-reward', 'daylight-reward', 'afterdark-reward', 'full-circle-reward'] && data.pointsCost == 0)
+        )
+        && data.status is string && data.status in ['available', 'reserved', 'applied', 'settled', 'cancelled', 'expired']
+        && data.orderId is string && data.orderId.size() <= 128
+        && data.orderNumber is string && data.orderNumber.size() <= 32
+        && (!('sourceType' in data) || (data.sourceType is string && data.sourceType in ['points', 'habit-pass', 'full-circle', 'referral']))
+        && (!('campaignId' in data) || (data.campaignId is string && data.campaignId.size() <= 64))
+        && (!('rewardProductIds' in data) || (data.rewardProductIds is list && data.rewardProductIds.size() <= 50))
+        && (!('rewardCostIdr' in data) || (data.rewardCostIdr is number && data.rewardCostIdr >= 0 && data.rewardCostIdr <= 10000000))
+        && (!('reservedAt' in data) || data.reservedAt is timestamp || data.reservedAt == null)
+        && (!('expiresAt' in data) || data.expiresAt is timestamp || data.expiresAt == null)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWarehouseItem(data) {
+      return data.keys().hasAll([
+          'id', 'sku', 'name', 'category', 'unit', 'currentStock',
+          'minStock', 'costPerUnit', 'supplier', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'sku', 'name', 'category', 'unit', 'currentStock',
+          'minStock', 'costPerUnit', 'supplier', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id.size() <= 64
+        && data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 32
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.category is string && data.category in [
+          'Coffee Beans', 'Dairy & Milk', 'Syrup & Powder', 'Tea & Botanical', 'Packaging', 'Kitchen'
+        ]
+        && data.unit is string && data.unit in ['gr', 'ml', 'pcs']
+        && data.currentStock is number && data.currentStock >= 0 && data.currentStock <= 100000000
+        && data.minStock is number && data.minStock >= 0 && data.minStock <= 100000000
+        && data.costPerUnit is number && data.costPerUnit >= 0 && data.costPerUnit <= 10000000
+        && data.supplier is string && data.supplier.size() <= 80
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProductRecipe(data) {
+      return data.keys().hasAll(['id', 'productName', 'ingredients', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'productName', 'ingredients', 'updatedAt'])
+        && isValidId(data.id) && data.id.size() <= 64
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 60
+        && data.ingredients is list && data.ingredients.size() <= 20
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInventoryLog(data) {
+      return data.keys().hasAll([
+          'id', 'warehouseItemId', 'itemName', 'type', 'qtyDelta',
+          'previousStock', 'newStock', 'unit', 'note', 'orderId', 'staffEmail', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'warehouseItemId', 'itemName', 'type', 'qtyDelta',
+          'previousStock', 'newStock', 'unit', 'note', 'orderId', 'staffEmail', 'createdAt'
+        ])
+        && isValidId(data.id) && data.id.size() <= 64
+        && isValidId(data.warehouseItemId) && data.warehouseItemId.size() <= 64
+        && data.itemName is string && data.itemName.size() >= 1 && data.itemName.size() <= 80
+        && data.type is string && data.type in ['in', 'out', 'adjustment', 'order_deduct', 'order_restore']
+        && data.qtyDelta is number && data.qtyDelta >= -10000000 && data.qtyDelta <= 10000000
+        && data.previousStock is number && data.previousStock >= 0
+        && data.newStock is number && data.newStock >= 0
+        && data.unit is string && data.unit in ['gr', 'ml', 'pcs']
+        && data.note is string && data.note.size() <= 200
+        && data.orderId is string && data.orderId.size() <= 128
+        && data.staffEmail is string && data.staffEmail.size() >= 3 && data.staffEmail.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAttendanceRecord(data) {
+      return data.keys().hasAll([
+          'id', 'staffUid', 'staffEmail', 'staffName', 'staffRole', 'type',
+          'photoUrl', 'lat', 'lng', 'distanceMeters', 'withinRadius', 'dateKey', 'notes', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'staffUid', 'staffEmail', 'staffName', 'staffRole', 'type',
+          'photoUrl', 'lat', 'lng', 'distanceMeters', 'withinRadius', 'dateKey', 'notes', 'createdAt'
+        ])
+        && isValidId(data.id) && data.id.size() <= 64
+        && isValidId(data.staffUid) && data.staffUid.size() <= 128
+        && data.staffEmail is string && data.staffEmail.size() >= 3 && data.staffEmail.size() <= 120
+        && data.staffName is string && data.staffName.size() >= 1 && data.staffName.size() <= 80
+        && data.staffRole is string && data.staffRole in ['owner', 'manager', 'barista', 'kasir', 'runner']
+        && data.type is string && data.type in ['clock_in', 'clock_out']
+        && data.photoUrl is string && data.photoUrl.size() >= 20 && data.photoUrl.size() <= 160000
+        && data.photoUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,.*')
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && data.distanceMeters is number && data.distanceMeters >= 0 && data.distanceMeters <= 20000000
+        && data.withinRadius is bool
+        && data.dateKey is string && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.notes is string && data.notes.size() <= 160
+        && data.createdAt is timestamp;
+    }
+
+    function isValidGrowthConfig(data) {
+      return data.keys().hasAll([
+          'id', 'pointsPerSpendIdr', 'minPointsPositiveTx', 'pointLiabilityUnitCostIdr',
+          'fullCircleMenuRewardTitle', 'fullCircleMenuRewardProductIds', 'fullCircleMenuDiscountIdr',
+          'fullCircleMenuCostIdr', 'fullCircleMerchName', 'fullCircleMerchStock',
+          'fullCircleMerchCostIdr', 'fullCircleMerchBudgetIdr', 'fullCircleMerchSpentIdr',
+          'fullCircleExpiryDays', 'referralAttributionWindowDays', 'referralReferrerPoints',
+          'referralRefereePoints', 'referralMaxPerMember', 'referralBudgetIdr',
+          'referralSpentIdr', 'minMarginPct', 'maxDiscountPctOfGross', 'allowDiscountStacking',
+          'monthlyLoyaltyBudgetIdr', 'excludedProductIds', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'pointsPerSpendIdr', 'minPointsPositiveTx', 'pointLiabilityUnitCostIdr',
+          'fullCircleMenuRewardTitle', 'fullCircleMenuRewardProductIds', 'fullCircleMenuDiscountIdr',
+          'fullCircleMenuCostIdr', 'fullCircleMerchName', 'fullCircleMerchStock',
+          'fullCircleMerchCostIdr', 'fullCircleMerchBudgetIdr', 'fullCircleMerchSpentIdr',
+          'fullCircleExpiryDays', 'referralAttributionWindowDays', 'referralReferrerPoints',
+          'referralRefereePoints', 'referralMaxPerMember', 'referralBudgetIdr',
+          'referralSpentIdr', 'minMarginPct', 'maxDiscountPctOfGross', 'allowDiscountStacking',
+          'monthlyLoyaltyBudgetIdr', 'excludedProductIds', 'updatedAt'
+        ])
+        && data.id == 'main'
+        && data.pointsPerSpendIdr is number && data.pointsPerSpendIdr >= 1000 && data.pointsPerSpendIdr <= 1000000
+        && data.minPointsPositiveTx is number && data.minPointsPositiveTx >= 0 && data.minPointsPositiveTx <= 100
+        && data.pointLiabilityUnitCostIdr is number && data.pointLiabilityUnitCostIdr >= 0 && data.pointLiabilityUnitCostIdr <= 10000
+        && data.fullCircleMenuRewardTitle is string && data.fullCircleMenuRewardTitle.size() <= 100
+        && data.fullCircleMenuRewardProductIds is list && data.fullCircleMenuRewardProductIds.size() <= 50
+        && data.fullCircleMenuDiscountIdr is number && data.fullCircleMenuDiscountIdr >= 0 && data.fullCircleMenuDiscountIdr <= 500000
+        && data.fullCircleMenuCostIdr is number && data.fullCircleMenuCostIdr >= 0 && data.fullCircleMenuCostIdr <= 500000
+        && data.fullCircleMerchName is string && data.fullCircleMerchName.size() <= 100
+        && data.fullCircleMerchStock is number && data.fullCircleMerchStock >= 0 && data.fullCircleMerchStock <= 100000
+        && data.fullCircleMerchCostIdr is number && data.fullCircleMerchCostIdr >= 0 && data.fullCircleMerchCostIdr <= 1000000
+        && data.fullCircleMerchBudgetIdr is number && data.fullCircleMerchBudgetIdr >= 0 && data.fullCircleMerchBudgetIdr <= 1000000000
+        && data.fullCircleMerchSpentIdr is number && data.fullCircleMerchSpentIdr >= 0 && data.fullCircleMerchSpentIdr <= 1000000000
+        && data.fullCircleExpiryDays is number && data.fullCircleExpiryDays >= 1 && data.fullCircleExpiryDays <= 365
+        && data.referralAttributionWindowDays is number && data.referralAttributionWindowDays >= 1 && data.referralAttributionWindowDays <= 365
+        && data.referralReferrerPoints is number && data.referralReferrerPoints >= 0 && data.referralReferrerPoints <= 1000
+        && data.referralRefereePoints is number && data.referralRefereePoints >= 0 && data.referralRefereePoints <= 1000
+        && data.referralMaxPerMember is number && data.referralMaxPerMember >= 1 && data.referralMaxPerMember <= 1000
+        && data.referralBudgetIdr is number && data.referralBudgetIdr >= 0 && data.referralBudgetIdr <= 1000000000
+        && data.referralSpentIdr is number && data.referralSpentIdr >= 0 && data.referralSpentIdr <= 1000000000
+        && data.minMarginPct is number && data.minMarginPct >= 0 && data.minMarginPct <= 100
+        && data.maxDiscountPctOfGross is number && data.maxDiscountPctOfGross >= 0 && data.maxDiscountPctOfGross <= 100
+        && data.allowDiscountStacking is bool
+        && data.monthlyLoyaltyBudgetIdr is number && data.monthlyLoyaltyBudgetIdr >= 0 && data.monthlyLoyaltyBudgetIdr <= 1000000000
+        && data.excludedProductIds is list && data.excludedProductIds.size() <= 50
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHabitCampaign(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'tagline', 'startHour', 'endHour', 'scheduleLabel',
+          'minSpendIdr', 'requiredVisits', 'rewardId', 'rewardTitle', 'rewardProductIds',
+          'rewardMaxDiscountIdr', 'rewardCostIdr', 'budgetIdr', 'spentBudgetIdr',
+          'excludedProductIds', 'eligibleChannels', 'active', 'paused', 'version', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'tagline', 'startHour', 'endHour', 'scheduleLabel',
+          'minSpendIdr', 'requiredVisits', 'rewardId', 'rewardTitle', 'rewardProductIds',
+          'rewardMaxDiscountIdr', 'rewardCostIdr', 'budgetIdr', 'spentBudgetIdr',
+          'excludedProductIds', 'eligibleChannels', 'active', 'paused', 'version', 'updatedAt'
+        ])
+        && data.id is string && data.id in ['kopag-pass', 'daylight-pass', 'afterdark-pass']
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.tagline is string && data.tagline.size() <= 100
+        && data.startHour is number && data.startHour >= 0 && data.startHour <= 23
+        && data.endHour is number && data.endHour >= 1 && data.endHour <= 24
+        && data.scheduleLabel is string && data.scheduleLabel.size() <= 60
+        && data.minSpendIdr is number && data.minSpendIdr >= 0 && data.minSpendIdr <= 10000000
+        && data.requiredVisits is number && data.requiredVisits >= 1 && data.requiredVisits <= 30
+        && data.rewardId is string && data.rewardId.size() <= 40
+        && data.rewardTitle is string && data.rewardTitle.size() <= 100
+        && data.rewardProductIds is list && data.rewardProductIds.size() <= 50
+        && data.rewardMaxDiscountIdr is number && data.rewardMaxDiscountIdr >= 0 && data.rewardMaxDiscountIdr <= 1000000
+        && data.rewardCostIdr is number && data.rewardCostIdr >= 0 && data.rewardCostIdr <= 1000000
+        && data.budgetIdr is number && data.budgetIdr >= 0 && data.budgetIdr <= 1000000000
+        && data.spentBudgetIdr is number && data.spentBudgetIdr >= 0 && data.spentBudgetIdr <= 1000000000
+        && data.excludedProductIds is list && data.excludedProductIds.size() <= 50
+        && data.eligibleChannels is list && data.eligibleChannels.size() <= 15
+        && data.active is bool
+        && data.paused is bool
+        && data.version is number && data.version >= 1 && data.version <= 1000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHabitVisit(data) {
+      return data.keys().hasAll([
+          'id', 'memberId', 'userId', 'orderId', 'orderNumber', 'campaignId',
+          'campaignVersion', 'cycleNumber', 'visitIndexInCycle', 'qualifyingNetAmount',
+          'hourWib', 'source', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'memberId', 'userId', 'orderId', 'orderNumber', 'campaignId',
+          'campaignVersion', 'cycleNumber', 'visitIndexInCycle', 'qualifyingNetAmount',
+          'hourWib', 'source', 'status', 'createdAt', 'reversedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.memberId)
+        && data.userId is string && data.userId.size() <= 128
+        && isValidId(data.orderId)
+        && data.orderNumber is string && data.orderNumber.size() <= 32
+        && data.campaignId is string && data.campaignId in ['kopag-pass', 'daylight-pass', 'afterdark-pass']
+        && data.campaignVersion is number && data.campaignVersion >= 1
+        && data.cycleNumber is number && data.cycleNumber >= 1
+        && data.visitIndexInCycle is number && data.visitIndexInCycle >= 1 && data.visitIndexInCycle <= 30
+        && data.qualifyingNetAmount is number && data.qualifyingNetAmount >= 0
+        && data.hourWib is number && data.hourWib >= 0 && data.hourWib <= 23
+        && data.source is string && data.source in ['auto_pos', 'auto_web', 'approved_exception']
+        && data.status is string && data.status in ['qualified', 'reversed']
+        && data.createdAt is timestamp
+        && (!('reversedAt' in data) || data.reversedAt is timestamp || data.reversedAt == null);
+    }
+
+    function isValidPointLedger(data) {
+      return data.keys().hasAll([
+          'id', 'idempotencyKey', 'memberId', 'userId', 'orderId', 'orderNumber',
+          'type', 'pointsDelta', 'lifetimeTierDelta', 'reservedDelta', 'pendingDelta',
+          'note', 'actorEmail', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'idempotencyKey', 'memberId', 'userId', 'orderId', 'orderNumber',
+          'type', 'pointsDelta', 'lifetimeTierDelta', 'reservedDelta', 'pendingDelta',
+          'note', 'actorEmail', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.idempotencyKey is string && data.idempotencyKey.size() >= 1 && data.idempotencyKey.size() <= 128
+        && isValidId(data.memberId)
+        && data.userId is string && data.userId.size() <= 128
+        && data.orderId is string && data.orderId.size() <= 128
+        && data.orderNumber is string && data.orderNumber.size() <= 32
+        && data.type is string && data.type in [
+          'earn', 'reserve', 'release', 'settle', 'reversal', 'referral_bonus', 'exception_credit', 'admin_adjust'
+        ]
+        && data.pointsDelta is number && data.pointsDelta >= -100000 && data.pointsDelta <= 100000
+        && data.lifetimeTierDelta is number && data.lifetimeTierDelta >= -100000 && data.lifetimeTierDelta <= 100000
+        && data.reservedDelta is number && data.reservedDelta >= -100000 && data.reservedDelta <= 100000
+        && data.pendingDelta is number && data.pendingDelta >= -100000 && data.pendingDelta <= 100000
+        && data.note is string && data.note.size() <= 240
+        && data.actorEmail is string && data.actorEmail.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDaypartBundle(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'daypartLabel', 'description', 'campaignId', 'productIds',
+          'regularPrice', 'bundlePrice', 'discountCap', 'startHour', 'endHour',
+          'channels', 'minMarginPct', 'active', 'version', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'daypartLabel', 'description', 'campaignId', 'productIds',
+          'regularPrice', 'bundlePrice', 'discountCap', 'startHour', 'endHour',
+          'channels', 'minMarginPct', 'active', 'version', 'updatedAt'
+        ])
+        && data.id is string && data.id in ['kopag-combo', 'daylight-combo', 'afterdark-combo']
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.daypartLabel is string && data.daypartLabel.size() <= 80
+        && data.description is string && data.description.size() <= 200
+        && data.campaignId is string && data.campaignId in ['kopag-pass', 'daylight-pass', 'afterdark-pass']
+        && data.productIds is list && data.productIds.size() >= 1 && data.productIds.size() <= 10
+        && data.regularPrice is number && data.regularPrice >= 0 && data.regularPrice <= 10000000
+        && data.bundlePrice is number && data.bundlePrice >= 0 && data.bundlePrice <= 10000000
+        && data.discountCap is number && data.discountCap >= 0 && data.discountCap <= 10000000
+        && data.startHour is number && data.startHour >= 0 && data.startHour <= 23
+        && data.endHour is number && data.endHour >= 1 && data.endHour <= 24
+        && data.channels is list && data.channels.size() <= 15
+        && data.minMarginPct is number && data.minMarginPct >= 0 && data.minMarginPct <= 100
+        && data.active is bool
+        && data.version is number && data.version >= 1
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMemberException(data) {
+      return data.keys().hasAll([
+          'id', 'orderId', 'orderNumber', 'memberId', 'memberCode', 'memberName',
+          'orderTotal', 'orderChannel', 'requestedByUid', 'requestedByEmail',
+          'reason', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'orderId', 'orderNumber', 'memberId', 'memberCode', 'memberName',
+          'orderTotal', 'orderChannel', 'requestedByUid', 'requestedByEmail',
+          'reason', 'status', 'reviewedByEmail', 'reviewNote', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.orderId)
+        && data.orderNumber is string && data.orderNumber.size() <= 32
+        && isValidId(data.memberId)
+        && data.memberCode is string && data.memberCode.size() <= 24
+        && data.memberName is string && data.memberName.size() <= 80
+        && data.orderTotal is number && data.orderTotal >= 0
+        && data.orderChannel is string && data.orderChannel.size() <= 40
+        && data.requestedByUid is string && data.requestedByUid.size() >= 1 && data.requestedByUid.size() <= 128
+        && data.requestedByEmail is string && data.requestedByEmail.size() >= 3 && data.requestedByEmail.size() <= 120
+        && data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 240
+        && data.status is string && data.status in ['pending', 'approved', 'rejected']
+        && (!('reviewedByEmail' in data) || (data.reviewedByEmail is string && data.reviewedByEmail.size() <= 120))
+        && (!('reviewNote' in data) || (data.reviewNote is string && data.reviewNote.size() <= 220))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFullCircleClaim(data) {
+      return data.keys().hasAll([
+          'id', 'memberId', 'userId', 'memberCode', 'memberName', 'cycleNumber',
+          'menuVoucherId', 'merchName', 'merchFulfilled', 'totalRewardCostIdr',
+          'achievementTitle', 'expiresAtMs', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'memberId', 'userId', 'memberCode', 'memberName', 'cycleNumber',
+          'menuVoucherId', 'merchName', 'merchFulfilled', 'totalRewardCostIdr',
+          'achievementTitle', 'expiresAtMs', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.memberId)
+        && data.userId is string && data.userId.size() <= 128
+        && data.memberCode is string && data.memberCode.size() <= 24
+        && data.memberName is string && data.memberName.size() <= 80
+        && data.cycleNumber is number && data.cycleNumber >= 1 && data.cycleNumber <= 1000
+        && isValidId(data.menuVoucherId)
+        && data.merchName is string && data.merchName.size() <= 100
+        && data.merchFulfilled is bool
+        && data.totalRewardCostIdr is number && data.totalRewardCostIdr >= 0
+        && data.achievementTitle is string && data.achievementTitle.size() <= 120
+        && data.expiresAtMs is number && data.expiresAtMs > 0
+        && data.status is string && data.status in ['claimed', 'fulfilled', 'expired']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReferral(data) {
+      return data.keys().hasAll([
+          'id', 'referrerMemberId', 'referrerCode', 'referredMemberId', 'referredUserId',
+          'referredEmail', 'referredName', 'qualifyingOrderId', 'qualifyingOrderNumber',
+          'qualifyingOrderTotal', 'referrerPointsAwarded', 'refereePointsAwarded',
+          'rewardCostIdr', 'status', 'expiresAtMs', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'referrerMemberId', 'referrerCode', 'referredMemberId', 'referredUserId',
+          'referredEmail', 'referredName', 'qualifyingOrderId', 'qualifyingOrderNumber',
+          'qualifyingOrderTotal', 'referrerPointsAwarded', 'refereePointsAwarded',
+          'rewardCostIdr', 'status', 'expiresAtMs', 'qualifiedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.referrerMemberId)
+        && data.referrerCode is string && data.referrerCode.size() <= 24
+        && isValidId(data.referredMemberId)
+        && data.referredUserId is string && data.referredUserId.size() <= 128
+        && data.referredEmail is string && data.referredEmail.size() <= 120
+        && data.referredName is string && data.referredName.size() <= 80
+        && data.qualifyingOrderId is string && data.qualifyingOrderId.size() <= 128
+        && data.qualifyingOrderNumber is string && data.qualifyingOrderNumber.size() <= 32
+        && data.qualifyingOrderTotal is number && data.qualifyingOrderTotal >= 0
+        && data.referrerPointsAwarded is number && data.referrerPointsAwarded >= 0
+        && data.refereePointsAwarded is number && data.refereePointsAwarded >= 0
+        && data.rewardCostIdr is number && data.rewardCostIdr >= 0
+        && data.status is string && data.status in ['attributed', 'qualified', 'reversed', 'rejected_duplicate', 'expired']
+        && data.expiresAtMs is number && data.expiresAtMs > 0
+        && (!('qualifiedAt' in data) || data.qualifiedAt is timestamp || data.qualifiedAt == null)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCrmAutomation(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'triggerLabel', 'messageTemplate', 'channel',
+          'frequencyCapDays', 'suppressIfOptedOut', 'requireMarketingConsent', 'enabled', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'triggerLabel', 'messageTemplate', 'channel',
+          'frequencyCapDays', 'suppressIfOptedOut', 'requireMarketingConsent', 'enabled', 'updatedAt'
+        ])
+        && data.id is string && data.id in [
+          'welcome', 'first_purchase', 'habit_progress', 'reward_unlock',
+          'voucher_expiry', 'reengagement', 'full_circle', 'referral'
+        ]
+        && data.name is string && data.name.size() <= 80
+        && data.triggerLabel is string && data.triggerLabel.size() <= 120
+        && data.messageTemplate is string && data.messageTemplate.size() <= 400
+        && data.channel == 'in_app_whatsapp_ready'
+        && data.frequencyCapDays is number && data.frequencyCapDays >= 1 && data.frequencyCapDays <= 365
+        && data.suppressIfOptedOut is bool
+        && data.requireMarketingConsent is bool
+        && data.enabled is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCrmLog(data) {
+      return data.keys().hasAll([
+          'id', 'trigger', 'memberId', 'memberName', 'segment', 'status',
+          'messagePreview', 'actorEmail', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'trigger', 'memberId', 'memberName', 'segment', 'status',
+          'messagePreview', 'actorEmail', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.trigger is string && data.trigger in [
+          'welcome', 'first_purchase', 'habit_progress', 'reward_unlock',
+          'voucher_expiry', 'reengagement', 'full_circle', 'referral'
+        ]
+        && isValidId(data.memberId)
+        && data.memberName is string && data.memberName.size() <= 80
+        && data.segment is string && data.segment.size() <= 64
+        && data.status is string && data.status in [
+          'dispatched', 'suppressed_opt_out', 'suppressed_no_consent', 'suppressed_freq_cap'
+        ]
+        && data.messagePreview is string && data.messagePreview.size() <= 450
+        && data.actorEmail is string && data.actorEmail.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['id', 'action', 'severity', 'actorEmail', 'targetId', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['id', 'action', 'severity', 'actorEmail', 'targetId', 'summary', 'createdAt'])
+        && isValidId(data.id)
+        && data.action is string && data.action in [
+          'exception_requested', 'exception_approved', 'exception_rejected',
+          'campaign_updated', 'bundle_updated', 'guardrail_updated',
+          'order_refund_void', 'qr_validation_failed', 'full_circle_claimed',
+          'full_circle_merch_fulfilled', 'referral_rejected_duplicate'
+        ]
+        && data.severity is string && data.severity in ['info', 'warning', 'alert']
+        && data.actorEmail is string && data.actorEmail.size() <= 120
+        && data.targetId is string && data.targetId.size() <= 128
+        && data.summary is string && data.summary.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    function isValidQrEntry(data) {
+      return data.keys().hasAll([
+          'id', 'slug', 'qrType', 'title', 'subtitle', 'branchId', 'zone',
+          'tableCode', 'campaignId', 'source', 'destinationTab', 'active', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'slug', 'qrType', 'title', 'subtitle', 'branchId', 'zone',
+          'tableCode', 'campaignId', 'source', 'destinationTab', 'active', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id.size() <= 64
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 64
+        && data.qrType is string && data.qrType in ['public', 'wifi', 'table', 'campaign']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.subtitle is string && data.subtitle.size() <= 160
+        && data.branchId is string && data.branchId.size() >= 1 && data.branchId.size() <= 64
+        && data.zone is string && data.zone.size() <= 64
+        && data.tableCode is string && data.tableCode.size() <= 20
+        && data.campaignId is string && data.campaignId.size() <= 64
+        && data.source is string && data.source.size() <= 64
+        && data.destinationTab is string && data.destinationTab in ['welcome', 'catalog', 'bundle', 'wifi', 'member', 'menu3d']
+        && data.active is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMarketingCampaign(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'badge', 'headline', 'subheadline', 'offerText',
+          'startAtMs', 'endAtMs', 'targetAudience', 'daypartTag',
+          'recommendedProductIds', 'smartPairingProductIds', 'bundleId',
+          'qrSlug', 'source', 'branchId', 'active', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'badge', 'headline', 'subheadline', 'offerText',
+          'startAtMs', 'endAtMs', 'targetAudience', 'daypartTag',
+          'recommendedProductIds', 'smartPairingProductIds', 'bundleId',
+          'qrSlug', 'source', 'branchId', 'active', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id.size() <= 64
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.badge is string && data.badge.size() <= 40
+        && data.headline is string && data.headline.size() <= 140
+        && data.subheadline is string && data.subheadline.size() <= 200
+        && data.offerText is string && data.offerText.size() <= 200
+        && data.startAtMs is number && data.startAtMs >= 0
+        && data.endAtMs is number && data.endAtMs >= data.startAtMs
+        && data.targetAudience is string && data.targetAudience in ['all', 'guest', 'member', 'morning', 'daylight', 'afterdark']
+        && data.daypartTag is string && data.daypartTag in ['all', 'morning', 'daylight', 'afterdark']
+        && data.recommendedProductIds is list && data.recommendedProductIds.size() <= 30
+        && data.smartPairingProductIds is list && data.smartPairingProductIds.size() <= 30
+        && data.bundleId is string && data.bundleId.size() <= 64
+        && data.qrSlug is string && data.qrSlug.size() <= 64
+        && data.source is string && data.source.size() <= 64
+        && data.branchId is string && data.branchId.size() <= 64
+        && data.active is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTableServiceRequest(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'visitorId', 'customerName', 'branchId', 'tableCode',
+          'orderId', 'orderNumber', 'requestType', 'label', 'note', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'visitorId', 'customerName', 'branchId', 'tableCode',
+          'orderId', 'orderNumber', 'requestType', 'label', 'note', 'status',
+          'handledByEmail', 'handledByUid', 'cancelReason', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id.size() <= 64
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.visitorId is string && data.visitorId.size() >= 1 && data.visitorId.size() <= 64
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80
+        && data.branchId is string && data.branchId.size() >= 1 && data.branchId.size() <= 64
+        && data.tableCode is string && data.tableCode.size() <= 20
+        && data.orderId is string && data.orderId.size() <= 128
+        && data.orderNumber is string && data.orderNumber.size() <= 32
+        && data.requestType is string && data.requestType in ['tissue', 'sugar', 'water', 'cutlery', 'assistance', 'barista', 'bill', 'cleaning', 'facility']
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 60
+        && data.note is string && data.note.size() <= 200
+        && data.status is string && data.status in ['pending', 'acknowledged', 'in_progress', 'completed', 'cancelled']
+        && (!('handledByEmail' in data) || (data.handledByEmail is string && data.handledByEmail.size() <= 120))
+        && (!('handledByUid' in data) || (data.handledByUid is string && data.handledByUid.size() <= 128))
+        && (!('cancelReason' in data) || (data.cancelReason is string && data.cancelReason.size() <= 200))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTableMove(data) {
+      return data.keys().hasAll([
+          'id', 'fromCode', 'toCode', 'area', 'orderIds', 'requestIds',
+          'movedByEmail', 'movedByUid', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'fromCode', 'toCode', 'area', 'orderIds', 'requestIds',
+          'movedByEmail', 'movedByUid', 'createdAt'
+        ])
+        && isValidId(data.id) && data.id.size() <= 64
+        && data.fromCode is string && data.fromCode.size() >= 1 && data.fromCode.size() <= 20
+        && data.toCode is string && data.toCode.size() >= 1 && data.toCode.size() <= 20
+        && data.area is string && data.area.size() <= 40
+        && data.orderIds is list && data.orderIds.size() <= 50
+        && data.requestIds is list && data.requestIds.size() <= 50
+        && data.movedByEmail is string && data.movedByEmail.size() >= 3 && data.movedByEmail.size() <= 120
+        && data.movedByUid is string && data.movedByUid.size() >= 1 && data.movedByUid.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidGrowthEvent(data) {
+      return data.keys().hasAll([
+          'id', 'eventType', 'visitorId', 'userId', 'branchId', 'qrId',
+          'qrType', 'campaignId', 'source', 'tableCode', 'productId',
+          'orderId', 'amountIdr', 'dateKey', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'eventType', 'visitorId', 'userId', 'branchId', 'qrId',
+          'qrType', 'campaignId', 'source', 'tableCode', 'productId',
+          'orderId', 'amountIdr', 'dateKey', 'createdAt'
+        ])
+        && isValidId(data.id) && data.id.size() <= 64
+        && data.eventType is string && data.eventType in [
+          'qr_scan', 'menu_view', 'add_to_cart', 'checkout_start',
+          'order_paid', 'guest_to_member', 'wifi_access', 'table_service',
+          'share_ugc', 'review_click'
+        ]
+        && data.visitorId is string && data.visitorId.size() >= 1 && data.visitorId.size() <= 64
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.branchId is string && data.branchId.size() >= 1 && data.branchId.size() <= 64
+        && data.qrId is string && data.qrId.size() <= 64
+        && data.qrType is string && data.qrType in ['table', 'public', 'wifi', 'campaign', 'direct']
+        && data.campaignId is string && data.campaignId.size() <= 64
+        && data.source is string && data.source.size() <= 64
+        && data.tableCode is string && data.tableCode.size() <= 20
+        && data.productId is string && data.productId.size() <= 64
+        && data.orderId is string && data.orderId.size() <= 128
+        && data.amountIdr is number && data.amountIdr >= 0 && data.amountIdr <= 1000000000
+        && data.dateKey is string && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.createdAt is timestamp;
+    }
+
+    // Products Catalog
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+      allow create: if isManagerOrOwner() && isValidId(productId) && isValidProduct(incoming())
+        && incoming().id == productId && incoming().updatedAt == request.time;
+      allow update: if isValidId(productId) && isValidProduct(incoming())
+        && incoming().id == existing().id && incoming().updatedAt == request.time && (
+          isManagerOrOwner() ||
+          (isStaff() && incoming().diff(existing()).affectedKeys().hasOnly(['available', 'stock', 'updatedAt']))
+        );
+      allow delete: if isManagerOrOwner() && isValidId(productId);
+    }
+
+    // Orders (PII Protected + QRIS-Only Web + Guest QR Ordering + Pre-Payment Edit Lock + Web-to-POS Gate)
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && (
+        isStaff() || (isSignedIn() && existing().userId == request.auth.uid)
+      );
+      allow list: if isStaff() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(orderId) && isValidOrder(incoming())
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time
+        && (
+          isStaff() ||
+          (
+            incoming().userId == request.auth.uid
+            && incoming().status == 'pending'
+            && incoming().paymentMethod == 'QRIS'
+            && incoming().paymentStatus == 'waiting_payment'
+            && (!('posConfirmed' in incoming()) || incoming().posConfirmed == false)
+            && (!('inventoryDeducted' in incoming()) || incoming().inventoryDeducted == false)
+            && (!('loyaltySettled' in incoming()) || incoming().loyaltySettled == false)
+            && (!('earnedPoints' in incoming()) || incoming().earnedPoints == 0)
+            && (isVerified() || (incoming().memberId == '' && (!('promoKind' in incoming()) || incoming().promoKind in ['none', 'bundle'])))
+            && (
+              ((!('promoKind' in incoming()) || incoming().promoKind == 'none') && incoming().discount == 0) ||
+              (
+                isVerified()
+                && incoming().promoKind == 'tier-perk'
+                && incoming().discount <= 25000
+                && incoming().memberId == request.auth.uid
+                && exists(/databases/$(database)/documents/kojiPeople/$(request.auth.uid))
+              ) ||
+              (
+                isVerified()
+                && incoming().promoKind == 'redemption'
+                && 'appliedVoucherId' in incoming()
+                && isValidId(incoming().appliedVoucherId)
+                && exists(/databases/$(database)/documents/kojiRedemptions/$(incoming().appliedVoucherId))
+                && get(/databases/$(database)/documents/kojiRedemptions/$(incoming().appliedVoucherId)).data.userId == request.auth.uid
+                && get(/databases/$(database)/documents/kojiRedemptions/$(incoming().appliedVoucherId)).data.status in ['available', 'reserved']
+                && incoming().discount <= get(/databases/$(database)/documents/kojiRedemptions/$(incoming().appliedVoucherId)).data.discountAmount
+              ) ||
+              (
+                incoming().promoKind == 'bundle'
+                && incoming().discount <= 50000
+              )
+            )
+          )
+        );
+      allow update: if isSignedIn() && isValidId(orderId) && isValidOrder(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().userId == existing().userId
+        && incoming().updatedAt == request.time
+        && (
+          isStaff() ||
+          (
+            existing().userId == request.auth.uid
+            && existing().status == 'pending'
+            && existing().paymentStatus in ['unpaid', 'waiting_payment']
+            && (!('posConfirmed' in existing()) || existing().posConfirmed == false)
+            && incoming().status in ['pending', 'cancelled']
+            && (
+              incoming().discount == existing().discount ||
+              (
+                isVerified()
+                && 'promoKind' in existing()
+                && existing().promoKind == 'tier-perk'
+                && incoming().discount <= 25000
+                && incoming().tierDiscountApplied == incoming().discount
+              )
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'items', 'subtotal', 'discount', 'total', 'tableOrAddress', 'notes',
+              'tierDiscountApplied', 'cogsAmount', 'status', 'cancelReason', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isManagerOrOwner() && isValidId(orderId);
+
+      // Active Order Chat Subcollection (Customer <-> Koji Staff while order is active)
+      match /messages/{messageId} {
+        allow get: if isValidId(orderId) && isValidId(messageId) && (
+          isStaff() ||
+          (isSignedIn() && get(/databases/$(database)/documents/orders/$(orderId)).data.userId == request.auth.uid)
+        );
+        allow list: if isValidId(orderId) && (
+          isStaff() ||
+          (isSignedIn() && get(/databases/$(database)/documents/orders/$(orderId)).data.userId == request.auth.uid)
+        );
+        allow create: if isSignedIn() && isValidId(orderId) && isValidId(messageId)
+          && isValidOrderChatMessage(incoming())
+          && incoming().id == messageId
+          && incoming().orderId == orderId
+          && incoming().senderUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/orders/$(orderId))
+          && get(/databases/$(database)/documents/orders/$(orderId)).data.status in ['pending', 'preparing', 'ready']
+          && (
+            (incoming().senderRole == 'staff' && isStaff()) ||
+            (
+              incoming().senderRole == 'customer'
+              && get(/databases/$(database)/documents/orders/$(orderId)).data.userId == request.auth.uid
+            )
+          );
+        allow update, delete: if false;
+      }
+
+      // Staff-Only Internal Coordination Notes (Kitchen <-> Bar <-> Kasir; never readable by buyers)
+      match /internalNotes/{noteId} {
+        allow get: if isValidId(orderId) && isValidId(noteId) && isStaff();
+        allow list: if isValidId(orderId) && isStaff();
+        allow create: if isStaff() && isValidId(orderId) && isValidId(noteId)
+          && isValidOrderInternalNote(incoming())
+          && incoming().id == noteId
+          && incoming().orderId == orderId
+          && incoming().senderUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/orders/$(orderId));
+        allow update, delete: if false;
+      }
+    }
+
+    // Store Configuration
+    match /storeConfig/{configId} {
+      allow get: if isValidId(configId);
+      allow list: if true;
+      allow create: if isManagerOrOwner() && isValidId(configId) && isValidStoreConfig(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isManagerOrOwner() && isValidId(configId) && isValidStoreConfig(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if isOwner() && isValidId(configId);
+    }
+
+    // RBAC Owner & Field Team Staff
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isStaff() || (isVerified() && request.auth.uid == adminUid));
+      allow list: if isStaff();
+      allow create: if isOwner() && isValidId(adminUid) && isValidAdminUser(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isOwner() && isValidId(adminUid) && isValidAdminUser(incoming())
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isOwner() && isValidId(adminUid);
+    }
+
+    // Koji People Membership & Loyalty
+    match /kojiPeople/{memberId} {
+      allow get: if isValidId(memberId) && (
+        isStaff() || (
+          isVerified() && (
+            memberId == request.auth.uid
+            || existing().userId == request.auth.uid
+            || (existing().email != '' && existing().email == request.auth.token.email)
+          )
+        )
+      );
+      allow list: if isStaff() || (
+        isVerified() && (
+          resource.data.userId == request.auth.uid
+          || (resource.data.email != '' && resource.data.email == request.auth.token.email)
+        )
+      );
+      allow create: if isVerified() && isValidId(memberId) && isValidKojiMember(incoming())
+        && incoming().id == memberId
+        && incoming().joinedAt == request.time && incoming().updatedAt == request.time
+        && (
+          isStaff() ||
+          (
+            memberId == request.auth.uid
+            && incoming().userId == request.auth.uid
+            && incoming().points == 0
+            && (!('spendablePoints' in incoming()) || incoming().spendablePoints == 0)
+            && (!('reservedPoints' in incoming()) || incoming().reservedPoints == 0)
+            && (!('pendingPoints' in incoming()) || incoming().pendingPoints == 0)
+            && (!('lifetimeTierPoints' in incoming()) || incoming().lifetimeTierPoints == 0)
+            && incoming().tier == 'Seed'
+            && incoming().totalOrders == 0
+            && incoming().totalSpent == 0
+            && (!('referralQualified' in incoming()) || incoming().referralQualified == false)
+            && (!('fullCircleCompletedCount' in incoming()) || incoming().fullCircleCompletedCount == 0)
+          )
+        );
+      allow update: if isVerified() && isValidId(memberId) && isValidKojiMember(incoming())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().joinedAt == existing().joinedAt
+        && incoming().updatedAt == request.time
+        && (
+          isStaff() ||
+          (
+            (existing().userId == request.auth.uid || (existing().email != '' && existing().email == request.auth.token.email))
+            && (
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'name', 'phone', 'marketingConsent', 'optedOut',
+                  'referredByMemberId', 'referredByCode', 'referralAttributedAt', 'updatedAt'
+                ])
+                && (!('referredByMemberId' in incoming()) || incoming().referredByMemberId != memberId)
+                && (
+                  !incoming().diff(existing()).affectedKeys().hasAny(['referredByMemberId', 'referredByCode', 'referralAttributedAt'])
+                  || (
+                    (!('referredByMemberId' in existing()) || existing().referredByMemberId == '')
+                    && existsAfter(/databases/$(database)/documents/referrals/$(memberId))
+                  )
+                )
+              ) ||
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'points', 'spendablePoints', 'reservedPoints', 'lifetimeTierPoints', 'tier', 'updatedAt'
+                ])
+                && incoming().tier == existing().tier
+                && incoming().points == incoming().spendablePoints
+                && incoming().spendablePoints < existing().points
+                && (!('lifetimeTierPoints' in existing()) || incoming().lifetimeTierPoints == existing().lifetimeTierPoints)
+                && incoming().reservedPoints > ('reservedPoints' in existing() ? existing().reservedPoints : 0)
+                && (existing().points - incoming().spendablePoints) == (incoming().reservedPoints - ('reservedPoints' in existing() ? existing().reservedPoints : 0))
+              ) ||
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'fullCircleCompletedCount', 'digitalAchievements', 'updatedAt'
+                ])
+                && incoming().fullCircleCompletedCount == (('fullCircleCompletedCount' in existing() ? existing().fullCircleCompletedCount : 0) + 1)
+                && existsAfter(/databases/$(database)/documents/fullCircleClaims/$(memberId + '_cycle_' + string(incoming().fullCircleCompletedCount)))
+              )
+            )
+          )
+        );
+      allow delete: if isManagerOrOwner() && isValidId(memberId);
+    }
+
+    // Non-PII Referral Code Lookup
+    match /referralCodes/{code} {
+      allow get: if isVerified() && isValidId(code);
+      allow list: if isStaff();
+      allow create: if isVerified() && isValidId(code) && isValidReferralCodeLookup(incoming())
+        && incoming().id == code
+        && incoming().createdAt == request.time
+        && (isStaff() || (incoming().ownerUid == request.auth.uid && incoming().referralCount == 0));
+      allow update: if isStaff() && isValidId(code) && isValidReferralCodeLookup(incoming())
+        && incoming().id == existing().id && incoming().createdAt == existing().createdAt;
+      allow delete: if isManagerOrOwner() && isValidId(code);
+    }
+
+    // QR Meja Tables
+    match /qrTables/{tableId} {
+      allow get: if isValidId(tableId);
+      allow list: if true;
+      allow create: if isManagerOrOwner() && isValidId(tableId) && isValidQrTable(incoming())
+        && incoming().id == tableId && incoming().updatedAt == request.time;
+      allow update: if isManagerOrOwner() && isValidId(tableId) && isValidQrTable(incoming())
+        && incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow delete: if isManagerOrOwner() && isValidId(tableId);
+    }
+
+    // Koji People Loyalty Redemptions & Vouchers
+    match /kojiRedemptions/{redemptionId} {
+      allow get: if isValidId(redemptionId) && (
+        isStaff() || (isVerified() && existing().userId == request.auth.uid)
+      );
+      allow list: if isStaff() || (isVerified() && resource.data.userId == request.auth.uid);
+      allow create: if isVerified() && isValidId(redemptionId) && isValidKojiRedemption(incoming())
+        && incoming().id == redemptionId
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time
+        && (
+          isStaff() ||
+          (
+            incoming().userId == request.auth.uid
+            && incoming().status == 'available'
+            && incoming().orderId == ''
+            && incoming().orderNumber == ''
+            && exists(/databases/$(database)/documents/kojiPeople/$(incoming().memberId))
+            && (
+              get(/databases/$(database)/documents/kojiPeople/$(incoming().memberId)).data.userId == request.auth.uid
+              || (
+                get(/databases/$(database)/documents/kojiPeople/$(incoming().memberId)).data.email != ''
+                && get(/databases/$(database)/documents/kojiPeople/$(incoming().memberId)).data.email == request.auth.token.email
+              )
+            )
+            && (
+              (
+                incoming().pointsCost > 0
+                && get(/databases/$(database)/documents/kojiPeople/$(incoming().memberId)).data.points >= incoming().pointsCost
+                && getAfter(/databases/$(database)/documents/kojiPeople/$(incoming().memberId)).data.spendablePoints == get(/databases/$(database)/documents/kojiPeople/$(incoming().memberId)).data.points - incoming().pointsCost
+                && existsAfter(/databases/$(database)/documents/pointLedger/$('ldg-res-' + redemptionId))
+              ) ||
+              (
+                incoming().pointsCost == 0
+                && incoming().rewardId == 'full-circle-reward'
+                && incoming().sourceType == 'full-circle'
+                && get(/databases/$(database)/documents/kojiPeople/$(incoming().memberId)).data.habitProgress['kopag-pass'].completedCycles >= 1
+                && get(/databases/$(database)/documents/kojiPeople/$(incoming().memberId)).data.habitProgress['daylight-pass'].completedCycles >= 1
+                && get(/databases/$(database)/documents/kojiPeople/$(incoming().memberId)).data.habitProgress['afterdark-pass'].completedCycles >= 1
+              )
+            )
+          )
+        );
+      allow update: if isVerified() && isValidId(redemptionId) && isValidKojiRedemption(incoming())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().memberId == existing().memberId
+        && incoming().rewardId == existing().rewardId
+        && incoming().pointsCost == existing().pointsCost
+        && incoming().discountAmount == existing().discountAmount
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isStaff() ||
+          (
+            existing().userId == request.auth.uid
+            && existing().status in ['available', 'reserved']
+            && incoming().status in ['reserved', 'available']
+            && incoming().orderId == ''
+            && incoming().orderNumber == ''
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reservedAt', 'updatedAt'])
+          ) ||
+          (
+            existing().userId == request.auth.uid
+            && existing().status in ['available', 'reserved']
+            && incoming().status == 'applied'
+            && incoming().orderId.size() >= 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'orderId', 'orderNumber', 'updatedAt'])
+            && isValidId(incoming().orderId)
+            && existsAfter(/databases/$(database)/documents/orders/$(incoming().orderId))
+          ) ||
+          (
+            existing().userId == request.auth.uid
+            && existing().status == 'applied'
+            && incoming().status == 'available'
+            && incoming().orderId == ''
+            && incoming().orderNumber == ''
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'orderId', 'orderNumber', 'updatedAt'])
+            && isValidId(existing().orderId)
+            && existsAfter(/databases/$(database)/documents/orders/$(existing().orderId))
+            && getAfter(/databases/$(database)/documents/orders/$(existing().orderId)).data.status == 'cancelled'
+          )
+        );
+      allow delete: if isManagerOrOwner() && isValidId(redemptionId);
+    }
+
+    // Warehouse Raw Materials & Packaging Stock (Readable by verified users for real-time COGS/margin guardrail evaluation)
+    match /warehouseItems/{itemId} {
+      allow get: if isValidId(itemId) && isVerified();
+      allow list: if isVerified();
+      allow create: if isManagerOrOwner() && isValidId(itemId) && isValidWarehouseItem(incoming())
+        && incoming().id == itemId && incoming().updatedAt == request.time;
+      allow update: if isValidId(itemId) && isValidWarehouseItem(incoming())
+        && incoming().id == existing().id && incoming().updatedAt == request.time && (
+          isManagerOrOwner() ||
+          (isStaff() && incoming().diff(existing()).affectedKeys().hasOnly(['currentStock', 'updatedAt']))
+        );
+      allow delete: if isManagerOrOwner() && isValidId(itemId);
+    }
+
+    // Product Recipe BOM (Readable by verified users for real-time COGS/margin guardrail evaluation)
+    match /recipes/{productId} {
+      allow get: if isValidId(productId) && isVerified();
+      allow list: if isVerified();
+      allow create: if isManagerOrOwner() && isValidId(productId) && isValidProductRecipe(incoming())
+        && incoming().id == productId && incoming().updatedAt == request.time;
+      allow update: if isManagerOrOwner() && isValidId(productId) && isValidProductRecipe(incoming())
+        && incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow delete: if isManagerOrOwner() && isValidId(productId);
+    }
+
+    // Immutable Warehouse Inventory Movement Ledger
+    match /inventoryLogs/{logId} {
+      allow get: if isValidId(logId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isStaff() && isValidId(logId) && isValidInventoryLog(incoming())
+        && incoming().id == logId
+        && incoming().createdAt == request.time
+        && incoming().staffEmail == request.auth.token.email;
+      allow update, delete: if false;
+    }
+
+    // Geo-Radius Photo Attendance Records
+    match /attendance/{recordId} {
+      allow get: if isValidId(recordId) && (
+        isManagerOrOwner() || (isStaff() && existing().staffUid == request.auth.uid)
+      );
+      allow list: if isManagerOrOwner() || (isStaff() && resource.data.staffUid == request.auth.uid);
+      allow create: if isStaff() && isValidId(recordId) && isValidAttendanceRecord(incoming())
+        && incoming().id == recordId
+        && incoming().staffUid == request.auth.uid
+        && incoming().staffEmail == request.auth.token.email
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Growth Guardrail Config
+    match /growthConfig/{configId} {
+      allow get: if isValidId(configId);
+      allow list: if true;
+      allow create: if isManagerOrOwner() && isValidId(configId) && isValidGrowthConfig(incoming())
+        && incoming().id == configId && incoming().updatedAt == request.time;
+      allow update: if isValidId(configId) && isValidGrowthConfig(incoming())
+        && incoming().id == existing().id && incoming().updatedAt == request.time && (
+          isManagerOrOwner() ||
+          (isStaff() && incoming().diff(existing()).affectedKeys().hasOnly(['referralSpentIdr', 'fullCircleMerchStock', 'fullCircleMerchSpentIdr', 'updatedAt'])) ||
+          (
+            isVerified()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['fullCircleMerchStock', 'fullCircleMerchSpentIdr', 'updatedAt'])
+            && existing().fullCircleMerchStock >= 1
+            && incoming().fullCircleMerchStock == existing().fullCircleMerchStock - 1
+            && incoming().fullCircleMerchSpentIdr == existing().fullCircleMerchSpentIdr + existing().fullCircleMerchCostIdr
+            && exists(/databases/$(database)/documents/kojiPeople/$(request.auth.uid))
+            && existsAfter(/databases/$(database)/documents/fullCircleClaims/$(request.auth.uid + '_cycle_' + string(getAfter(/databases/$(database)/documents/kojiPeople/$(request.auth.uid)).data.fullCircleCompletedCount)))
+          )
+        );
+      allow delete: if isOwner() && isValidId(configId);
+    }
+
+    // Habit Pass Campaigns (Kopag, Daylight, After Dark)
+    match /habitCampaigns/{campaignId} {
+      allow get: if isValidId(campaignId);
+      allow list: if true;
+      allow create: if isManagerOrOwner() && isValidId(campaignId) && isValidHabitCampaign(incoming())
+        && incoming().id == campaignId && incoming().updatedAt == request.time;
+      allow update: if isValidId(campaignId) && isValidHabitCampaign(incoming())
+        && incoming().id == existing().id && incoming().updatedAt == request.time && (
+          isManagerOrOwner() ||
+          (isStaff() && incoming().diff(existing()).affectedKeys().hasOnly(['spentBudgetIdr', 'updatedAt']))
+        );
+      allow delete: if isOwner() && isValidId(campaignId);
+    }
+
+    // Idempotent Habit Visits Ledger
+    match /habitVisits/{visitId} {
+      allow get: if isValidId(visitId) && (isStaff() || (isVerified() && existing().userId == request.auth.uid));
+      allow list: if isStaff() || (isVerified() && resource.data.userId == request.auth.uid);
+      allow create: if isStaff() && isValidId(visitId) && isValidHabitVisit(incoming())
+        && incoming().id == visitId && incoming().createdAt == request.time;
+      allow update: if isStaff() && isValidId(visitId) && isValidHabitVisit(incoming())
+        && incoming().id == existing().id && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reversedAt']);
+      allow delete: if isOwner() && isValidId(visitId);
+    }
+
+    // Immutable Point Ledger
+    match /pointLedger/{entryId} {
+      allow get: if isValidId(entryId) && (isStaff() || (isVerified() && existing().userId == request.auth.uid));
+      allow list: if isStaff() || (isVerified() && resource.data.userId == request.auth.uid);
+      allow create: if isVerified() && isValidId(entryId) && isValidPointLedger(incoming())
+        && incoming().id == entryId && incoming().createdAt == request.time
+        && (
+          isStaff() ||
+          (
+            incoming().userId == request.auth.uid
+            && incoming().type == 'reserve'
+            && incoming().pointsDelta < 0
+            && incoming().reservedDelta == -incoming().pointsDelta
+            && incoming().lifetimeTierDelta == 0
+          )
+        );
+      allow update, delete: if false;
+    }
+
+    // Daypart Bundles
+    match /daypartBundles/{bundleId} {
+      allow get: if isValidId(bundleId);
+      allow list: if true;
+      allow create: if isManagerOrOwner() && isValidId(bundleId) && isValidDaypartBundle(incoming())
+        && incoming().id == bundleId && incoming().updatedAt == request.time;
+      allow update: if isManagerOrOwner() && isValidId(bundleId) && isValidDaypartBundle(incoming())
+        && incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow delete: if isOwner() && isValidId(bundleId);
+    }
+
+    // Controlled Member Exception Requests
+    match /memberExceptions/{exceptionId} {
+      allow get: if isValidId(exceptionId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isStaff() && isValidId(exceptionId) && isValidMemberException(incoming())
+        && incoming().id == exceptionId
+        && incoming().requestedByUid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isManagerOrOwner() && isValidId(exceptionId) && isValidMemberException(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status == 'pending'
+        && incoming().status in ['approved', 'rejected'];
+      allow delete: if isOwner() && isValidId(exceptionId);
+    }
+
+    // Full Circle Milestone Claims
+    match /fullCircleClaims/{claimId} {
+      allow get: if isValidId(claimId) && (isStaff() || (isVerified() && existing().userId == request.auth.uid));
+      allow list: if isStaff() || (isVerified() && resource.data.userId == request.auth.uid);
+      allow create: if isVerified() && isValidId(claimId) && isValidFullCircleClaim(incoming())
+        && incoming().id == claimId
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time
+        && (
+          isStaff() ||
+          (
+            incoming().userId == request.auth.uid
+            && incoming().status == 'claimed'
+            && incoming().merchFulfilled == false
+            && get(/databases/$(database)/documents/kojiPeople/$(incoming().memberId)).data.userId == request.auth.uid
+            && get(/databases/$(database)/documents/kojiPeople/$(incoming().memberId)).data.habitProgress['kopag-pass'].completedCycles >= incoming().cycleNumber
+            && get(/databases/$(database)/documents/kojiPeople/$(incoming().memberId)).data.habitProgress['daylight-pass'].completedCycles >= incoming().cycleNumber
+            && get(/databases/$(database)/documents/kojiPeople/$(incoming().memberId)).data.habitProgress['afterdark-pass'].completedCycles >= incoming().cycleNumber
+          )
+        );
+      allow update: if isStaff() && isValidId(claimId) && isValidFullCircleClaim(incoming())
+        && incoming().id == existing().id && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['merchFulfilled', 'status', 'updatedAt']);
+      allow delete: if isOwner() && isValidId(claimId);
+    }
+
+    // Member Referral Attribution & Qualification
+    match /referrals/{referralId} {
+      allow get: if isValidId(referralId) && (
+        isStaff() || (isVerified() && (existing().referredUserId == request.auth.uid || existing().referrerMemberId == request.auth.uid))
+      );
+      allow list: if isStaff() || (
+        isVerified() && (resource.data.referredUserId == request.auth.uid || resource.data.referrerMemberId == request.auth.uid)
+      );
+      allow create: if isVerified() && isValidId(referralId) && isValidReferral(incoming())
+        && incoming().id == referralId
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time
+        && (
+          isStaff() ||
+          (
+            incoming().referredUserId == request.auth.uid
+            && incoming().referrerMemberId != incoming().referredMemberId
+            && incoming().status == 'attributed'
+            && incoming().referrerPointsAwarded == 0
+            && incoming().refereePointsAwarded == 0
+          )
+        );
+      allow update: if isStaff() && isValidId(referralId) && isValidReferral(incoming())
+        && incoming().id == existing().id && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isOwner() && isValidId(referralId);
+    }
+
+    // CRM Automation Rules & Logs
+    match /crmAutomations/{ruleId} {
+      allow get: if isValidId(ruleId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isManagerOrOwner() && isValidId(ruleId) && isValidCrmAutomation(incoming())
+        && incoming().id == ruleId && incoming().updatedAt == request.time;
+      allow update: if isManagerOrOwner() && isValidId(ruleId) && isValidCrmAutomation(incoming())
+        && incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow delete: if isOwner() && isValidId(ruleId);
+    }
+
+    match /crmLogs/{logId} {
+      allow get: if isValidId(logId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isManagerOrOwner() && isValidId(logId) && isValidCrmLog(incoming())
+        && incoming().id == logId && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Immutable Audit Logs
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isVerified() && isValidId(logId) && isValidAuditLog(incoming())
+        && incoming().id == logId && incoming().createdAt == request.time
+        && (isStaff() || incoming().action == 'full_circle_claimed');
+      allow update, delete: if false;
+    }
+
+    // Dynamic Multi-Purpose QR Entry Points
+    match /qrEntries/{qrId} {
+      allow get: if isValidId(qrId);
+      allow list: if true;
+      allow create: if isManagerOrOwner() && isValidId(qrId) && isValidQrEntry(incoming())
+        && incoming().id == qrId && incoming().updatedAt == request.time;
+      allow update: if isManagerOrOwner() && isValidId(qrId) && isValidQrEntry(incoming())
+        && incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow delete: if isManagerOrOwner() && isValidId(qrId);
+    }
+
+    // Dynamic Marketing Campaigns & Smart Pairing Rules
+    match /marketingCampaigns/{campaignId} {
+      allow get: if isValidId(campaignId);
+      allow list: if true;
+      allow create: if isManagerOrOwner() && isValidId(campaignId) && isValidMarketingCampaign(incoming())
+        && incoming().id == campaignId && incoming().updatedAt == request.time;
+      allow update: if isManagerOrOwner() && isValidId(campaignId) && isValidMarketingCampaign(incoming())
+        && incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow delete: if isManagerOrOwner() && isValidId(campaignId);
+    }
+
+    // Live Table Service Requests (Guest / Member <-> Koji Staff)
+    match /tableServiceRequests/{requestId} {
+      allow get: if isValidId(requestId) && (
+        isStaff() || (isSignedIn() && existing().userId == request.auth.uid)
+      );
+      allow list: if isStaff() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(requestId) && isValidTableServiceRequest(incoming())
+        && incoming().id == requestId
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isStaff() && isValidId(requestId) && isValidTableServiceRequest(incoming())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'handledByEmail', 'handledByUid', 'cancelReason', 'updatedAt'
+        ]);
+      allow delete: if isManagerOrOwner() && isValidId(requestId);
+    }
+
+    // Table Movement Audit (append-only; who moved which table where, and why)
+    match /tableMoves/{moveId} {
+      allow get: if isValidId(moveId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isStaff() && isValidId(moveId) && isValidTableMove(incoming())
+        && incoming().id == moveId
+        && incoming().movedByUid == request.auth.uid
+        && incoming().movedByEmail == request.auth.token.email
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // First-Party QR & Growth Funnel Events (Append-only)
+    match /growthEvents/{eventId} {
+      allow get: if isValidId(eventId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isSignedIn() && isValidId(eventId) && isValidGrowthEvent(incoming())
+        && incoming().id == eventId
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}
