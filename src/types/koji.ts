@@ -94,7 +94,7 @@ export type OrderStatus =
   | 'Delivered'
   | 'Cancelled';
 
-export type PaymentStatus = 'Unpaid' | 'Pending' | 'Paid' | 'Failed' | 'Expired';
+export type PaymentStatus = 'Unpaid' | 'Pending' | 'AwaitingVerification' | 'Paid' | 'Failed' | 'Expired';
 
 export type OptionSelectionType = 'single' | 'multiple';
 
@@ -441,6 +441,16 @@ export interface SiteConfig {
     deliveryBaseFee: number;
     deliveryPerKmFee: number;
     deliveryMaxKm: number;
+    /** Mode pembayaran aktif: QRIS statis (default) atau gateway Midtrans. */
+    paymentMode: 'static_qris' | 'midtrans';
+    /** Gambar QRIS statis yang diunggah dari Back Office. */
+    qrisStaticImageUrl: string;
+    /** Label metode pembayaran yang tampil di checkout. */
+    paymentGatewayName: string;
+    /** Midtrans-ready: client key publik (aman ditampilkan; server key tidak pernah masuk sini). */
+    midtransClientKey: string;
+    midtransMerchantId: string;
+    midtransIsProduction: boolean;
   };
   legal: {
     termsTitle: string;

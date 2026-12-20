@@ -33,6 +33,8 @@ export function mapStorefrontPaymentToOps(status: Order['paymentStatus']): OpsPa
       return 'paid';
     case 'Pending':
       return 'waiting_payment';
+    case 'AwaitingVerification':
+      return 'pending_verification';
     default:
       return 'unpaid';
   }
@@ -80,6 +82,8 @@ export function mapOpsPaymentToStorefront(status: OpsPaymentStatus): Order['paym
       return 'Paid';
     case 'waiting_payment':
       return 'Pending';
+    case 'pending_verification':
+      return 'AwaitingVerification';
     case 'refunded':
       return 'Failed';
     default:

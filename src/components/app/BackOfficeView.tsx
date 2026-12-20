@@ -622,6 +622,31 @@ export function BackOfficeView() {
       wifiSsid: firestoreStoreConfig?.wifiSsid || siteConfig.storeInfo.wifiSsid || base.wifiSsid,
       googleReviewUrl:
         firestoreStoreConfig?.googleReviewUrl || siteConfig.storeInfo.googleReviewUrl || base.googleReviewUrl,
+      paymentMode:
+        firestoreStoreConfig?.paymentMode || siteConfig.storeInfo.paymentMode || base.paymentMode,
+      qrisStaticImageUrl:
+        firestoreStoreConfig?.qrisStaticImageUrl ||
+        siteConfig.storeInfo.qrisStaticImageUrl ||
+        base.qrisStaticImageUrl ||
+        '',
+      paymentGatewayName:
+        firestoreStoreConfig?.paymentGatewayName ||
+        siteConfig.storeInfo.paymentGatewayName ||
+        base.paymentGatewayName,
+      midtransClientKey:
+        firestoreStoreConfig?.midtransClientKey ||
+        siteConfig.storeInfo.midtransClientKey ||
+        base.midtransClientKey ||
+        '',
+      midtransMerchantId:
+        firestoreStoreConfig?.midtransMerchantId ||
+        siteConfig.storeInfo.midtransMerchantId ||
+        base.midtransMerchantId ||
+        '',
+      midtransIsProduction:
+        firestoreStoreConfig?.midtransIsProduction ??
+        siteConfig.storeInfo.midtransIsProduction ??
+        base.midtransIsProduction,
     };
   }, [firestoreStoreConfig, siteConfig.storeInfo]);
 

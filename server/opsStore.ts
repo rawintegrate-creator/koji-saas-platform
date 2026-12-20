@@ -25,7 +25,12 @@ export async function writeJsonAtomic(filePath: string, data: unknown): Promise<
 }
 
 export type ServerOrderStatus = 'pending' | 'preparing' | 'ready' | 'completed' | 'cancelled';
-export type ServerPaymentStatus = 'unpaid' | 'waiting_payment' | 'paid' | 'refunded';
+export type ServerPaymentStatus =
+  | 'unpaid'
+  | 'waiting_payment'
+  | 'pending_verification'
+  | 'paid'
+  | 'refunded';
 
 export interface ServerOrderItem {
   productId: string;
@@ -110,6 +115,7 @@ const VALID_ORDER_STATUSES = new Set<ServerOrderStatus>([
 const VALID_PAYMENT_STATUSES = new Set<ServerPaymentStatus>([
   'unpaid',
   'waiting_payment',
+  'pending_verification',
   'paid',
   'refunded',
 ]);
@@ -432,7 +438,7 @@ export function registerOpsStoreRoutes(
       }
 
       const nextPay = sanitizeShortText(body.paymentStatus, 24) as ServerPaymentStatus;
-      if (!['paid', 'unpaid', 'waiting_payment'].includes(nextPay)) {
+      if (!['paid', 'unpaid', 'waiting_payment', 'pending_verification'].includes(nextPay)) {
         res.status(400).json({ error: 'Status pembayaran tidak valid.' });
         return;
       }

@@ -93,6 +93,10 @@ const TRACK_STAGES: {
 const PAY_STATUS_LABEL: Record<string, { label: string; cls: string }> = {
   unpaid: { label: 'Belum Dibayar', cls: 'text-amber-800 bg-amber-50 border-amber-200' },
   waiting_payment: { label: 'Menunggu QRIS', cls: 'text-sky-800 bg-sky-50 border-sky-200' },
+  pending_verification: {
+    label: 'Menunggu Verifikasi',
+    cls: 'text-violet-800 bg-violet-50 border-violet-200',
+  },
   paid: { label: 'Lunas', cls: 'text-emerald-800 bg-emerald-50 border-emerald-200' },
   refunded: { label: 'Refund', cls: 'text-neutral-700 bg-neutral-100 border-neutral-300' },
 };
@@ -861,7 +865,9 @@ export function MyKojiDashboard({
       .filter(
         (o) =>
           o.status !== 'cancelled' &&
-          (o.paymentStatus === 'unpaid' || o.paymentStatus === 'waiting_payment')
+          (o.paymentStatus === 'unpaid' ||
+            o.paymentStatus === 'waiting_payment' ||
+            o.paymentStatus === 'pending_verification')
       )
       .reduce((sum, o) => sum + calculatePointsFromNetSpend(o.total, growthConfig), 0);
   }, [orders, growthConfig]);
@@ -968,7 +974,9 @@ export function MyKojiDashboard({
     for (const ord of orders) {
       if (
         ord.status !== 'cancelled' &&
-        (ord.paymentStatus === 'unpaid' || ord.paymentStatus === 'waiting_payment')
+        (ord.paymentStatus === 'unpaid' ||
+          ord.paymentStatus === 'waiting_payment' ||
+          ord.paymentStatus === 'pending_verification')
       ) {
         const pts = calculatePointsFromNetSpend(ord.total, growthConfig);
         const ts = ord.createdAt || ord.updatedAt;

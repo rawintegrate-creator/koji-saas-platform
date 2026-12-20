@@ -2,6 +2,7 @@ import {
   DEFAULT_BRANCHES,
   DEFAULT_STORE_CONFIG,
   WIFI_SECURITY_OPTIONS,
+  type PaymentMode,
   type StoreConfig,
 } from '../data/kojiOpsData';
 
@@ -31,6 +32,8 @@ export function buildStoreConfigPayload(
       ? draft.facilities.slice(0, 20)
       : DEFAULT_STORE_CONFIG.facilities || [];
 
+  const paymentMode: PaymentMode = draft.paymentMode === 'midtrans' ? 'midtrans' : 'static_qris';
+
   return {
     storeName: String(draft.storeName || DEFAULT_STORE_CONFIG.storeName).trim().slice(0, 60) || 'KOJI SPACE',
     tagline: String(draft.tagline || DEFAULT_STORE_CONFIG.tagline).trim().slice(0, 120) || DEFAULT_STORE_CONFIG.tagline,
@@ -47,6 +50,12 @@ export function buildStoreConfigPayload(
     goFoodUrl: String(draft.goFoodUrl || '').trim().slice(0, 240),
     paymentGatewayName: String(draft.paymentGatewayName || 'QRIS Koji Space').trim().slice(0, 60),
     qrisMerchantId: String(draft.qrisMerchantId || '').trim().slice(0, 80),
+    paymentMode,
+    qrisStaticImageUrl: String(draft.qrisStaticImageUrl || '').trim().slice(0, 300),
+    midtransClientKey: String(draft.midtransClientKey || '').trim().slice(0, 120),
+    midtransMerchantId: String(draft.midtransMerchantId || '').trim().slice(0, 80),
+    midtransIsProduction: Boolean(draft.midtransIsProduction),
+    midtransServerKey: String(draft.midtransServerKey || '').trim().slice(0, 200),
     storeLat: Number.isFinite(Number(draft.storeLat)) ? Number(draft.storeLat) : DEFAULT_STORE_CONFIG.storeLat,
     storeLng: Number.isFinite(Number(draft.storeLng)) ? Number(draft.storeLng) : DEFAULT_STORE_CONFIG.storeLng,
     attendanceRadiusMeters: Math.max(

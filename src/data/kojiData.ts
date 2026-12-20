@@ -643,23 +643,8 @@ export const TABLES: TableInfo[] = [
   { id: 't-b03', number: 'B03', area: 'Outdoor', seatingType: 'Area Komunitas · 6 Kursi', available: true },
 ];
 
-export const INITIAL_ADDRESSES: DeliveryAddress[] = [
-  {
-    id: 'addr-1',
-    label: 'Rumah / Kos Utama',
-    recipientName: 'Teman Koji',
-    phone: '081234567890',
-    street: 'Jl. Soekarno Hatta',
-    houseNumber: 'No. 18',
-    directions: 'Dekat perempatan Griya Shanta',
-    courierNotes: 'Titip di depan gerbang jika tidak diangkat',
-    lat: -7.9465,
-    lng: 112.6152,
-    distanceKm: 0.8,
-    fee: 6000,
-    etaMinutes: 15,
-  },
-];
+/** Tidak ada alamat dummy: daftar alamat hanya terisi setelah pelanggan menambahkan alamatnya sendiri. */
+export const INITIAL_ADDRESSES: DeliveryAddress[] = [];
 
 export const INITIAL_CUSTOMER: CustomerProfile = {
   isAuthenticated: false,
@@ -671,7 +656,7 @@ export const INITIAL_CUSTOMER: CustomerProfile = {
   tier: 'Seed',
   availablePoints: 0,
   lifetimePoints: 0,
-  referralCode: 'KOJIFRIEND',
+  referralCode: '',
   qualifiedReferrals: 0,
   crmNotificationActive: false,
   favorites: [],
@@ -858,7 +843,15 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
     showSingleOrigins: true,
     showFooterContact: true,
   },
-  storeInfo: { ...STORE_INFO },
+  storeInfo: {
+    ...STORE_INFO,
+    paymentMode: 'static_qris' as const,
+    qrisStaticImageUrl: '',
+    paymentGatewayName: 'QRIS',
+    midtransClientKey: '',
+    midtransMerchantId: '',
+    midtransIsProduction: false,
+  },
   legal: {
     termsTitle: 'Syarat & Ketentuan Layanan KOJI SPACE',
     termsBody: 'Poin Koji dan voucher berlaku untuk transaksi member terdaftar di KOJI SPACE Griya Shanta Malang dan tidak dapat diuangkan.',

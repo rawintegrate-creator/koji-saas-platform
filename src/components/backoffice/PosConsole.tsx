@@ -913,7 +913,7 @@ export function PosConsole({
                         <div className="text-xs text-[#14261C]/65 flex flex-wrap items-center gap-1.5">
                           <span className="font-semibold text-[#C2410C]">{ord.orderChannel} · {ord.tableOrAddress}</span>
                           <span>·</span>
-                          <span>{ord.paymentMethod} ({ord.paymentStatus === 'paid' ? 'Lunas' : 'Menunggu QRIS'})</span>
+                          <span>{ord.paymentMethod} ({ord.paymentStatus === 'paid' ? 'Lunas' : ord.paymentStatus === 'pending_verification' ? 'Verifikasi Kasir' : 'Menunggu QRIS'})</span>
                           <span>·</span>
                           <span className="font-mono">{formatKojiDateTime(ord.createdAt)}</span>
                         </div>

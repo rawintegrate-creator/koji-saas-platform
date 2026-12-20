@@ -212,6 +212,8 @@ export function buildLiveTables(params: {
           ? '—'
           : tableOrders.every((o) => o.paymentStatus === 'paid')
           ? 'Lunas'
+          : tableOrders.some((o) => o.paymentStatus === 'pending_verification')
+          ? 'Verifikasi kasir'
           : tableOrders.some((o) => o.paymentStatus === 'waiting_payment')
           ? 'Menunggu pembayaran'
           : 'Belum bayar',

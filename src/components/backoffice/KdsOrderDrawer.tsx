@@ -392,7 +392,11 @@ export const KdsOrderDrawer: React.FC<KdsOrderDrawerProps> = ({
                     <span className="text-neutral-500 dark:text-[#F7F6F2]/60">Pembayaran</span>
                     <span className="font-mono font-semibold">
                       {order.paymentMethod || 'QRIS'} ·{' '}
-                      {order.paymentStatus === 'paid' ? 'Lunas' : order.paymentStatus}
+                      {order.paymentStatus === 'paid'
+                        ? 'Lunas'
+                        : order.paymentStatus === 'pending_verification'
+                        ? 'Verifikasi Kasir'
+                        : order.paymentStatus}
                     </span>
                   </div>
                   {order.paymentMethod === 'Tunai' && order.cashTendered !== undefined && (

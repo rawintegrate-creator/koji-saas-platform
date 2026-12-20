@@ -4,7 +4,15 @@ import type { MembershipTier } from '../types/koji';
 export type StaffRole = 'owner' | 'manager' | 'barista' | 'kasir' | 'runner';
 
 export type OrderStatus = 'pending' | 'preparing' | 'ready' | 'completed' | 'cancelled';
-export type PaymentStatus = 'unpaid' | 'waiting_payment' | 'paid' | 'refunded';
+export type PaymentStatus =
+  | 'unpaid'
+  | 'waiting_payment'
+  | 'pending_verification'
+  | 'paid'
+  | 'refunded';
+
+/** Mode pembayaran yang dikonfigurasi dari Back Office. */
+export type PaymentMode = 'static_qris' | 'midtrans';
 
 export type OrderChannel =
   | 'Dine In QR'
@@ -169,6 +177,14 @@ export interface StoreConfig {
   goFoodUrl: string;
   paymentGatewayName: string;
   qrisMerchantId: string;
+  paymentMode: PaymentMode;
+  qrisStaticImageUrl: string;
+  /** Midtrans-ready (diisi nanti saat aktifkan gateway; clientKey aman untuk storefront). */
+  midtransClientKey: string;
+  midtransMerchantId: string;
+  midtransIsProduction: boolean;
+  /** Server key Midtrans: ops-only, otomatis diblokir dari endpoint publik. */
+  midtransServerKey: string;
   storeLat: number;
   storeLng: number;
   attendanceRadiusMeters: number;
@@ -203,7 +219,13 @@ export const DEFAULT_STORE_CONFIG: StoreConfig = {
   shopeeFoodUrl: '',
   goFoodUrl: '',
   paymentGatewayName: 'QRIS Koji Space',
-  qrisMerchantId: 'ID102030405060',
+  qrisMerchantId: '',
+  paymentMode: 'static_qris',
+  qrisStaticImageUrl: '',
+  midtransClientKey: '',
+  midtransMerchantId: '',
+  midtransIsProduction: false,
+  midtransServerKey: '',
   storeLat: STORE_INFO.lat,
   storeLng: STORE_INFO.lng,
   attendanceRadiusMeters: 150,

@@ -167,6 +167,7 @@ async function startServer() {
   const httpServer = http.createServer(app);
   await fs.mkdir(path.join(UPLOADS_DIR, 'products'), { recursive: true });
   await fs.mkdir(path.join(UPLOADS_DIR, 'wifi'), { recursive: true });
+  await fs.mkdir(path.join(UPLOADS_DIR, 'qris'), { recursive: true });
   groupOrders = await groupOrderStore.readAll();
 
   app.use(express.json({ limit: '16mb' }));
@@ -337,6 +338,53 @@ async function startServer() {
       res.json({ ok: true, imageUrl: `/uploads/wifi/${fileName}` });
     } catch {
       res.status(500).json({ error: 'Gagal menyimpan QR Wi-Fi di server.' });
+    }
+  });
+
+  // Admin static QRIS image upload endpoint (owner/manager only; QRIS statis ditampilkan ke customer)
+  app.post('/api/settings/qris-static', async (req, res) => {
+    const caller = await staffAuth.resolveAuthenticatedCaller(req);
+    if (!caller || (caller.role !== 'owner' && caller.role !== 'manager')) {
+      res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat mengunggah QRIS statis.' });
+      return;
+    }
+    if (!staffAuth.verifyCsrfForCookieMutation(req)) {
+      res.status(403).json({ error: 'Permintaan tidak valid.' });
+      return;
+    }
+    try {
+      const imageDataUrl = String(req.body?.imageDataUrl || '');
+      const match = imageDataUrl.match(/^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)$/);
+      if (!match) {
+        res.status(400).json({ error: 'Format gambar QRIS harus PNG, JPG, atau WEBP.' });
+        return;
+      }
+
+      const rawBuffer = Buffer.from(match[2], 'base64');
+      if (rawBuffer.byteLength > 8 * 1024 * 1024) {
+        res.status(413).json({ error: 'Ukuran gambar QRIS maksimal 8 MB.' });
+        return;
+      }
+
+      // QRIS asli tidak boleh di-crop/diskalakan agresif: simpan apa adanya (rotate saja),
+      // dibatasi 1200px sisi terpanjang agar ringan dimuat storefront.
+      const processed = await sharp(rawBuffer)
+        .rotate()
+        .resize(1200, 1200, { fit: 'inside', withoutEnlargement: true })
+        .png({ compressionLevel: 9 })
+        .toBuffer();
+
+      const fileName = `qris-static-${Date.now().toString(36)}.png`;
+      const targetPath = path.resolve(UPLOADS_DIR, 'qris', fileName);
+      if (!targetPath.startsWith(UPLOADS_DIR + path.sep)) {
+        res.status(400).json({ error: 'Path upload tidak valid.' });
+        return;
+      }
+
+      await fs.writeFile(targetPath, processed);
+      res.json({ ok: true, imageUrl: `/uploads/qris/${fileName}` });
+    } catch {
+      res.status(500).json({ error: 'Gagal menyimpan gambar QRIS di server.' });
     }
   });
 

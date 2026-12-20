@@ -10,7 +10,6 @@ import {
   Minus,
   Plus,
   QrCode,
-  RefreshCw,
   ShoppingBag,
   SlidersHorizontal,
   Trash2,
@@ -20,7 +19,7 @@ import { useKoji } from '../../context/KojiContext';
 import { formatRupiah } from '../../data/kojiData';
 import { CartItem, Product } from '../../types/koji';
 import { formatSelectedOptionsSummary, resolveProductOptionGroups } from '../../utils/menuOptions';
-import { BotanicalLeavesAccent, ProductVisual, QrCodeMatrix } from '../shared/KojiBrand';
+import { BotanicalLeavesAccent, ProductVisual } from '../shared/KojiBrand';
 import { ProductDetailModal } from '../shared/ProductDetailModal';
 
 export function CartView() {
@@ -505,7 +504,7 @@ export function CheckoutView() {
           <div>
             <p className="font-display font-bold text-xs sm:text-sm text-koji-green">QRIS</p>
             <p className="text-[11px] sm:text-xs text-koji-ink/65">
-              QR transaksi unik terverifikasi
+              Scan QRIS statis toko & kasir akan verifikasi
             </p>
           </div>
         </div>
@@ -525,7 +524,7 @@ export function CheckoutView() {
 }
 
 export function QrisPaymentView() {
-  const { activeQrisPayment, verifyQrisPayment, navigate } = useKoji();
+  const { activeQrisPayment, confirmQrisPaid, navigate, siteConfig } = useKoji();
   const [secondsLeft, setSecondsLeft] = useState(900);
 
   useEffect(() => {
@@ -553,6 +552,8 @@ export function QrisPaymentView() {
 
   const mins = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
   const secs = String(secondsLeft % 60).padStart(2, '0');
+  const qrisImageUrl = siteConfig.storeInfo.qrisStaticImageUrl;
+  const gatewayLabel = siteConfig.storeInfo.paymentGatewayName || 'QRIS';
 
   return (
     <div className="max-w-lg mx-auto px-4 sm:px-6 pt-4 lg:pt-8 pb-12 space-y-4">
@@ -573,7 +574,7 @@ export function QrisPaymentView() {
       <div className="koji-card relative overflow-hidden p-5 sm:p-7 text-center space-y-4">
         <BotanicalLeavesAccent className="w-32 h-32 absolute -right-6 -top-6 opacity-35 pointer-events-none" />
         <div className="relative z-10">
-          <p className="text-[11px] font-bold uppercase text-koji-cta">Pembayaran QRIS</p>
+          <p className="text-[11px] font-bold uppercase text-koji-cta">Pembayaran {gatewayLabel}</p>
           <p className="font-display font-extrabold text-2xl sm:text-3xl text-koji-green tabular-nums mt-0.5">
             {formatRupiah(activeQrisPayment.amount)}
           </p>
@@ -586,36 +587,69 @@ export function QrisPaymentView() {
               {mins}:{secs}
             </div>
 
-            <div className="p-3 rounded-2xl bg-koji-canvas border border-koji-border inline-block mx-auto">
-              <QrCodeMatrix value={activeQrisPayment.qrPayload} size={184} />
-            </div>
+            {qrisImageUrl ? (
+              <div className="p-3 rounded-2xl bg-white border border-koji-border inline-block mx-auto">
+                <img
+                  src={qrisImageUrl}
+                  alt={`QRIS ${siteConfig.storeInfo.name}`}
+                  className="w-[184px] h-[184px] object-contain"
+                />
+              </div>
+            ) : (
+              <div className="p-5 rounded-2xl bg-koji-canvas border border-dashed border-koji-border-strong mx-auto max-w-xs space-y-2">
+                <QrCode className="w-10 h-10 text-koji-ink/35 mx-auto" />
+                <p className="text-xs font-semibold text-koji-ink/70">
+                  QRIS belum dipasang oleh toko
+                </p>
+                <p className="text-[11px] text-koji-ink/55">
+                  Silakan hubungi kasir untuk menyelesaikan pembayaran, atau minta pihak toko
+                  mengunggah QRIS statis dari Back Office.
+                </p>
+              </div>
+            )}
+
+            <p className="text-[11px] text-koji-ink/60 leading-relaxed">
+              Scan QR di atas dengan aplikasi bank / e-wallet Anda, lakukan pembayaran sesuai
+              nominal, lalu tekan tombol di bawah setelah pembayaran berhasil.
+            </p>
 
             <div className="space-y-2 pt-1">
               <button
                 type="button"
-                onClick={() => verifyQrisPayment('Paid')}
+                onClick={confirmQrisPaid}
                 className="w-full py-3 rounded-full bg-koji-green hover:bg-koji-forest-deep text-white text-xs sm:text-sm font-bold"
               >
-                Konfirmasi Gateway: Lunas
+                Saya Sudah Bayar
               </button>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => verifyQrisPayment('Failed')}
-                  className="py-2 rounded-full bg-koji-canvas border border-koji-border-strong text-[11px] font-semibold"
-                >
-                  Simulasi Gagal
-                </button>
-                <button
-                  type="button"
-                  onClick={() => verifyQrisPayment('Expired')}
-                  className="py-2 rounded-full bg-koji-canvas border border-koji-border-strong text-[11px] font-semibold"
-                >
-                  Kedaluwarsa
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => navigate('cart')}
+                className="w-full py-2.5 rounded-full bg-koji-canvas border border-koji-border-strong text-[11px] font-semibold"
+              >
+                Kembali ke Keranjang
+              </button>
             </div>
           </>
+        )}
+
+        {activeQrisPayment.status === 'AwaitingVerification' && (
+          <div className="py-4 space-y-3">
+            <Clock className="w-12 h-12 text-koji-cta mx-auto" />
+            <h2 className="font-display font-bold text-lg text-koji-green">
+              Menunggu Verifikasi Kasir
+            </h2>
+            <p className="text-xs sm:text-sm text-koji-ink/65 max-w-xs mx-auto">
+              Pembayaran Anda sedang diverifikasi oleh tim kami. Setelah dikonfirmasi, pesanan
+              langsung diproses.
+            </p>
+            <button
+              type="button"
+              onClick={() => navigate('order_detail')}
+              className="w-full py-3 rounded-full bg-koji-cta text-white text-xs sm:text-sm font-bold"
+            >
+              Pantau Pesanan
+            </button>
+          </div>
         )}
 
         {activeQrisPayment.status === 'Paid' && (
@@ -638,6 +672,11 @@ export function QrisPaymentView() {
             <h2 className="font-display font-bold text-lg">
               {activeQrisPayment.status === 'Failed' ? 'Pembayaran Gagal' : 'QRIS Kedaluwarsa'}
             </h2>
+            <p className="text-xs sm:text-sm text-koji-ink/65 max-w-xs mx-auto">
+              {activeQrisPayment.status === 'Failed'
+                ? 'Pembayaran tidak dapat diverifikasi. Silakan hubungi kasir atau buat pesanan baru.'
+                : 'Batas waktu pembayaran telah berakhir. Silakan buat pesanan baru.'}
+            </p>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -648,11 +687,10 @@ export function QrisPaymentView() {
               </button>
               <button
                 type="button"
-                onClick={() => verifyQrisPayment('Paid')}
-                className="py-2.5 rounded-full bg-koji-green text-white text-xs font-semibold inline-flex items-center justify-center gap-1"
+                onClick={() => navigate('track')}
+                className="py-2.5 rounded-full bg-koji-green text-white text-xs font-semibold"
               >
-                <RefreshCw className="w-3.5 h-3.5" />
-                Coba Lagi
+                Lihat Pesanan
               </button>
             </div>
           </div>

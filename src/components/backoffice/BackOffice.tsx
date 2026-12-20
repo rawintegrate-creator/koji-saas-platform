@@ -308,6 +308,10 @@ const ORDER_STATUS_META: Record<OrderStatus, { label: string; badge: string }> =
 const PAY_STATUS_META: Record<PaymentStatus, { label: string; cls: string }> = {
   unpaid: { label: 'Unpaid', cls: 'bg-amber-50 text-amber-900 border-amber-200' },
   waiting_payment: { label: 'Waiting Gateway', cls: 'bg-sky-50 text-sky-900 border-sky-200' },
+  pending_verification: {
+    label: 'Verifikasi Kasir',
+    cls: 'bg-violet-50 text-violet-900 border-violet-200',
+  },
   paid: { label: 'Paid', cls: 'bg-emerald-50 text-emerald-900 border-emerald-200' },
   refunded: { label: 'Refunded', cls: 'bg-neutral-100 text-neutral-700 border-neutral-300' },
 };
@@ -663,6 +667,7 @@ export function BackOffice({
   const [savingCfg, setSavingCfg] = useState(false);
   const [gpsCapturing, setGpsCapturing] = useState(false);
   const [wifiQrUploading, setWifiQrUploading] = useState(false);
+  const [qrisUploading, setQrisUploading] = useState(false);
 
   // RBAC Staff Form & Portal Approval Queue
   const [newStaffUid, setNewStaffUid] = useState('');
@@ -3184,10 +3189,18 @@ export function BackOffice({
         await saveBackofficeCollection('storeConfig', nextCfg, bearer);
         setServerStoreConfig(nextCfg);
         setCfgForm(nextCfg);
+        // Payment fields must also reach the storefront site-config so the
+        // QRIS payment view renders the uploaded static QR / gateway label.
+        await syncPaymentFieldsToSiteConfig(nextCfg, bearer);
       } else {
         await setDoc(
           doc(db, 'storeConfig', 'main'),
           buildStoreConfigPayload(storeConfig, cfgForm, serverTimestamp())
+        );
+        const bearer = await resolvePortalBearer();
+        await syncPaymentFieldsToSiteConfig(
+          { ...storeConfig, ...cfgForm } as StoreConfig,
+          bearer
         );
       }
       showToast('Pengaturan toko, GPS radius absensi & payment gateway diperbarui.');
@@ -3196,6 +3209,46 @@ export function BackOffice({
       showToast(`Gagal menyimpan pengaturan: ${describeFirestoreFailure(err).message}`);
     } finally {
       setSavingCfg(false);
+    }
+  };
+
+  /** Merge payment settings into the live storefront site-config (PUT /api/site-config). */
+  const syncPaymentFieldsToSiteConfig = async (nextCfg: StoreConfig, bearer: string | null) => {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+    };
+    if (bearer) {
+      headers.Authorization = `Bearer ${bearer}`;
+    }
+    const currentRes = await fetch('/api/site-config', { credentials: 'include' });
+    if (!currentRes.ok) {
+      throw new Error('Gagal membaca konfigurasi storefront saat ini.');
+    }
+    const currentData = (await currentRes.json()) as { config?: Record<string, unknown> | null };
+    const currentConfig = currentData.config || {};
+    const currentStoreInfo = (currentConfig.storeInfo || {}) as Record<string, unknown>;
+    const mergedConfig = {
+      ...currentConfig,
+      storeInfo: {
+        ...currentStoreInfo,
+        paymentMode: nextCfg.paymentMode === 'midtrans' ? 'midtrans' : 'static_qris',
+        qrisStaticImageUrl: nextCfg.qrisStaticImageUrl || '',
+        paymentGatewayName: nextCfg.paymentGatewayName || 'QRIS',
+        midtransClientKey: nextCfg.midtransClientKey || '',
+        midtransMerchantId: nextCfg.midtransMerchantId || '',
+        midtransIsProduction: Boolean(nextCfg.midtransIsProduction),
+      },
+    };
+    const putRes = await fetch('/api/site-config', {
+      method: 'PUT',
+      credentials: 'include',
+      headers,
+      body: JSON.stringify({ config: mergedConfig }),
+    });
+    if (!putRes.ok) {
+      const err = (await putRes.json().catch(() => null)) as { error?: string } | null;
+      throw new Error(err?.error || 'Gagal menyimpan pengaturan pembayaran ke storefront.');
     }
   };
 
@@ -3257,6 +3310,47 @@ export function BackOffice({
       showToast(err instanceof Error ? err.message : 'Gagal mengunggah QR Wi-Fi.');
     } finally {
       setWifiQrUploading(false);
+    }
+  };
+
+  // Static QRIS image upload: sent to the server (owner/manager only),
+  // stored under /uploads/qris, then pinned to cfgForm until Settings is saved.
+  const uploadQrisStatic = async (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      showToast('File QRIS harus berupa gambar (PNG, JPG, atau WEBP).');
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      showToast('Ukuran gambar QRIS maksimal 8 MB.');
+      return;
+    }
+    setQrisUploading(true);
+    try {
+      const dataUrl = await blobToDataUrl(file);
+      const bearer = await resolvePortalBearer();
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+      };
+      if (bearer) {
+        headers.Authorization = `Bearer ${bearer}`;
+      }
+      const resp = await fetch('/api/settings/qris-static', {
+        method: 'POST',
+        headers,
+        credentials: 'include',
+        body: JSON.stringify({ imageDataUrl: dataUrl }),
+      });
+      const data = (await resp.json()) as { ok?: boolean; imageUrl?: string; error?: string };
+      if (!resp.ok || !data.imageUrl) {
+        throw new Error(data.error || 'Gagal mengunggah QRIS statis.');
+      }
+      setCfgForm((prev) => ({ ...prev, qrisStaticImageUrl: data.imageUrl || '' }));
+      showToast('QRIS statis diunggah. Klik Simpan Pengaturan untuk menerapkan.');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal mengunggah QRIS statis.');
+    } finally {
+      setQrisUploading(false);
     }
   };
 
@@ -6766,7 +6860,7 @@ export function BackOffice({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Payment Gateway Label</label>
+                  <label className="block text-xs font-semibold mb-1">Label Payment Gateway</label>
                   <input
                     type="text"
                     maxLength={60}
@@ -6798,6 +6892,158 @@ export function BackOffice({
                     onChange={(e) => setCfgForm({ ...cfgForm, address: e.target.value })}
                     className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-sm"
                   />
+                </div>
+              </div>
+
+              {/* Payment Mode: Static QRIS vs Midtrans gateway */}
+              <div className="p-4 rounded-xl bg-[#F7F6F2] border border-neutral-200 space-y-3">
+                <div className="text-xs font-bold text-[#14261C] flex items-center gap-1.5">
+                  <CreditCard className="w-3.5 h-3.5 text-[#EA580C]" />
+                  Mode Pembayaran (QRIS Statis / Midtrans)
+                </div>
+                <p className="text-[11px] text-neutral-500 m-0">
+                  Pilih cara pelanggan membayar. QRIS Statis: unggah gambar QRIS dari bank/e-wallet,
+                  pelanggan scan lalu kasir verifikasi lewat tombol &quot;Tandai Lunas&quot;.
+                  Midtrans: siapkan akun Midtrans Anda, isi kunci di bawah, lalu pilih mode Midtrans
+                  saat sudah aktif.
+                </p>
+                <div>
+                  <label className="block text-[11px] font-semibold mb-1">Mode Pembayaran Aktif</label>
+                  <select
+                    value={cfgForm.paymentMode || 'static_qris'}
+                    onChange={(e) =>
+                      setCfgForm({
+                        ...cfgForm,
+                        paymentMode: e.target.value as StoreConfig['paymentMode'],
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs"
+                  >
+                    <option value="static_qris">QRIS Statis (unggah gambar, verifikasi kasir)</option>
+                    <option value="midtrans">Midtrans Gateway (otomatis)</option>
+                  </select>
+                </div>
+
+                <div className="flex flex-wrap items-start gap-4">
+                  <div className="w-[120px] h-[120px] rounded-xl bg-white border border-neutral-300 flex items-center justify-center overflow-hidden shrink-0">
+                    {cfgForm.qrisStaticImageUrl ? (
+                      <img
+                        src={cfgForm.qrisStaticImageUrl}
+                        alt="QRIS Statis"
+                        className="w-full h-full object-contain"
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center gap-1 text-neutral-400">
+                        <QrCode className="w-8 h-8" />
+                        <span className="text-[11px] font-semibold">Belum Ada QRIS</span>
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-[220px] space-y-2">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-semibold cursor-pointer disabled:opacity-50">
+                      {qrisUploading ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Upload className="w-3.5 h-3.5" />
+                      )}
+                      {qrisUploading ? 'Mengunggah...' : 'Unggah Gambar QRIS Statis'}
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        className="hidden"
+                        disabled={qrisUploading}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (file) void uploadQrisStatic(file);
+                        }}
+                      />
+                    </label>
+                    {cfgForm.qrisStaticImageUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setCfgForm({ ...cfgForm, qrisStaticImageUrl: '' })}
+                        className="ml-2 text-xs font-semibold text-red-600 hover:text-red-700 cursor-pointer"
+                      >
+                        Hapus QRIS
+                      </button>
+                    )}
+                    <p className="text-[11px] text-neutral-500 m-0">
+                      PNG/JPG/WEBP, maksimal 8 MB. Gambar QRIS asli dari bank/e-wallet Anda
+                      (jangan dipotong). Tampil di halaman pembayaran pelanggan setelah Simpan
+                      Pengaturan.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold mb-1">
+                      Midtrans Client Key (publik)
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={120}
+                      placeholder="SB-Mid-client-… / Mid-client-…"
+                      value={cfgForm.midtransClientKey || ''}
+                      onChange={(e) =>
+                        setCfgForm({ ...cfgForm, midtransClientKey: e.target.value })
+                      }
+                      className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold mb-1">
+                      Midtrans Merchant ID
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={80}
+                      placeholder="G123456789"
+                      value={cfgForm.midtransMerchantId || ''}
+                      onChange={(e) =>
+                        setCfgForm({ ...cfgForm, midtransMerchantId: e.target.value })
+                      }
+                      className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold mb-1">
+                      Midtrans Server Key (rahasia — hanya tersimpan di server)
+                    </label>
+                    <input
+                      type="password"
+                      maxLength={200}
+                      placeholder="SB-Mid-server-… / Mid-server-…"
+                      value={cfgForm.midtransServerKey || ''}
+                      onChange={(e) =>
+                        setCfgForm({ ...cfgForm, midtransServerKey: e.target.value })
+                      }
+                      className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-mono"
+                    />
+                    <p className="text-[10px] text-neutral-500 m-0 mt-1">
+                      Tidak pernah dikirim ke browser pelanggan (otomatis disaring dari endpoint
+                      publik).
+                    </p>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold mb-1">
+                      Environment Midtrans
+                    </label>
+                    <select
+                      value={cfgForm.midtransIsProduction ? 'production' : 'sandbox'}
+                      onChange={(e) =>
+                        setCfgForm({
+                          ...cfgForm,
+                          midtransIsProduction: e.target.value === 'production',
+                        })
+                      }
+                      className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs"
+                    >
+                      <option value="sandbox">Sandbox (uji coba)</option>
+                      <option value="production">Production (live)</option>
+                    </select>
+                  </div>
                 </div>
               </div>
 

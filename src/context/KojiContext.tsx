@@ -202,6 +202,12 @@ function mergeSiteConfig(partial?: Partial<SiteConfig> | null): SiteConfig {
         lat: isStaleCoords ? STORE_INFO.lat : mergedStore.lat,
         lng: isStaleCoords ? STORE_INFO.lng : mergedStore.lng,
         googleReviewUrl: isStaleReviewUrl ? STORE_INFO.googleReviewUrl : mergedStore.googleReviewUrl,
+        paymentMode: mergedStore.paymentMode === 'midtrans' ? 'midtrans' : 'static_qris',
+        qrisStaticImageUrl: String(mergedStore.qrisStaticImageUrl || ''),
+        paymentGatewayName: String(mergedStore.paymentGatewayName || 'QRIS'),
+        midtransClientKey: String(mergedStore.midtransClientKey || ''),
+        midtransMerchantId: String(mergedStore.midtransMerchantId || ''),
+        midtransIsProduction: Boolean(mergedStore.midtransIsProduction),
       };
     })(),
     legal: { ...DEFAULT_SITE_CONFIG.legal, ...(partial.legal || {}) },
@@ -319,6 +325,7 @@ interface KojiContextValue {
   setSelectedOrderId: (id: string) => void;
   activeQrisPayment: ActiveQrisPayment | null;
   initiateQrisCheckout: () => void;
+  confirmQrisPaid: () => void;
   verifyQrisPayment: (outcome: 'Paid' | 'Failed' | 'Expired') => void;
   advanceOrderStatus: (orderId: string) => void;
   reorderOrder: (order: Order) => void;
@@ -393,7 +400,23 @@ export function KojiProvider({ children }: { children: React.ReactNode }) {
   });
 
   const [addresses, setAddresses] = useState<DeliveryAddress[]>(INITIAL_ADDRESSES);
-  const [selectedAddress, setSelectedAddress] = useState<DeliveryAddress>(INITIAL_ADDRESSES[0]);
+  const [selectedAddress, setSelectedAddress] = useState<DeliveryAddress>(
+    INITIAL_ADDRESSES[0] || {
+      id: '',
+      label: '',
+      recipientName: '',
+      phone: '',
+      street: '',
+      houseNumber: '',
+      directions: '',
+      courierNotes: '',
+      lat: 0,
+      lng: 0,
+      distanceKm: 0,
+      fee: 0,
+      etaMinutes: 0,
+    }
+  );
 
   const [searchQuery, setSearchQuery] = useState('');
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -1162,7 +1185,7 @@ export function KojiProvider({ children }: { children: React.ReactNode }) {
     setActiveQrisPayment({
       orderId: newOrderId,
       amount: total,
-      qrPayload: `00020101021226${siteConfig.storeInfo.name.replace(/\s+/g, '')}-${newOrderId}-${total}`,
+      qrPayload: '',
       status: 'Pending',
       expiresAt: Date.now() + 15 * 60 * 1000,
     });
@@ -1192,6 +1215,29 @@ export function KojiProvider({ children }: { children: React.ReactNode }) {
     }).catch(() => undefined);
 
     navigate('qris_payment');
+  };
+
+  /**
+   * Alur QRIS statis: pelanggan scan QR toko, bayar via app bank/e-wallet,
+   * lalu menekan "Saya Sudah Bayar" -> order masuk status Menunggu Verifikasi Kasir.
+   * Kasir memverifikasi lewat Back Office ("Tandai Lunas") -> status paid.
+   */
+  const confirmQrisPaid = () => {
+    if (!activeQrisPayment) return;
+    const { orderId } = activeQrisPayment;
+    setActiveQrisPayment((prev) =>
+      prev ? { ...prev, status: 'AwaitingVerification' } : prev
+    );
+    setOrders((prev) =>
+      prev.map((o) =>
+        o.id === orderId ? { ...o, paymentStatus: 'AwaitingVerification' } : o
+      )
+    );
+    void patchServerOpsOrder(orderId, {
+      paymentRef: `QRIS-${orderId}`,
+      paymentStatus: 'pending_verification',
+    }).catch(() => undefined);
+    showToast('Pembayaran dikirim ke kasir untuk diverifikasi. Mohon menunggu sebentar.', 'info');
   };
 
   const verifyQrisPayment = (outcome: 'Paid' | 'Failed' | 'Expired') => {
@@ -1674,6 +1720,7 @@ export function KojiProvider({ children }: { children: React.ReactNode }) {
         setSelectedOrderId,
         activeQrisPayment,
         initiateQrisCheckout,
+        confirmQrisPaid,
         verifyQrisPayment,
         advanceOrderStatus,
         reorderOrder,
