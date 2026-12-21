@@ -95,6 +95,12 @@ export default defineConfig(() => {
           maximumFileSizeToCacheInBytes: 15 * 1024 * 1024,
           navigateFallback: 'index.html',
           navigateFallbackDenylist: [/^\/api\//],
+          // Force the new service worker to activate immediately and take
+          // control of open tabs so visitors get the latest bundle on their
+          // next load instead of a stale precached one.
+          skipWaiting: true,
+          clientsClaim: true,
+          cleanupOutdatedCaches: true,
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/i,
