@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { signInWithPopup } from 'firebase/auth';
+import { getRedirectResult, signInWithPopup, signInWithRedirect } from 'firebase/auth';
 import {
   ArrowLeft,
   ArrowRight,
@@ -21,7 +21,7 @@ import {
   registerMemberAccount,
   type ServerMemberProfile,
 } from '../../services/memberService';
-import { isPopupDismissal } from '../../utils/authFailure';
+import { describeAuthFailure, isPopupDismissal, shouldFallbackToRedirect } from '../../utils/authFailure';
 import { BotanicalLeavesAccent, KojiLogoMark, QrCodeMatrix } from '../shared/KojiBrand';
 
 type OnboardingStep = 'benefits' | 'legal' | 'form' | 'welcome_card';
@@ -79,6 +79,28 @@ export function MemberOnboardingModal() {
     setBonusAwarded(10);
   }, [onboardingOpen, onboardingPrefill]);
 
+  // Resume hubung-Google setelah fallback full-page redirect kembali ke halaman.
+  useEffect(() => {
+    let cancelled = false;
+    getRedirectResult(auth)
+      .then((cred) => {
+        if (cancelled || !cred?.user) return;
+        const user = cred.user;
+        if (user.email) setEmail(user.email);
+        if (user.displayName) setName((prev) => prev.trim() || user.displayName || prev);
+        setFirebaseUid(user.uid);
+        setAuthMethod('google');
+        setGoogleConnected(true);
+        setShowManualEmail(false);
+      })
+      .catch((err) => {
+        if (!cancelled) setGoogleNotice(describeAuthFailure(err));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   if (!onboardingOpen) return null;
 
   const benefits = [
@@ -119,12 +141,21 @@ export function MemberOnboardingModal() {
       setShowManualEmail(false);
       showToast('Akun Google terhubung! Lengkapi nomor WhatsApp kamu.', 'success');
     } catch (err) {
-      if (isPopupDismissal(err)) return;
-      setShowManualEmail(true);
-      setAuthMethod('gmail');
-      setGoogleNotice(
-        'Jendela Google belum dapat dibuka di domain ini. Kamu bisa ketik alamat Gmail langsung di bawah (opsional).'
-      );
+      if (isPopupDismissal(err)) {
+        setGoogleBusy(false);
+        return;
+      }
+      if (shouldFallbackToRedirect(err)) {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return; // halaman penuh Google — dilanjutkan oleh getRedirectResult di bawah
+        } catch (redirectErr) {
+          setGoogleNotice(describeAuthFailure(redirectErr));
+          setGoogleBusy(false);
+          return;
+        }
+      }
+      setGoogleNotice(describeAuthFailure(err));
     } finally {
       setGoogleBusy(false);
     }
@@ -474,7 +505,7 @@ export function MemberOnboardingModal() {
                         G
                       </span>
                     )}
-                    <span>Hubungkan Akun Google (Otomatis Isi Nama)</span>
+                    <span className="whitespace-nowrap">Hubungkan Akun Google</span>
                   </button>
                 )}
 

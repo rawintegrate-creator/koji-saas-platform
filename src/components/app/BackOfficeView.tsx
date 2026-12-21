@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, User } from 'firebase/auth';
+import { getRedirectResult, onAuthStateChanged, signInWithPopup, signInWithRedirect, User } from 'firebase/auth';
 import { collection, doc, onSnapshot, orderBy, query } from 'firebase/firestore';
 import {
   ArrowLeft,
@@ -47,7 +47,7 @@ import {
   googleProvider,
   isBootstrapOwnerEmail,
 } from '../../firebase';
-import { describeAuthFailure, isPopupDismissal } from '../../utils/authFailure';
+import { describeAuthFailure, isPopupDismissal, shouldFallbackToRedirect } from '../../utils/authFailure';
 import { KojiThemeService } from '../../services/kojiThemeService';
 import { ThemeConfigService } from '../../services/themeConfigService';
 import { HomeSlideConfig, Product, SiteConfig } from '../../types/koji';
@@ -364,6 +364,23 @@ export function BackOfficeView() {
     };
   }, []);
 
+  // Resume login Google setelah fallback full-page redirect kembali ke portal.
+  useEffect(() => {
+    let cancelled = false;
+    getRedirectResult(auth)
+      .then((cred) => {
+        if (!cancelled && cred?.user) {
+          showToast('Login Google berhasil. Selamat datang di portal!');
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) setAuthError(describeAuthFailure(err));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   useEffect(() => {
     let active = true;
     void fetchPortalAuthStatus()
@@ -410,6 +427,15 @@ export function BackOfficeView() {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
       if (isPopupDismissal(err)) return;
+      if (shouldFallbackToRedirect(err)) {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return; // full-page Google — dilanjutkan getRedirectResult
+        } catch (redirectErr) {
+          setAuthError(describeAuthFailure(redirectErr));
+          return;
+        }
+      }
       setAuthError(describeAuthFailure(err));
     }
   };
@@ -488,9 +514,16 @@ export function BackOfficeView() {
       };
     } catch (err) {
       if (isPopupDismissal(err)) return null;
-      setAuthError(
-        'Popup Google tidak tersedia di domain preview ini. Silakan ketik alamat Gmail Anda langsung pada form di bawah.'
-      );
+      if (shouldFallbackToRedirect(err)) {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return null; // full-page Google; hasilnya dilanjutkan getRedirectResult
+        } catch (redirectErr) {
+          setAuthError(describeAuthFailure(redirectErr));
+          return null;
+        }
+      }
+      setAuthError(describeAuthFailure(err));
       return null;
     }
   };

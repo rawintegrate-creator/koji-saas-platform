@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { signInWithPopup } from 'firebase/auth';
+import { getRedirectResult, signInWithPopup, signInWithRedirect } from 'firebase/auth';
 import {
   ArrowRight,
   Award,
@@ -18,7 +18,7 @@ import {
 import { useKoji } from '../../context/KojiContext';
 import { auth, googleProvider } from '../../firebase';
 import { loginMemberAccount, MemberApiError } from '../../services/memberService';
-import { isPopupDismissal } from '../../utils/authFailure';
+import { describeAuthFailure, isPopupDismissal, shouldFallbackToRedirect } from '../../utils/authFailure';
 import { BotanicalLeavesAccent, KojiLogoMark } from '../shared/KojiBrand';
 
 type LegalDocType = 'terms' | 'privacy' | null;
@@ -52,50 +52,85 @@ export function AuthView({
     authMethod: 'google' | 'gmail' | 'whatsapp';
   } | null>(null);
 
+  const finishGoogleSignIn = async (cred: { user: import('firebase/auth').User }) => {
+    const user = cred.user;
+    try {
+      const member = await loginMemberAccount({
+        email: user.email || undefined,
+        firebaseUid: user.uid,
+      });
+      login({
+        name: member.name,
+        phone: member.phone,
+        email: member.email,
+        memberId: member.memberCode,
+        points: member.points,
+        lifetimePoints: member.lifetimePoints,
+        tier: member.tier,
+      });
+    } catch (err) {
+      if (err instanceof MemberApiError && err.status === 404) {
+        setLoginModalOpen(false);
+        openOnboarding({
+          name: user.displayName || '',
+          email: user.email || '',
+          firebaseUid: user.uid,
+          authMethod: 'google',
+        });
+        showToast(
+          'Akun Google terhubung! Lengkapi nama & WhatsApp untuk klaim +10 Poin.',
+          'info'
+        );
+        return;
+      }
+      throw err;
+    }
+  };
+
+  // Resume login setelah fallback full-page redirect dari Google kembali.
+  React.useEffect(() => {
+    let cancelled = false;
+    getRedirectResult(auth)
+      .then(async (cred) => {
+        if (!cancelled && cred?.user) await finishGoogleSignIn(cred);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setLoginModalOpen(true);
+          setLoginError(describeAuthFailure(err));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleGoogleSignIn = async () => {
     setGoogleBusy(true);
     setLoginError(null);
     setNotFoundPrefill(null);
     try {
       const cred = await signInWithPopup(auth, googleProvider);
-      const user = cred.user;
-      try {
-        const member = await loginMemberAccount({
-          email: user.email || undefined,
-          firebaseUid: user.uid,
-        });
-        login({
-          name: member.name,
-          phone: member.phone,
-          email: member.email,
-          memberId: member.memberCode,
-          points: member.points,
-          lifetimePoints: member.lifetimePoints,
-          tier: member.tier,
-        });
-      } catch (err) {
-        if (err instanceof MemberApiError && err.status === 404) {
-          setLoginModalOpen(false);
-          openOnboarding({
-            name: user.displayName || '',
-            email: user.email || '',
-            firebaseUid: user.uid,
-            authMethod: 'google',
-          });
-          showToast(
-            'Akun Google terhubung! Lengkapi nama & WhatsApp untuk klaim +10 Poin.',
-            'info'
-          );
+      await finishGoogleSignIn(cred);
+    } catch (err) {
+      if (isPopupDismissal(err)) {
+        setGoogleBusy(false);
+        return;
+      }
+      if (shouldFallbackToRedirect(err)) {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return; // halaman penuh Google — state dilanjutkan oleh getRedirectResult
+        } catch (redirectErr) {
+          setLoginModalOpen(true);
+          setLoginError(describeAuthFailure(redirectErr));
+          setGoogleBusy(false);
           return;
         }
-        throw err;
       }
-    } catch (err) {
-      if (isPopupDismissal(err)) return;
       setLoginModalOpen(true);
-      setLoginError(
-        'Popup Google belum aktif di domain preview. Masukkan WhatsApp/Gmail kamu atau klik Daftar Gratis.'
-      );
+      setLoginError(describeAuthFailure(err));
     } finally {
       setGoogleBusy(false);
     }
@@ -525,6 +560,20 @@ export function AuthView({
                 </span>
                 <span>Masuk dengan Google</span>
               </button>
+
+              <p className="text-center text-[11px] text-[#4A534D] m-0">
+                Belum punya akun?{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoginModalOpen(false);
+                    openOnboarding();
+                  }}
+                  className="font-bold text-[#EA580C] hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                >
+                  Daftar Gratis
+                </button>
+              </p>
             </form>
           </div>
         </div>

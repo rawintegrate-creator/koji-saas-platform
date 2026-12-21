@@ -472,13 +472,13 @@ export function KojiFrontLanding({
       {/* Minimal 1-Row Floating Top Bar (opaque/rgba surface — no backdrop-blur over WebGL) */}
       <header className="relative z-10 w-full px-3 sm:px-6 pt-[max(12px,env(safe-area-inset-top))] pointer-events-none">
         <div
-          className={`pointer-events-auto mx-auto max-w-6xl h-11 px-3 sm:px-4 rounded-full border shadow-[0_6px_22px_rgba(14,22,16,0.12)] flex items-center justify-between gap-2 transition-colors ${
+          className={`pointer-events-auto mx-auto max-w-6xl h-11 px-4 sm:px-5 rounded-full border shadow-[0_6px_22px_rgba(14,22,16,0.12)] flex items-center justify-between gap-3 transition-colors ${
             isDarkUi
               ? 'bg-[#121C16]/84 border-white/15 text-[#F5F2EA]'
               : 'bg-[#FAF8F2]/88 border-[#132217]/12 text-[#132217]'
           }`}
         >
-          {/* Zone 1: Brand Wordmark */}
+          {/* Left: Brand Wordmark */}
           <div className="flex items-center gap-2 shrink-0">
             <span
               className={`w-6.5 h-6.5 rounded-full flex items-center justify-center shrink-0 border ${
@@ -497,8 +497,8 @@ export function KojiFrontLanding({
             </span>
           </div>
 
-          {/* Zone 2: Minimal Utility Links */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Right: single balanced cluster — Maps + divider + language + CTA */}
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <a
               href={MAPS_URL}
               target="_blank"
@@ -510,6 +510,12 @@ export function KojiFrontLanding({
               <MapPin className="w-3 h-3" />
               {copy.maps}
             </a>
+            <span
+              aria-hidden="true"
+              className={`hidden sm:block h-4 w-px ${
+                isDarkUi ? 'bg-white/22' : 'bg-[#132217]/18'
+              }`}
+            />
             <button
               type="button"
               onClick={onToggleLang}
@@ -522,20 +528,18 @@ export function KojiFrontLanding({
             >
               {lang}
             </button>
+            <button
+              type="button"
+              onClick={onExplore}
+              className={`h-7 sm:h-7.5 px-3 sm:px-4 rounded-full text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                isDarkUi
+                  ? 'bg-white/15 hover:bg-white/24 text-white border border-white/18'
+                  : 'bg-[#132217] hover:bg-[#1E3526] text-white'
+              }`}
+            >
+              {copy.login}
+            </button>
           </div>
-
-          {/* Zone 3: Single Member Sign In Action */}
-          <button
-            type="button"
-            onClick={onExplore}
-            className={`h-7 sm:h-7.5 px-3 sm:px-3.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-              isDarkUi
-                ? 'bg-white/15 hover:bg-white/24 text-white border border-white/18'
-                : 'bg-[#132217] hover:bg-[#1E3526] text-white'
-            }`}
-          >
-            {copy.login}
-          </button>
         </div>
       </header>
 

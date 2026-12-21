@@ -3053,8 +3053,7 @@ export function BackOffice({
       return;
     }
     if (!user) {
-      setFloorSelectedCode(target.tableCode);
-      showToast(`Mode Preview: Meja ${from.tableCode} dipindahkan ke ${target.tableCode}.`);
+      showToast('Pindah meja butuh login. Masuk dengan akun Google / portal tim dulu.');
       return;
     }
 

@@ -381,7 +381,7 @@ export function HomeView() {
   };
 
   return (
-    <div className="pb-28 lg:pb-12">
+    <div className="pb-[calc(7rem+4.5rem)] lg:pb-12">
       {/* Mobile-Only Sticky iOS Glass Chrome Header Integrated with Search */}
       <header className="lg:hidden sticky top-0 z-30 ios-glass-chrome rounded-b-3xl px-4 pt-2.5 pb-3 space-y-2.5">
         {/* Top Row: Metallic/Chrome KOJI Emblem + Brand Title on Left, 3 Circular Glass Actions on Right */}
@@ -747,8 +747,8 @@ export function HomeView() {
 
         {/* Weekly Study/Coffee Streak Card (Full width clean layout without Group Order) */}
         {siteConfig.home.showWeeklyStreak && (
-          <div className="koji-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
-            <div className="space-y-1.5">
+          <div className="koji-card p-4 sm:p-5 pb-[calc(1rem+3.5rem)] sm:pb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+            <div className="space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-koji-cta/12 text-koji-cta text-[11px] font-bold">
                   <Flame className="w-3 h-3 fill-koji-cta" />
@@ -770,7 +770,7 @@ export function HomeView() {
                   const done = ws.daysActiveThisWeek[idx];
                   const isToday = idx === todayIdx;
                   return (
-                    <div key={day} className="flex flex-col items-center gap-0.5">
+                    <div key={day} className="flex flex-col items-center gap-0.5 shrink-0">
                       <div
                         className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold transition-colors ${
                           done

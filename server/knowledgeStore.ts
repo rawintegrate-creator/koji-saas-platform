@@ -191,6 +191,184 @@ const KNOWN_MENU_PRICES: Record<string, number> = {
   'prod-lychee-tea': 21000,
 };
 
+/**
+ * Katalog rasa/kategori buat pertanyaan bertipe "kopi paling fruity",
+ * "non coffee ada apa aja", "yang manis apa aja", dst. Lokal murni — tidak butuh
+ * GEMINI_API_KEY — dan hanya memakai data yang memang ada di menu.
+ */
+type MenuFlavorEntry = {
+  names: string[];
+  price: number;
+  categories: Array<'coffee' | 'signature' | 'manual-brew' | 'non-coffee' | 'food' | 'tea'>;
+  flavors: string[];
+  note: string;
+};
+
+const MENU_FLAVOR_CATALOG: MenuFlavorEntry[] = [
+  {
+    names: ['Orochi Iced Coffee', 'Orochi'],
+    price: 24000,
+    categories: ['coffee', 'signature'],
+    flavors: ['bold', 'sweet', 'caramel', 'karamel', 'kuat', 'manis'],
+    note: 'double espresso bold dengan gula aren organik — kuat, manis legit, creamy.',
+  },
+  {
+    names: ['Dawn Whisper'],
+    price: 26000,
+    categories: ['coffee', 'signature'],
+    flavors: ['creamy', 'caramel', 'karamel', 'manis', 'sweet', 'nutty'],
+    note: 'espresso Arabika Malang dengan susu — creamy, caramel, lembut.',
+  },
+  {
+    names: ['Matcha Miracle'],
+    price: 28000,
+    categories: ['non-coffee'],
+    flavors: ['creamy', 'manis', 'sweet', 'fresh', 'segar'],
+    note: 'ceremonial grade matcha Uji — creamy, grassy segar, manis seimbang.',
+  },
+  {
+    names: ['Choco Berry'],
+    price: 27000,
+    categories: ['non-coffee'],
+    flavors: ['fruity', 'buah', 'berry', 'beri', 'manis', 'sweet', 'coklat', 'chocolate'],
+    note: 'dark chocolate + beri segar — fruity, manis, twist cokelat pahit.',
+  },
+  {
+    names: ['KOJI Americano', 'Americano'],
+    price: 20000,
+    categories: ['coffee'],
+    flavors: ['bold', 'kuat', 'bold crema', 'pahit'],
+    note: 'espresso klasik — bold, bersih, body ringan.',
+  },
+  {
+    names: ['V60 Single Origin', 'V60'],
+    price: 28000,
+    categories: ['coffee', 'manual-brew'],
+    flavors: ['fruity', 'floral', 'citrus', 'jeruk', 'bright', 'asam', 'segar'],
+    note: 'seduhan manual single origin — profil fruity/floral/citrus bergantian beans yang dipakai.',
+  },
+  {
+    names: ['Chicken Katsu Bowl'],
+    price: 35000,
+    categories: ['food'],
+    flavors: ['gurih', 'savory'],
+    note: 'nasi + chicken katsu crunch + saus — mengenyangkan buat makan berat.',
+  },
+  {
+    names: ['Iced Lychee Tea', 'Lychee Tea'],
+    price: 21000,
+    categories: ['non-coffee', 'tea'],
+    flavors: ['fruity', 'buah', 'fresh', 'segar', 'manis', 'sweet'],
+    note: 'teh + leci — fruity, segar, manis alami.',
+  },
+];
+
+const BEAN_FLAVOR_CATALOG: Array<{
+  name: string;
+  roast: string;
+  flavors: string[];
+  note: string;
+}> = [
+  {
+    name: 'Arjuno (Jawa Timur, Arabika, 1.450 mdpl)',
+    roast: 'Medium',
+    flavors: ['fruity', 'buah', 'citrus', 'jeruk', 'sweet', 'manis', 'brown sugar', 'floral', 'bright', 'asam'],
+    note: 'notes sweet citrus, brown sugar, floral finish — paling fruity & floral di koleksi kami.',
+  },
+  {
+    name: 'Gayo (Aceh, Arabika, 1.500 mdpl)',
+    roast: 'Medium-Dark',
+    flavors: ['coklat', 'chocolate', 'dark cocoa', 'spice', 'rempah', 'syrupy', 'bold', 'kuat', 'manis'],
+    note: 'notes dark cocoa, spice, syrupy body — bold dan manis gelap.',
+  },
+  {
+    name: 'Dampit (Malang, Robusta, 800 mdpl)',
+    roast: 'Medium-Dark',
+    flavors: ['nutty', 'almond', 'kacang', 'caramel', 'karamel', 'bold', 'kuat', 'creamy'],
+    note: 'notes roasted almond, caramel, bold crema — nutty, creamy, kuat.',
+  },
+];
+
+function detectFlavorCatalogIntent(question: string): 'flavor' | 'category' | null {
+  const q = String(question || '').toLowerCase();
+  const asksNonCoffee =
+    /\b(non\s*coffee|non\s*kopi|noncoffee|bukan\s*kopi|tanpa\s*kopi|minuman\s*(selain|tanpa)\s*kopi|yang\s*nggak\s*ada\s*kopi)\b/.test(q);
+  const asksFlavor =
+    /\b(fruity|floral|nutty|creamy|bold|syrupy|citrus|caramel|karamel|coklat|chocolate|berry|beri|manis|asam|segar|kuat)\b/.test(q) &&
+    /\b(kopi|coffee|beans|biji|menu|minuman|yang|paling|rekomend|recommend|enak)\b/.test(q);
+  if (asksNonCoffee) return 'category';
+  if (asksFlavor) return 'flavor';
+  return null;
+}
+
+/** Jawaban lokal untuk pertanyaan flavor / kategori non-coffee — spesifik, dari katalog menu asli. */
+function composeFlavorCatalogAnswer(question: string): string | null {
+  const intent = detectFlavorCatalogIntent(question);
+  if (!intent) return null;
+  const q = String(question || '').toLowerCase();
+
+  const formatEntries = (entries: MenuFlavorEntry[], lead: string) => {
+    const lines = entries.map(
+      (e) => `• ${e.names[0]} — Rp ${e.price.toLocaleString('id-ID')} (${e.note})`
+    );
+    return `${lead}\n${lines.join('\n')}`;
+  };
+
+  if (intent === 'category') {
+    const nonCoffee = MENU_FLAVOR_CATALOG.filter((e) => e.categories.includes('non-coffee'));
+    return formatEntries(
+      nonCoffee,
+      'Menu non-coffee di KOJI SPACE:'
+    );
+  }
+
+  // intent === 'flavor': cari kata rasa spesifik di pertanyaan lalu cocokkan katalog.
+  const flavorWords = [
+    'fruity', 'floral', 'nutty', 'creamy', 'bold', 'syrupy', 'citrus', 'caramel',
+    'karamel', 'coklat', 'chocolate', 'berry', 'beri', 'manis', 'asam', 'segar', 'kuat',
+  ];
+  const askedFlavors = flavorWords.filter((w) => q.includes(w));
+  const asksBeans = /\b(beans|biji|single\s*origin|manual\s*brew|v60|seduhan|arabika|robusta)\b/.test(q);
+  const asksCoffee = /\b(kopi|coffee|espresso|americano|latte|signature)\b/.test(q);
+
+  const scoreEntry = (flavors: string[]) =>
+    askedFlavors.reduce((acc, w) => acc + (flavors.includes(w) ? 1 : 0), 0);
+
+  let lines: string[] = [];
+  let lead = '';
+
+  if (asksBeans) {
+    const ranked = BEAN_FLAVOR_CATALOG.map((b) => ({ b, s: scoreEntry(b.flavors) }))
+      .filter((x) => x.s > 0)
+      .sort((a, b) => b.s - a.s);
+    const picked = ranked.length > 0 ? ranked : BEAN_FLAVOR_CATALOG.map((b) => ({ b, s: 0 }));
+    lead = askedFlavors.length > 0
+      ? `Biji kopi dengan profil ${askedFlavors.join(', ')} di koleksi kami:`
+      : 'Koleksi biji kopi single-origin kami:';
+    lines = picked.map(
+      ({ b }) => `• ${b.name} (${b.roast} roast) — ${b.note}`
+    );
+  } else {
+    const pool = MENU_FLAVOR_CATALOG.filter((e) =>
+      asksCoffee ? e.categories.includes('coffee') : true
+    );
+    const ranked = pool
+      .map((e) => ({ e, s: scoreEntry(e.flavors) }))
+      .filter((x) => x.s > 0)
+      .sort((a, b) => b.s - a.s || (a.e.price - b.e.price));
+    const picked = ranked.length > 0 ? ranked.slice(0, 3) : pool.slice(0, 3).map((e) => ({ e, s: 0 }));
+    lead = askedFlavors.length > 0
+      ? `Rekomendasi minuman dengan profil ${askedFlavors.join(', ')}:`
+      : 'Rekomendasi minuman favorit kami:';
+    lines = picked.map(
+      ({ e }) => `• ${e.names[0]} — Rp ${e.price.toLocaleString('id-ID')} (${e.note})`
+    );
+  }
+
+  if (lines.length === 0) return null;
+  return `${lead}\n${lines.join('\n')}`;
+}
+
 const ALLERGEN_RULES: Array<{ label: string; keywords: string[] }> = [
   { label: 'Dairy (Susu)', keywords: ['milk', 'susu', 'cream', 'butter', 'cheese', 'keju', 'whey', 'condensed', 'kental manis', 'dairy'] },
   { label: 'Oat / Gluten', keywords: ['oat', 'gandum', 'wheat', 'tepung', 'flour', 'bread', 'roti', 'katsu', 'crumb'] },
@@ -223,6 +401,8 @@ const CURATED_SHORT_ANSWERS: Record<string, string> = {
     'KOJI SPACE ada di Perumahan Griya Shanta, Blok K No. 360, Mojolangu, Kec. Lowokwaru, Kota Malang 65142.\n• Jam buka: setiap hari, 07.00 – 22.00 WIB\n• Konsep: Indoor AC & Outdoor Garden\n• WhatsApp CS: +62 812-3456-7890',
   'kb-pub-menu-harga':
     'Menu signature favorit:\n• Orochi Iced Coffee — Rp 24.000\n• Dawn Whisper — Rp 26.000\n• Matcha Miracle — Rp 28.000\n• Choco Berry — Rp 27.000\n• KOJI Americano — Rp 20.000 · V60 — Rp 28.000\n• Chicken Katsu Bowl — Rp 35.000 · Lychee Tea — Rp 21.000\nPaket hemat: 3 Cup Rp 66.000 · Mix 3 Cup Rp 69.000 · 5 Cup Rp 105.000.',
+  'kb-pub-non-coffee':
+    'Menu non-coffee di KOJI SPACE:\n• Matcha Miracle — Rp 28.000 (ceremonial grade matcha Uji, creamy & segar)\n• Choco Berry — Rp 27.000 (dark chocolate + beri segar, fruity & manis)\n• Iced Lychee Tea — Rp 21.000 (teh leci, fruity & segar)\nSemua bisa custom level es & gula gratis.',
   'kb-pub-addon-kustom':
     'Level es & gula bisa diatur gratis (Normal / Less / No / Hot).\nAdd-on opsional:\n• Extra Espresso Shot — +Rp 6.000\n• Ganti Oat Milk — +Rp 8.000\n• Syrup Aren / Vanilla — +Rp 5.000',
   'kb-pub-wifi-fasilitas':
@@ -244,6 +424,7 @@ const CURATED_SHORT_ANSWERS: Record<string, string> = {
 const FOLLOW_UP_MAP: Record<string, string[]> = {
   'kb-pub-lokasi-jam': ['Wi-Fi & fasilitas?', 'Metode order?', 'Menu & harga?'],
   'kb-pub-menu-harga': ['Oat milk / less sugar?', 'Single origin beans?', 'Metode order?'],
+  'kb-pub-non-coffee': ['Menu & harga?', 'Oat milk / less sugar?', 'Paket hemat?'],
   'kb-pub-addon-kustom': ['Menu & harga?', 'Single origin beans?', 'Cara daftar?'],
   'kb-pub-single-origin-beans': ['Menu & harga?', 'Oat milk / less sugar?', 'Lokasi & jam buka?'],
   'kb-pub-layanan-order': ['Lokasi & jam buka?', 'Menu & harga?', 'Cara daftar?'],
@@ -378,6 +559,10 @@ const SYNONYM_GROUPS: string[][] = [
   ['komunitas', 'community', 'pilar', 'pillar', 'coffeetalk', 'connect', 'fams', 'kojilisten', 'listen', 'musik', 'playlist', 'event', 'diskusi', 'kolaborasi'],
   ['sop', 'shift', 'absensi', 'absen', 'radius', 'grinder', 'kalibrasi', 'backflush', 'rekonsiliasi', 'waste', 'gudang', 'stok', 'internal', 'kasir'],
   ['guardrail', 'stacking', 'margin', 'eskalasi', 'refund', 'komplain', 'exception', 'manager', 'owner', 'kebijakan', 'aturan'],
+  // Flavor & kategori menu: bikin "kopi paling fruity", "non coffee ada apa aja", dst. bisa dipetakan.
+  ['fruity', 'frutis', 'buah', 'beri', 'berry', 'citrus', 'jeruk', 'floral', 'floral finish', 'bright', 'acidity', 'asam', 'segar', 'fresh', 'manis', 'sweet', 'caramel', 'karamel', 'coklat', 'chocolate', 'kakao', 'cocoa', 'nutty', 'almond', 'kacang', 'spice', 'rempah', 'creamy', 'krim', 'bold', 'kuat', 'syrupy', 'body', 'notes', 'tasting', 'rasa', 'flavor', 'flavour', 'profil', 'profile'],
+  ['non', 'noncoffee', 'non-coffee', 'nonkopi', 'non-kopi', 'bukan kopi', 'tanpa kopi', 'matcha', 'choco', 'lychee', 'lichi', 'teh', 'tea', 'minuman dingin', 'minuman manis', 'yang nggak ada kopi'],
+  ['manual brew', 'manualbrew', 'v60', 'pour over', 'pourover', 'seduh', 'biji', 'beans', 'single origin', 'arabika', 'robusta', 'kemasan', 'gotika'],
 ];
 
 const SYNONYM_LOOKUP = new Map<string, string[]>();
@@ -406,8 +591,21 @@ const SEED_ARTICLES: KnowledgeArticle[] = [
     title: 'Daftar Menu Signature & Harga',
     category: 'Produk & Harga',
     content:
-      'Menu favorit di KOJI SPACE: Orochi Iced Coffee Rp 24.000 (double espresso bold + gula aren organik), Dawn Whisper Rp 26.000 (espresso Arabika Malang creamy caramel), Matcha Miracle Rp 28.000 (ceremonial grade matcha Uji), Choco Berry Rp 27.000 (dark chocolate + beri segar), KOJI Americano Rp 20.000, V60 Single Origin Rp 28.000, Iced Lychee Tea Rp 21.000, dan Chicken Katsu Bowl Rp 35.000. Tersedia juga Paket Hemat: Paket Bertiga 3 Cup Rp 66.000 (hemat 15%), Paket Satu Meja 5 Cup Rp 105.000 (hemat 19%), dan KOJI Mix Favorite 3 Cup Rp 69.000 (hemat 14%).',
-    tags: ['menu', 'harga', 'orochi', 'matcha', 'dawn whisper', 'choco berry', 'kopi', 'katsu', 'americano', 'v60', 'lychee tea', 'paket hemat', 'bundle', 'promo', 'produk', 'signature', 'minuman', 'makanan'],
+      'Menu favorit di KOJI SPACE: Orochi Iced Coffee Rp 24.000 (double espresso bold + gula aren organik; rasa bold, manis, creamy), Dawn Whisper Rp 26.000 (espresso Arabika Malang; rasa creamy, caramel, nutty), Matcha Miracle Rp 28.000 (ceremonial grade matcha Uji; non-coffee, creamy & segar), Choco Berry Rp 27.000 (dark chocolate + beri segar; non-coffee, fruity & manis), KOJI Americano Rp 20.000 (espresso klasik, bold & bersih), V60 Single Origin Rp 28.000 (manual brew, profil fruity/floral/citrus), Iced Lychee Tea Rp 21.000 (non-coffee, teh leci fruity & segar), dan Chicken Katsu Bowl Rp 35.000 (makanan, gurih mengenyangkan). Tersedia juga Paket Hemat: Paket Bertiga 3 Cup Rp 66.000 (hemat 15%), Paket Satu Meja 5 Cup Rp 105.000 (hemat 19%), dan KOJI Mix Favorite 3 Cup Rp 69.000 (hemat 14%).',
+    tags: ['menu', 'harga', 'orochi', 'matcha', 'dawn whisper', 'choco berry', 'kopi', 'katsu', 'americano', 'v60', 'lychee tea', 'paket hemat', 'bundle', 'promo', 'produk', 'signature', 'minuman', 'makanan', 'non coffee', 'non-coffee', 'fruity', 'creamy', 'bold', 'manis', 'flavor', 'rasa'],
+    accessLevel: 'public',
+    status: 'active',
+    updatedBy: 'system-seed',
+    createdAt: Date.now() - 86400000 * 5,
+    updatedAt: Date.now() - 86400000 * 2,
+  },
+  {
+    id: 'kb-pub-non-coffee',
+    title: 'Menu Non-Coffee (Bukan Kopi)',
+    category: 'Produk & Harga',
+    content:
+      'Menu non-coffee di KOJI SPACE: Matcha Miracle Rp 28.000 (ceremonial grade matcha Uji, creamy dan segar), Choco Berry Rp 27.000 (dark chocolate + beri segar, fruity dan manis), dan Iced Lychee Tea Rp 21.000 (teh leci, fruity dan segar). Semua minuman non-coffee bisa custom level es dan gula gratis, plus add-on oat milk / syrup bila mau.',
+    tags: ['non coffee', 'non-coffee', 'noncoffee', 'bukan kopi', 'tanpa kopi', 'matcha', 'matcha miracle', 'choco berry', 'lychee tea', 'teh', 'tea', 'minuman', 'menu', 'fruity', 'manis', 'segar', 'creamy'],
     accessLevel: 'public',
     status: 'active',
     updatedBy: 'system-seed',
@@ -432,8 +630,8 @@ const SEED_ARTICLES: KnowledgeArticle[] = [
     title: 'Koleksi Single-Origin Beans KOJI SPACE',
     category: 'Produk & Harga',
     content:
-      'Koleksi biji kopi Single-Origin (kemasan 200g / seduhan V60): (1) Arjuno, Jawa Timur — Arabika, 1.450 mdpl, Medium roast, notes sweet citrus, brown sugar, floral finish. (2) Gayo, Aceh — Arabika, 1.500 mdpl, Medium-Dark roast, notes dark cocoa, spice, syrupy body. (3) Dampit, Malang — Robusta, 800 mdpl, Medium-Dark roast, notes roasted almond, caramel, bold crema.',
-    tags: ['beans', 'biji kopi', 'single origin', 'arabika', 'robusta', 'arjuno', 'gayo', 'dampit', 'v60', 'manual brew', 'roast'],
+      'Koleksi biji kopi Single-Origin (kemasan 200g / seduhan V60): (1) Arjuno, Jawa Timur — Arabika, 1.450 mdpl, Medium roast, notes sweet citrus, brown sugar, floral finish — paling fruity dan floral. (2) Gayo, Aceh — Arabika, 1.500 mdpl, Medium-Dark roast, notes dark cocoa, spice, syrupy body — bold dan manis gelap. (3) Dampit, Malang — Robusta, 800 mdpl, Medium-Dark roast, notes roasted almond, caramel, bold crema — nutty, creamy, kuat.',
+    tags: ['beans', 'biji kopi', 'single origin', 'arabika', 'robusta', 'arjuno', 'gayo', 'dampit', 'v60', 'manual brew', 'roast', 'fruity', 'floral', 'nutty', 'creamy', 'bold', 'citrus', 'caramel', 'chocolate', 'notes', 'tasting notes', 'flavor'],
     accessLevel: 'public',
     status: 'active',
     updatedBy: 'system-seed',
@@ -748,6 +946,32 @@ function composeLocalGroundedAnswer(
 ): { answer: string; usedSources: KnowledgeSourceRef[]; followUps: string[] } {
   const tokens = tokenizeQuery(question);
   const { expanded } = expandTokensWithSynonyms(tokens);
+
+  // Pertanyaan bertipe flavor/kategori ("kopi paling fruity", "non coffee ada apa aja")
+  // dijawab spesifik dari katalog menu rasa — bukan fallback generik.
+  if (scope !== 'internal') {
+    const flavorAnswer = composeFlavorCatalogAnswer(question);
+    if (flavorAnswer) {
+      const top = matched[0];
+      return {
+        answer: flavorAnswer,
+        usedSources: top
+          ? [
+              {
+                id: top.article.id,
+                title: top.article.title,
+                category: 'Knowledge Base',
+                accessLevel: top.article.accessLevel,
+              },
+            ]
+          : [],
+        followUps: sanitizeFollowUpsForScope(
+          ['Menu & harga?', 'Single origin beans?', 'Paket hemat?'],
+          scope
+        ),
+      };
+    }
+  }
 
   const top = matched[0];
   const secondary =
@@ -1447,6 +1671,19 @@ export function registerKnowledgeStoreRoutes(
             followUps = composed.followUps;
             answered = true;
           }
+        } else if (
+          params.scope !== 'internal' &&
+          composeFlavorCatalogAnswer(params.question)
+        ) {
+          // Retrieval KB gagal, tapi pertanyaan masih bisa dijawab dari katalog menu rasa.
+          const flavorAnswer = composeFlavorCatalogAnswer(params.question) as string;
+          answer = flavorAnswer;
+          usedSources = [];
+          followUps = sanitizeFollowUpsForScope(
+            ['Menu & harga?', 'Single origin beans?', 'Paket hemat?'],
+            params.scope
+          );
+          answered = true;
         } else {
           const fb = buildFallbackResponse(params.question, params.scope);
           answer = fb.answer;

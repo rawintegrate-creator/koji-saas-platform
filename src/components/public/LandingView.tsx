@@ -457,26 +457,26 @@ export function LandingView() {
           </div>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             {[
-              { title: 'Kopag Pass', sub: '07.00 – 12.00', img: OFFICIAL_ASSETS.kopagCover },
-              { title: 'Daylight Pass', sub: '12.00 – 17.00', img: OFFICIAL_ASSETS.daylightCover },
-              { title: 'After Dark Pass', sub: '17.00 – 22.00', img: OFFICIAL_ASSETS.afterdarkCover },
-              { title: 'KOJI Full Circle', sub: 'Ultimate Reward', img: OFFICIAL_ASSETS.fullCircleFront },
+              { title: 'Kopag Pass', sub: '07.00 – 12.00', img: OFFICIAL_ASSETS.kopagCover, fit: 'contain' as const },
+              { title: 'Daylight Pass', sub: '12.00 – 17.00', img: OFFICIAL_ASSETS.daylightCover, fit: 'contain' as const },
+              { title: 'After Dark Pass', sub: '17.00 – 22.00', img: OFFICIAL_ASSETS.afterdarkCover, fit: 'contain' as const },
+              { title: 'KOJI Full Circle', sub: 'Ultimate Reward', img: OFFICIAL_ASSETS.fullCircleFront, fit: 'cover' as const },
             ].map((card) => (
               <div
                 key={card.title}
                 className="rounded-2xl overflow-hidden bg-black border border-white/15 flex flex-col"
               >
-                <div className="aspect-[16/10] bg-black overflow-hidden">
+                <div className="aspect-[16/10] bg-[#0B1610] overflow-hidden">
                   <img
                     src={card.img}
                     alt={card.title}
                     referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
+                    className={`w-full h-full ${card.fit === 'contain' ? 'object-contain' : 'object-cover'}`}
                   />
                 </div>
                 <div className="px-3 py-2 flex items-center justify-between gap-2 bg-koji-forest-deep/90">
-                  <p className="text-xs font-bold text-white truncate">{card.title}</p>
-                  <span className="text-[10px] text-koji-amber font-medium shrink-0">{card.sub}</span>
+                  <p className="text-xs font-bold text-white">{card.title}</p>
+                  <span className="text-[10px] text-koji-amber font-medium shrink-0 whitespace-nowrap">{card.sub}</span>
                 </div>
               </div>
             ))}
