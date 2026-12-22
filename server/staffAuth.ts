@@ -63,10 +63,7 @@ export interface ResolvedStaffCaller {
 
 const STAFF_COOKIE_NAME = 'koji_staff_session';
 
-const OWNER_BOOTSTRAP_EMAILS = new Set([
-  'adhibbagusnf009@gmail.com',
-  'cultureterate@gmail.com',
-]);
+const OWNER_BOOTSTRAP_EMAILS = new Set(['kojispace@gmail.com']);
 
 const VALID_REQUEST_ROLES = new Set<PortalStaffRole>([
   'barista',
@@ -217,8 +214,8 @@ function setStaffSessionCookie(req: Request, res: Response, token: string): void
     `Max-Age=${maxAgeSec}`,
     'HttpOnly',
     https ? 'Secure' : '',
-    https ? 'SameSite=None' : 'SameSite=Lax',
-    https ? 'Partitioned' : '',
+    'SameSite=Lax',
+    
   ].filter(Boolean);
   res.setHeader('Set-Cookie', attrs.join('; '));
 }
@@ -231,14 +228,18 @@ function clearStaffSessionCookie(req: Request, res: Response): void {
     'Max-Age=0',
     'HttpOnly',
     https ? 'Secure' : '',
-    https ? 'SameSite=None' : 'SameSite=Lax',
-    https ? 'Partitioned' : '',
+    'SameSite=Lax',
+    
   ].filter(Boolean);
   res.setHeader('Set-Cookie', attrs.join('; '));
 }
 
 export function createStaffAuthModule(rootDir: string) {
   const STAFF_FILE = path.resolve(rootDir, 'data', 'staff-accounts.json');
+  const REVOKED_FILE = path.resolve(rootDir, 'data', 'staff-revoked-tokens.json');
+  async function readRevoked(){try{const m=JSON.parse(await fs.readFile(REVOKED_FILE,'utf8'));const n=Date.now();return Object.fromEntries(Object.entries(m).filter(([,e])=>Number(e)>n));}catch{return {};}}
+  async function revokeTok(t:string,exp:number){const h=crypto.createHash('sha256').update(t).digest('hex');const m=await readRevoked();m[h]=exp;await fs.mkdir(path.dirname(REVOKED_FILE),{recursive:true});await fs.writeFile(REVOKED_FILE,JSON.stringify(m));}
+  async function isRevoked(t:string){const h=crypto.createHash('sha256').update(t).digest('hex');return Boolean((await readRevoked())[h]);}
   const FIREBASE_CONFIG_FILE = path.resolve(rootDir, 'src', 'firebase-applet-config.json');
 
   let cachedFirebaseApiKey: string | null = null;
@@ -305,7 +306,7 @@ export function createStaffAuthModule(rootDir: string) {
         authSource = 'cookie';
       }
     }
-    if (!token) return null;
+    if (!token || await isRevoked(token)) return null;
 
     const accounts = await readAccounts();
 
@@ -676,10 +677,7 @@ export function createStaffAuthModule(rootDir: string) {
   });
 
   // Logout & clear HttpOnly session cookie
-  app.post('/api/staff-auth/logout', (req: Request, res: Response) => {
-    clearStaffSessionCookie(req, res);
-    res.json({ ok: true });
-  });
+  app.post('/api/staff-auth/logout', async (req: Request, res: Response) => { const h=String(req.headers.authorization||'').trim(); const c=parseCookieHeader(req.headers.cookie); const t=h.startsWith('Bearer ')?h.slice(7).trim():(c[STAFF_COOKIE_NAME]||''); if(t){const pl=verifyToken(t); await revokeTok(t, pl?.exp||Date.now()+TOKEN_TTL_MS);} clearStaffSessionCookie(req, res); res.json({ ok: true }); });
 
   // Verify Bearer token or HttpOnly session cookie (supports refresh persistence)
   app.get('/api/staff-auth/me', async (req: Request, res: Response) => {

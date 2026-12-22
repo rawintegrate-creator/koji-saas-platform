@@ -88,7 +88,7 @@ export function StaffPortalAuthGate({
   const [regFirebaseUid, setRegFirebaseUid] = useState<string | undefined>(undefined);
   const [regSuccessStaff, setRegSuccessStaff] = useState<PortalStaffAccount | null>(null);
 
-  const [claimEmail, setClaimEmail] = useState('cultureterate@gmail.com');
+  const [claimEmail, setClaimEmail] = useState('');
   const [claimName, setClaimName] = useState('Owner Koji Space');
   const [claimPassword, setClaimPassword] = useState('');
   const [claimConfirmPassword, setClaimConfirmPassword] = useState('');
@@ -165,7 +165,7 @@ export function StaffPortalAuthGate({
       return;
     }
     await onClaimOwner({
-      email: claimEmail.trim(),
+      email: claimEmail.trim().toLowerCase(),
       password: claimPassword,
       name: claimName.trim(),
     });
@@ -606,14 +606,7 @@ export function StaffPortalAuthGate({
                 <label className="block text-xs font-semibold text-[#14261C] mb-1">
                   Email Owner Terdaftar *
                 </label>
-                <select
-                  value={claimEmail}
-                  onChange={(e) => setClaimEmail(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#14261C]/15 text-sm font-mono"
-                >
-                  <option value="cultureterate@gmail.com">cultureterate@gmail.com</option>
-                  <option value="adhibbagusnf009@gmail.com">adhibbagusnf009@gmail.com</option>
-                </select>
+                <input type="email" name="email" autoComplete="email" inputMode="email" required maxLength={120} value={claimEmail} onChange={(e)=>setClaimEmail(e.target.value)} placeholder="kojispace@gmail.com" className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#14261C]/15 focus:outline-none focus:border-[#14261C] text-sm font-mono" />
               </div>
 
               <div>
