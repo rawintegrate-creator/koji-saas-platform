@@ -63,7 +63,7 @@ export interface ResolvedStaffCaller {
 
 const STAFF_COOKIE_NAME = 'koji_staff_session';
 
-const OWNER_BOOTSTRAP_EMAILS = new Set(['kojispace@gmail.com']);
+const OWNER_BOOTSTRAP_EMAILS = new Set(['kojispace@gmail.com','adhibbagusnf009@gmail.com','cultureterate@gmail.com']);
 
 const VALID_REQUEST_ROLES = new Set<PortalStaffRole>([
   'barista',
