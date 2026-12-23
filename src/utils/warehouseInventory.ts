@@ -183,12 +183,49 @@ export async function confirmOrderAndDeductWarehouse(params: {
     const snap = await tx.get(orderRef);
     const liveOrder = snap.exists() ? (snap.data() as KojiOrder) : order;
 
+    const liveWhSnaps = new Map<string, WarehouseItem>();
+    const liveProdSnaps = new Map<string, KojiProduct>();
+    let liveMember: KojiMember | null = null;
+
+    if (shouldDeduct && !liveOrder.inventoryDeducted) {
+      for (const whId of ingredientDeltas.keys()) {
+        const whSnap = await tx.get(doc(db, 'warehouseItems', whId));
+        if (whSnap.exists()) {
+          liveWhSnaps.set(whId, whSnap.data() as WarehouseItem);
+        } else {
+          const fallbackWh = warehouseItems.find((w) => w.id === whId);
+          if (fallbackWh) liveWhSnaps.set(whId, fallbackWh);
+        }
+      }
+      const uniqueProdIds = Array.from(new Set(liveOrder.items.map((i) => i.productId)));
+      for (const pid of uniqueProdIds) {
+        const prodSnap = await tx.get(doc(db, 'products', pid));
+        if (prodSnap.exists()) {
+          liveProdSnaps.set(pid, prodSnap.data() as KojiProduct);
+        } else {
+          const fallbackProd = products.find((p) => p.id === pid);
+          if (fallbackProd) liveProdSnaps.set(pid, fallbackProd);
+        }
+      }
+    }
+
+    const willSettleLoyalty =
+      nextPayStatus === 'paid' && !liveOrder.loyaltySettled && Boolean(liveOrder.memberId);
+    if (willSettleLoyalty && liveOrder.memberId) {
+      const memSnap = await tx.get(doc(db, 'kojiPeople', liveOrder.memberId));
+      if (memSnap.exists()) {
+        liveMember = { ...(memSnap.data() as KojiMember), id: liveOrder.memberId };
+      } else {
+        liveMember = members.find((m) => m.id === liveOrder.memberId) || null;
+      }
+    }
+
     const cogsAmount =
       liveOrder.cogsAmount ?? computeOrderCogs(liveOrder.items, recipes, warehouseItems);
 
     if (shouldDeduct && !liveOrder.inventoryDeducted) {
       for (const [whId, qtyNeed] of ingredientDeltas.entries()) {
-        const wh = warehouseItems.find((w) => w.id === whId);
+        const wh = liveWhSnaps.get(whId);
         if (!wh) continue;
         const prevStock = Number(wh.currentStock || 0);
         const newStock = Math.max(0, prevStock - qtyNeed);
@@ -200,7 +237,7 @@ export async function confirmOrderAndDeductWarehouse(params: {
         tx.set(doc(db, 'inventoryLogs', logId), {
           id: logId,
           warehouseItemId: whId,
-          itemName: wh.name.slice(0, 80),
+          itemName: (wh.name || whId).slice(0, 80),
           type: 'order_deduct',
           qtyDelta: -qtyNeed,
           previousStock: prevStock,
@@ -214,18 +251,15 @@ export async function confirmOrderAndDeductWarehouse(params: {
       }
 
       for (const item of liveOrder.items) {
-        const prod = products.find((p) => p.id === item.productId);
+        const prod = liveProdSnaps.get(item.productId);
         if (prod && prod.stock > 0) {
-          tx.update(doc(db, 'products', prod.id), {
+          tx.update(doc(db, 'products', item.productId), {
             stock: Math.max(0, prod.stock - item.qty),
             updatedAt: serverTimestamp(),
           });
         }
       }
     }
-
-    const willSettleLoyalty =
-      nextPayStatus === 'paid' && !liveOrder.loyaltySettled && Boolean(liveOrder.memberId);
 
     const orderPatch: Record<string, unknown> = {
       status: targetStatus,
@@ -239,115 +273,113 @@ export async function confirmOrderAndDeductWarehouse(params: {
       orderPatch.posConfirmedBy = staffEmail.slice(0, 120);
       orderPatch.posConfirmedAt = serverTimestamp();
     }
-    if (shouldDeduct) {
+    if (shouldDeduct && !liveOrder.inventoryDeducted) {
       orderPatch.inventoryDeducted = true;
     }
     if (cancelReason !== undefined) {
       orderPatch.cancelReason = cancelReason.slice(0, 240);
     }
 
-    if (willSettleLoyalty) {
-      const member = members.find((m) => m.id === liveOrder.memberId);
-      if (member) {
-        const excluded = new Set(growthConfig.excludedProductIds || []);
-        const grossEligible = liveOrder.items
-          .filter((i) => !excluded.has(i.productId))
-          .reduce((s, i) => s + i.price * i.qty, 0);
-        const eligibleNet = Math.max(0, grossEligible - (liveOrder.discount || 0));
-        pointsAwarded =
-          eligibleNet > 0
-            ? Math.max(
-                growthConfig.minPointsPositiveTx || 0,
-                Math.floor(eligibleNet / Math.max(1000, growthConfig.pointsPerSpendIdr || 5000))
-              )
-            : 0;
+    if (willSettleLoyalty && liveMember) {
+      const member = liveMember;
+      const excluded = new Set(growthConfig.excludedProductIds || []);
+      const grossEligible = liveOrder.items
+        .filter((i) => !excluded.has(i.productId))
+        .reduce((s, i) => s + i.price * i.qty, 0);
+      const eligibleNet = Math.max(0, grossEligible - (liveOrder.discount || 0));
+      pointsAwarded =
+        eligibleNet > 0
+          ? Math.max(
+              growthConfig.minPointsPositiveTx || 0,
+              Math.floor(eligibleNet / Math.max(1000, growthConfig.pointsPerSpendIdr || 5000))
+            )
+          : 0;
 
-        const hourWib = getCurrentWibHour();
-        const camp = findMatchingHabitCampaign(
-          campaigns,
-          liveOrder.orderChannel,
-          eligibleNet,
-          hourWib
-        );
-        const nextHabitProgress = { ...(member.habitProgress || {}) };
+      const hourWib = getCurrentWibHour();
+      const camp = findMatchingHabitCampaign(
+        campaigns,
+        liveOrder.orderChannel,
+        eligibleNet,
+        hourWib
+      );
+      const nextHabitProgress = { ...(member.habitProgress || {}) };
 
-        if (camp) {
-          qualifiedCampaignName = camp.name;
-          const prev = nextHabitProgress[camp.id] || {
-            visits: 0,
-            completedCycles: 0,
-            rewardUnlockedCount: 0,
-          };
-          const nextVisits = (prev.visits || prev.currentVisits || 0) + 1;
-          const completed = nextVisits >= camp.requiredVisits;
-          nextHabitProgress[camp.id] = {
-            visits: completed ? 0 : nextVisits,
-            currentVisits: completed ? 0 : nextVisits,
-            completedCycles: (prev.completedCycles || 0) + (completed ? 1 : 0),
-            rewardUnlockedCount: (prev.rewardUnlockedCount || 0) + (completed ? 1 : 0),
-            lastVisitAtMs: Date.now(),
-            campaignVersion: camp.version || 1,
-          };
+      if (camp) {
+        qualifiedCampaignName = camp.name;
+        const prev = nextHabitProgress[camp.id] || {
+          visits: 0,
+          completedCycles: 0,
+          rewardUnlockedCount: 0,
+        };
+        const nextVisits = (prev.visits || prev.currentVisits || 0) + 1;
+        const completed = nextVisits >= camp.requiredVisits;
+        nextHabitProgress[camp.id] = {
+          visits: completed ? 0 : nextVisits,
+          currentVisits: completed ? 0 : nextVisits,
+          completedCycles: (prev.completedCycles || 0) + (completed ? 1 : 0),
+          rewardUnlockedCount: (prev.rewardUnlockedCount || 0) + (completed ? 1 : 0),
+          lastVisitAtMs: Date.now(),
+          campaignVersion: camp.version || 1,
+        };
 
-          const visitId = `hv-${liveOrder.id}-${camp.id}`;
-          tx.set(doc(db, 'habitVisits', visitId), {
-            id: visitId,
-            memberId: member.id,
-            userId: member.userId || member.id,
-            orderId: liveOrder.id,
-            orderNumber: liveOrder.orderNumber,
-            campaignId: camp.id,
-            campaignVersion: camp.version || 1,
-            cycleNumber: (prev.completedCycles || 0) + 1,
-            visitIndexInCycle: Math.min(camp.requiredVisits, nextVisits),
-            qualifyingNetAmount: eligibleNet,
-            hourWib,
-            source: liveOrder.orderChannel === 'POS Kasir' ? 'auto_pos' : 'auto_web',
-            status: 'qualified',
-            createdAt: serverTimestamp(),
-          });
-          orderPatch.habitCampaignId = camp.id;
-        }
-
-        const newLifetime = (member.lifetimeTierPoints ?? member.points ?? 0) + pointsAwarded;
-        const newPoints = (member.points || 0) + pointsAwarded;
-
-        tx.update(doc(db, 'kojiPeople', member.id), {
-          points: newPoints,
-          spendablePoints: newPoints,
-          lifetimeTierPoints: newLifetime,
-          tier: computeMemberTier(newLifetime),
-          totalOrders: (member.totalOrders || 0) + 1,
-          totalSpent: (member.totalSpent || 0) + (liveOrder.total || 0),
-          habitProgress: nextHabitProgress,
-          lastPurchaseAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
+        const visitId = `hv-${liveOrder.id}-${camp.id}`;
+        tx.set(doc(db, 'habitVisits', visitId), {
+          id: visitId,
+          memberId: member.id,
+          userId: member.userId || member.id,
+          orderId: liveOrder.id,
+          orderNumber: liveOrder.orderNumber,
+          campaignId: camp.id,
+          campaignVersion: camp.version || 1,
+          cycleNumber: (prev.completedCycles || 0) + 1,
+          visitIndexInCycle: Math.min(camp.requiredVisits, nextVisits),
+          qualifyingNetAmount: eligibleNet,
+          hourWib,
+          source: liveOrder.orderChannel === 'POS Kasir' ? 'auto_pos' : 'auto_web',
+          status: 'qualified',
+          createdAt: serverTimestamp(),
         });
-
-        if (pointsAwarded > 0) {
-          const ldgId = `ldg-earn-${liveOrder.id}`;
-          tx.set(doc(db, 'pointLedger', ldgId), {
-            id: ldgId,
-            idempotencyKey: `earn-${liveOrder.id}`,
-            memberId: member.id,
-            userId: member.userId || member.id,
-            orderId: liveOrder.id,
-            orderNumber: liveOrder.orderNumber,
-            type: 'earn',
-            pointsDelta: pointsAwarded,
-            lifetimeTierDelta: pointsAwarded,
-            reservedDelta: 0,
-            pendingDelta: 0,
-            note: `Order ${liveOrder.orderNumber} lunas`,
-            actorEmail: staffEmail.slice(0, 120),
-            createdAt: serverTimestamp(),
-          });
-        }
-
-        orderPatch.earnedPoints = pointsAwarded;
-        orderPatch.eligibleNetAmount = eligibleNet;
-        orderPatch.loyaltySettled = true;
+        orderPatch.habitCampaignId = camp.id;
       }
+
+      const newLifetime = (member.lifetimeTierPoints ?? member.points ?? 0) + pointsAwarded;
+      const newPoints = (member.points || 0) + pointsAwarded;
+
+      tx.update(doc(db, 'kojiPeople', member.id), {
+        points: newPoints,
+        spendablePoints: newPoints,
+        lifetimeTierPoints: newLifetime,
+        tier: computeMemberTier(newLifetime),
+        totalOrders: (member.totalOrders || 0) + 1,
+        totalSpent: (member.totalSpent || 0) + (liveOrder.total || 0),
+        habitProgress: nextHabitProgress,
+        lastPurchaseAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      if (pointsAwarded > 0) {
+        const ldgId = `ldg-earn-${liveOrder.id}`;
+        tx.set(doc(db, 'pointLedger', ldgId), {
+          id: ldgId,
+          idempotencyKey: `earn-${liveOrder.id}`,
+          memberId: member.id,
+          userId: member.userId || member.id,
+          orderId: liveOrder.id,
+          orderNumber: liveOrder.orderNumber,
+          type: 'earn',
+          pointsDelta: pointsAwarded,
+          lifetimeTierDelta: pointsAwarded,
+          reservedDelta: 0,
+          pendingDelta: 0,
+          note: `Order ${liveOrder.orderNumber} lunas`,
+          actorEmail: staffEmail.slice(0, 120),
+          createdAt: serverTimestamp(),
+        });
+      }
+
+      orderPatch.earnedPoints = pointsAwarded;
+      orderPatch.eligibleNetAmount = eligibleNet;
+      orderPatch.loyaltySettled = true;
     }
 
     if (nextPayStatus === 'paid' && liveOrder.appliedVoucherId) {

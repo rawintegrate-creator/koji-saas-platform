@@ -2,6 +2,7 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 import express from 'express';
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'path';
@@ -21,6 +22,7 @@ import {
   type ServerGroupOrder,
 } from './server/opsStore';
 import { registerBackofficeStoreRoutes } from './server/backofficeStore';
+import { registerErpStoreRoutes } from './server/erpStore';
 import { registerChatStoreRoutes } from './server/chatStore';
 import { registerKnowledgeStoreRoutes } from './server/knowledgeStore';
 import { registerMemberStoreRoutes } from './server/memberStore';
@@ -168,6 +170,7 @@ async function startServer() {
   await fs.mkdir(path.join(UPLOADS_DIR, 'products'), { recursive: true });
   await fs.mkdir(path.join(UPLOADS_DIR, 'wifi'), { recursive: true });
   await fs.mkdir(path.join(UPLOADS_DIR, 'qris'), { recursive: true });
+  await fs.mkdir(path.join(UPLOADS_DIR, 'attendance'), { recursive: true });
   groupOrders = await groupOrderStore.readAll();
 
   app.use(express.json({ limit: '16mb' }));
@@ -240,6 +243,12 @@ async function startServer() {
     staffAuth.resolveAuthenticatedCaller,
     staffAuth.verifyCsrfForCookieMutation
   );
+  registerErpStoreRoutes(
+    app,
+    __dirname,
+    staffAuth.resolveAuthenticatedCaller,
+    staffAuth.verifyCsrfForCookieMutation
+  );
   registerChatStoreRoutes(
     app,
     __dirname,
@@ -256,6 +265,15 @@ async function startServer() {
 
   // Admin PNG cutout upload endpoint
   app.post('/api/products/process-png', async (req, res) => {
+    const caller = await staffAuth.resolveAuthenticatedCaller(req);
+    if (!caller) {
+      res.status(401).json({ error: 'Login staf diperlukan untuk mengunggah gambar menu.' });
+      return;
+    }
+    if (!staffAuth.verifyCsrfForCookieMutation(req)) {
+      res.status(403).json({ error: 'Permintaan tidak valid.' });
+      return;
+    }
     try {
       const imageDataUrl = String(req.body?.imageDataUrl || '');
       const rawSlug = String(req.body?.slug || 'menu').trim().toLowerCase();
@@ -307,6 +325,19 @@ async function startServer() {
 
   // Admin Wi-Fi QR image upload endpoint
   app.post('/api/settings/wifi-qr', async (req, res) => {
+    const caller = await staffAuth.resolveAuthenticatedCaller(req);
+    if (!caller) {
+      res.status(401).json({ error: 'Login staf diperlukan untuk mengunggah QR Wi-Fi.' });
+      return;
+    }
+    if (caller.role !== 'owner' && caller.role !== 'manager') {
+      res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat mengunggah QR Wi-Fi.' });
+      return;
+    }
+    if (!staffAuth.verifyCsrfForCookieMutation(req)) {
+      res.status(403).json({ error: 'Permintaan tidak valid.' });
+      return;
+    }
     try {
       const imageDataUrl = String(req.body?.imageDataUrl || '');
       const match = imageDataUrl.match(/^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)$/);
@@ -341,10 +372,61 @@ async function startServer() {
     }
   });
 
+  // Staff attendance selfie, cleaning area proof, checklist evidence, and issue photo upload
+  app.post('/api/backoffice/attendance-photo', async (req, res) => {
+    const caller = await staffAuth.resolveAuthenticatedCaller(req);
+    if (!caller) {
+      res.status(401).json({ error: 'Login staf diperlukan untuk mengunggah foto bukti.' });
+      return;
+    }
+    if (!staffAuth.verifyCsrfForCookieMutation(req)) {
+      res.status(403).json({ error: 'Permintaan tidak valid.' });
+      return;
+    }
+    try {
+      const imageDataUrl = String(req.body?.imageDataUrl || '');
+      const kindRaw = String(req.body?.kind || 'cleaning').replace(/[^a-z0-9_-]/gi, '').slice(0, 24) || 'cleaning';
+      const match = imageDataUrl.match(/^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)$/);
+      if (!match) {
+        res.status(400).json({ error: 'Format foto harus PNG, JPG, atau WEBP.' });
+        return;
+      }
+
+      const rawBuffer = Buffer.from(match[2], 'base64');
+      if (rawBuffer.byteLength > 8 * 1024 * 1024) {
+        res.status(413).json({ error: 'Ukuran foto maksimal 8 MB.' });
+        return;
+      }
+
+      const processed = await sharp(rawBuffer)
+        .rotate()
+        .resize(1080, 1080, { fit: 'inside', withoutEnlargement: true })
+        .jpeg({ quality: 82, mozjpeg: true })
+        .toBuffer();
+
+      const suffix = crypto.randomBytes(4).toString('hex');
+      const fileName = `att-${kindRaw}-${Date.now().toString(36)}-${suffix}.jpg`;
+      const targetPath = path.resolve(UPLOADS_DIR, 'attendance', fileName);
+      if (!targetPath.startsWith(UPLOADS_DIR + path.sep)) {
+        res.status(400).json({ error: 'Path upload tidak valid.' });
+        return;
+      }
+
+      await fs.writeFile(targetPath, processed);
+      res.json({ ok: true, imageUrl: `/uploads/attendance/${fileName}` });
+    } catch {
+      res.status(500).json({ error: 'Gagal menyimpan foto bukti di server.' });
+    }
+  });
+
   // Admin static QRIS image upload endpoint (owner/manager only; QRIS statis ditampilkan ke customer)
   app.post('/api/settings/qris-static', async (req, res) => {
     const caller = await staffAuth.resolveAuthenticatedCaller(req);
-    if (!caller || (caller.role !== 'owner' && caller.role !== 'manager')) {
+    if (!caller) {
+      res.status(401).json({ error: 'Login staf diperlukan untuk mengunggah QRIS statis.' });
+      return;
+    }
+    if (caller.role !== 'owner' && caller.role !== 'manager') {
       res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat mengunggah QRIS statis.' });
       return;
     }
@@ -400,6 +482,10 @@ async function startServer() {
       res.status(401).json({ error: 'Login staf diperlukan untuk menyimpan perubahan katalog & tampilan.' });
       return;
     }
+    if (caller.role !== 'owner' && caller.role !== 'manager') {
+      res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat mengubah katalog & tampilan website.' });
+      return;
+    }
     if (!staffAuth.verifyCsrfForCookieMutation(req)) {
       res.status(403).json({ error: 'Permintaan tidak valid.' });
       return;
@@ -420,7 +506,11 @@ async function startServer() {
 
   app.post('/api/site-config/reset', async (req, res) => {
     const caller = await staffAuth.resolveAuthenticatedCaller(req);
-    if (!caller || (caller.role !== 'owner' && caller.role !== 'manager')) {
+    if (!caller) {
+      res.status(401).json({ error: 'Login staf diperlukan untuk mereset konfigurasi.' });
+      return;
+    }
+    if (caller.role !== 'owner' && caller.role !== 'manager') {
       res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat mereset konfigurasi.' });
       return;
     }
@@ -563,8 +653,20 @@ async function startServer() {
       res.status(404).json({ error: 'Room Group Order tidak ditemukan.' });
       return;
     }
+    const requestedOrderId = String(req.body?.orderId || '').trim() || undefined;
+    if (session.status === 'CheckedOut') {
+      if (requestedOrderId && session.orderId && requestedOrderId !== session.orderId) {
+        res.status(409).json({
+          error: `Group Order ini sudah di-checkout dengan pesanan ${session.orderId}.`,
+          orderId: session.orderId,
+        });
+        return;
+      }
+      res.json({ session, duplicate: true });
+      return;
+    }
     session.status = 'CheckedOut';
-    session.orderId = String(req.body?.orderId || '').trim() || undefined;
+    session.orderId = requestedOrderId;
     await groupOrderStore.saveAll(groupOrders);
     broadcastLiveEvent('group-orders:updated', { code, action: 'checked_out' });
     res.json({ session });

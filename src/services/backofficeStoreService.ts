@@ -14,6 +14,8 @@ export interface ShiftSummary {
   partnerSales: number;
   otherSales: number;
   orderCount: number;
+  refundedCount?: number;
+  refundedTotal?: number;
   cashInTotal: number;
   cashOutTotal: number;
   expectedCash: number;
@@ -43,6 +45,9 @@ export type BackofficeCollectionName =
   | 'qrTables'
   | 'qrEntries'
   | 'serviceRequests'
+  | 'jobdeskTemplates'
+  | 'jobdeskSubmissions'
+  | 'outletIssues'
   | 'storeConfig';
 
 export interface BackofficeServerState {
@@ -53,6 +58,9 @@ export interface BackofficeServerState {
   qrTables: Array<Record<string, unknown>>;
   qrEntries: Array<Record<string, unknown>>;
   serviceRequests: Array<Record<string, unknown>>;
+  jobdeskTemplates: Array<Record<string, unknown>>;
+  jobdeskSubmissions: Array<Record<string, unknown>>;
+  outletIssues: Array<Record<string, unknown>>;
   storeConfig: Record<string, unknown> | null;
   shifts: ShiftRecord[];
   updatedAt: number;
@@ -199,4 +207,223 @@ export async function closeCashierShift(
     throw new Error(data.error || 'Gagal menutup shift kasir.');
   }
   return data.closedShift;
+}
+
+export interface ServerBackupPayload {
+  version: number;
+  app: string;
+  exportedAt: string;
+  exportedBy: string;
+  checksumSha256: string;
+  data: Record<string, unknown>;
+}
+
+export async function exportServerBackup(
+  bearerToken?: string | null
+): Promise<ServerBackupPayload> {
+  const resp = await fetch('/api/backoffice/backup/export', {
+    credentials: 'include',
+    headers: buildHeaders(bearerToken),
+  });
+  const data = (await resp.json().catch(() => ({}))) as Partial<ServerBackupPayload> & {
+    error?: string;
+  };
+  if (!resp.ok || !data.data) {
+    throw new Error(data.error || 'Gagal mengekspor backup data server.');
+  }
+  return data as ServerBackupPayload;
+}
+
+export async function restoreServerBackup(
+  payload: ServerBackupPayload,
+  bearerToken?: string | null
+): Promise<{
+  ok: boolean;
+  restoredCollections: string[];
+  preRestoreSnapshot: string;
+  restoredAt: string;
+}> {
+  const resp = await fetch('/api/backoffice/backup/restore', {
+    method: 'POST',
+    credentials: 'include',
+    headers: buildHeaders(bearerToken, true),
+    body: JSON.stringify(payload),
+  });
+  const data = (await resp.json().catch(() => ({}))) as {
+    ok?: boolean;
+    restoredCollections?: string[];
+    preRestoreSnapshot?: string;
+    restoredAt?: string;
+    error?: string;
+  };
+  if (!resp.ok || !data.ok) {
+    throw new Error(data.error || 'Gagal memulihkan backup data server.');
+  }
+  return {
+    ok: true,
+    restoredCollections: Array.isArray(data.restoredCollections) ? data.restoredCollections : [],
+    preRestoreSnapshot: data.preRestoreSnapshot || '',
+    restoredAt: data.restoredAt || new Date().toISOString(),
+  };
+}
+
+export async function uploadAttendancePhoto(
+  imageDataUrl: string,
+  kind: 'selfie' | 'cleaning' | 'checklist' | 'issue' | 'weighing' | 'cashbook',
+  bearerToken?: string | null
+): Promise<string> {
+  const resp = await fetch('/api/backoffice/attendance-photo', {
+    method: 'POST',
+    credentials: 'include',
+    headers: buildHeaders(bearerToken, true),
+    body: JSON.stringify({ imageDataUrl, kind }),
+  });
+  const data = (await resp.json().catch(() => ({}))) as { imageUrl?: string; error?: string };
+  if (!resp.ok || !data.imageUrl) {
+    throw new Error(data.error || 'Gagal mengunggah foto bukti ke server.');
+  }
+  return data.imageUrl;
+}
+
+export async function submitServerAttendance(
+  payload: {
+    type: 'clock_in' | 'clock_out';
+    photoUrl: string;
+    lat: number;
+    lng: number;
+    distanceMeters: number;
+    withinRadius: boolean;
+    dateKey: string;
+    notes?: string;
+    handoverNote?: string;
+    cleaningPhotos?: Array<{
+      areaId: string;
+      areaLabel: string;
+      photoUrl: string;
+      note?: string;
+      capturedAt?: number;
+    }>;
+  },
+  bearerToken?: string | null
+): Promise<Record<string, unknown>> {
+  const resp = await fetch('/api/backoffice/attendance', {
+    method: 'POST',
+    credentials: 'include',
+    headers: buildHeaders(bearerToken, true),
+    body: JSON.stringify(payload),
+  });
+  const data = (await resp.json().catch(() => ({}))) as { record?: Record<string, unknown>; error?: string };
+  if (!resp.ok || !data.record) {
+    throw new Error(data.error || 'Gagal menyimpan absensi ke server.');
+  }
+  return data.record;
+}
+
+export async function verifyServerAttendance(
+  id: string,
+  status: 'verified' | 'redo',
+  note: string,
+  bearerToken?: string | null
+): Promise<Record<string, unknown>> {
+  const resp = await fetch(`/api/backoffice/attendance/${encodeURIComponent(id)}/verify`, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: buildHeaders(bearerToken, true),
+    body: JSON.stringify({ status, note }),
+  });
+  const data = (await resp.json().catch(() => ({}))) as { record?: Record<string, unknown>; error?: string };
+  if (!resp.ok || !data.record) {
+    throw new Error(data.error || 'Gagal memverifikasi bukti absensi.');
+  }
+  return data.record;
+}
+
+export async function submitServerChecklist(
+  payload: {
+    dateKey: string;
+    shiftType: 'opening' | 'mid' | 'closing';
+    targetRole: string;
+    notes?: string;
+    items: Array<{
+      templateId: string;
+      title: string;
+      areaId: string;
+      checked: boolean;
+      note?: string;
+      photoUrl?: string;
+    }>;
+  },
+  bearerToken?: string | null
+): Promise<Record<string, unknown>> {
+  const resp = await fetch('/api/backoffice/checklists/submit', {
+    method: 'POST',
+    credentials: 'include',
+    headers: buildHeaders(bearerToken, true),
+    body: JSON.stringify(payload),
+  });
+  const data = (await resp.json().catch(() => ({}))) as { submission?: Record<string, unknown>; error?: string };
+  if (!resp.ok || !data.submission) {
+    throw new Error(data.error || 'Gagal mengirim checklist jobdesk.');
+  }
+  return data.submission;
+}
+
+export async function verifyServerChecklist(
+  id: string,
+  status: 'verified' | 'redo',
+  note: string,
+  bearerToken?: string | null
+): Promise<Record<string, unknown>> {
+  const resp = await fetch(`/api/backoffice/checklists/${encodeURIComponent(id)}/verify`, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: buildHeaders(bearerToken, true),
+    body: JSON.stringify({ status, note }),
+  });
+  const data = (await resp.json().catch(() => ({}))) as { submission?: Record<string, unknown>; error?: string };
+  if (!resp.ok || !data.submission) {
+    throw new Error(data.error || 'Gagal memverifikasi checklist jobdesk.');
+  }
+  return data.submission;
+}
+
+export async function createServerIssue(
+  payload: {
+    title: string;
+    areaId: string;
+    severity: 'low' | 'medium' | 'high';
+    description?: string;
+    photoUrl?: string;
+  },
+  bearerToken?: string | null
+): Promise<Record<string, unknown>> {
+  const resp = await fetch('/api/backoffice/issues', {
+    method: 'POST',
+    credentials: 'include',
+    headers: buildHeaders(bearerToken, true),
+    body: JSON.stringify(payload),
+  });
+  const data = (await resp.json().catch(() => ({}))) as { issue?: Record<string, unknown>; error?: string };
+  if (!resp.ok || !data.issue) {
+    throw new Error(data.error || 'Gagal mengirim laporan kendala.');
+  }
+  return data.issue;
+}
+
+export async function updateServerIssue(
+  id: string,
+  payload: { status: 'open' | 'in_progress' | 'resolved'; resolutionNote?: string },
+  bearerToken?: string | null
+): Promise<Record<string, unknown>> {
+  const resp = await fetch(`/api/backoffice/issues/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: buildHeaders(bearerToken, true),
+    body: JSON.stringify(payload),
+  });
+  const data = (await resp.json().catch(() => ({}))) as { issue?: Record<string, unknown>; error?: string };
+  if (!resp.ok || !data.issue) {
+    throw new Error(data.error || 'Gagal memperbarui status kendala.');
+  }
+  return data.issue;
 }

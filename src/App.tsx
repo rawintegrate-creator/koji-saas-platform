@@ -76,7 +76,7 @@ function GuestGateModal() {
             Gabung My Koji untuk Membuka {guestGateFeature}
           </h2>
           <p className="text-xs sm:text-sm text-koji-ink/75 leading-relaxed">
-            Daftar gratis cukup 10 detik dengan Nama &amp; Nomor WhatsApp. Langsung dapat +10 Poin Koji, akses pemesanan, dan klaim voucher.
+            Securely access your KOJI SPACE membership using your Google Account to earn +10 Koji Points, place orders, and claim vouchers.
           </p>
         </div>
 
@@ -86,7 +86,7 @@ function GuestGateModal() {
             onClick={() => openOnboarding()}
             className="w-full min-h-[48px] px-5 rounded-full bg-koji-cta hover:bg-koji-cta-hover text-white font-display font-bold text-sm transition-colors"
           >
-            Daftar Gratis (+10 Poin)
+            CONTINUE WITH GOOGLE
           </button>
           <div className="grid grid-cols-2 gap-2">
             <button
@@ -94,7 +94,7 @@ function GuestGateModal() {
               onClick={() => logout()}
               className="min-h-[44px] px-4 rounded-full bg-koji-card border border-koji-border-strong text-koji-green font-semibold text-xs sm:text-sm"
             >
-              Sudah Punya Akun
+              Sign In
             </button>
             <button
               type="button"

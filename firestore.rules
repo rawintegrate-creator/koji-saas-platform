@@ -34,6 +34,7 @@ service cloud.firestore {
 
     function isBootstrapOwner() {
       return isVerified() && (
+        request.auth.token.email == 'kojispace@gmail.com' ||
         request.auth.token.email == 'adhibbagusnf009@gmail.com' ||
         request.auth.token.email == 'cultureterate@gmail.com'
       );
@@ -1088,15 +1089,11 @@ service cloud.firestore {
           isVerified() && (
             memberId == request.auth.uid
             || existing().userId == request.auth.uid
-            || (existing().email != '' && existing().email == request.auth.token.email)
           )
         )
       );
       allow list: if isStaff() || (
-        isVerified() && (
-          resource.data.userId == request.auth.uid
-          || (resource.data.email != '' && resource.data.email == request.auth.token.email)
-        )
+        isVerified() && resource.data.userId == request.auth.uid
       );
       allow create: if isVerified() && isValidId(memberId) && isValidKojiMember(incoming())
         && incoming().id == memberId

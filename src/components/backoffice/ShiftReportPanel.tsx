@@ -56,6 +56,8 @@ export function ShiftReportPanel({ resolveBearer, refreshKey = 0 }: ShiftReportP
       ['Order Lunas', String(summary.metrics.paidCount)],
       ['Order Pending', String(summary.metrics.pendingCount)],
       ['Order Batal', String(summary.metrics.cancelledCount)],
+      ['Order Refund', String(summary.metrics.refundedCount ?? 0)],
+      ['Nominal Refund', String(summary.metrics.refundedAmount ?? 0)],
       ['Rata-rata Transaksi (AOV)', String(summary.metrics.aov)],
       [],
       ['Metode Pembayaran', 'Order', 'Nominal Lunas'],
@@ -165,6 +167,9 @@ export function ShiftReportPanel({ resolveBearer, refreshKey = 0 }: ShiftReportP
               </div>
               <div className="text-[11px] text-neutral-500">
                 {summary.metrics.pendingCount} pending · {summary.metrics.cancelledCount} batal
+                {(summary.metrics.refundedCount ?? 0) > 0
+                  ? ` · ${summary.metrics.refundedCount} refund (${formatIDR(summary.metrics.refundedAmount ?? 0)})`
+                  : ''}
               </div>
             </div>
             <div className="p-3 rounded-xl bg-[#F7F6F2] border border-neutral-200">

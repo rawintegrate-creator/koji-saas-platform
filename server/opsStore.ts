@@ -75,6 +75,12 @@ export interface ServerOrderRecord {
   pickupTime?: string;
   queueNumber?: string;
   branchId?: string;
+  stockDecremented?: boolean;
+  stockRestored?: boolean;
+  loyaltyCredited?: boolean;
+  loyaltyReversed?: boolean;
+  paidAt?: number;
+  refundedAt?: number;
   createdAt: number;
   updatedAt: number;
 }
@@ -198,6 +204,71 @@ export function registerOpsStoreRoutes(
 ): void {
   const ORDERS_FILE = path.resolve(rootDir, 'data', 'ops-orders.json');
   const SITE_CONFIG_FILE = path.resolve(rootDir, 'data', 'site-config.json');
+  const MEMBERS_FILE = path.resolve(rootDir, 'data', 'members.json');
+
+  let opsLockChain: Promise<void> = Promise.resolve();
+  async function withOpsLock<T>(fn: () => Promise<T>): Promise<T> {
+    const prev = opsLockChain;
+    let release!: () => void;
+    opsLockChain = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await prev;
+    try {
+      return await fn();
+    } finally {
+      release();
+    }
+  }
+
+  function computeMemberTierServer(lifetimePoints: number): 'Seed' | 'Brew' | 'Roast' | 'Reserve' {
+    if (lifetimePoints >= 300) return 'Reserve';
+    if (lifetimePoints >= 150) return 'Roast';
+    if (lifetimePoints >= 50) return 'Brew';
+    return 'Seed';
+  }
+
+  async function applyMemberOrderLoyalty(params: {
+    memberRef: string;
+    pointsDelta: number;
+    ordersDelta: number;
+    spentDelta: number;
+  }): Promise<boolean> {
+    const ref = params.memberRef.trim();
+    if (!ref || ref === 'KJ-GUEST') return false;
+    const members = await readJsonSafe<Array<Record<string, unknown>>>(MEMBERS_FILE, []);
+    if (!Array.isArray(members) || members.length === 0) return false;
+    const idx = members.findIndex(
+      (m) => String(m.id || '') === ref || String(m.memberCode || '') === ref
+    );
+    if (idx === -1) return false;
+    const cur = members[idx];
+    const nextPoints = Math.max(0, Math.round(Number(cur.points || 0)) + params.pointsDelta);
+    const nextLifetime = Math.max(
+      0,
+      Math.round(Number(cur.lifetimePoints || 0)) + params.pointsDelta
+    );
+    const nextOrders = Math.max(0, Math.round(Number(cur.totalOrders || 0)) + params.ordersDelta);
+    const nextSpent = Math.max(0, Math.round(Number(cur.totalSpent || 0)) + params.spentDelta);
+    members[idx] = {
+      ...cur,
+      points: nextPoints,
+      lifetimePoints: nextLifetime,
+      tier: computeMemberTierServer(nextLifetime),
+      totalOrders: nextOrders,
+      totalSpent: nextSpent,
+      updatedAt: Date.now(),
+    };
+    await writeJsonAtomic(MEMBERS_FILE, members);
+    broadcastLiveEvent('members:updated', {
+      action: params.pointsDelta >= 0 ? 'order_loyalty_credit' : 'order_loyalty_reversal',
+      id: String(cur.id || ''),
+      memberCode: String(cur.memberCode || ''),
+      points: nextPoints,
+      tier: computeMemberTierServer(nextLifetime),
+    });
+    return true;
+  }
 
   async function readOrders(): Promise<ServerOrderRecord[]> {
     const list = await readJsonSafe<ServerOrderRecord[]>(ORDERS_FILE, []);
@@ -211,12 +282,16 @@ export function registerOpsStoreRoutes(
     await writeJsonAtomic(ORDERS_FILE, sorted);
   }
 
-  async function decrementStockInSiteConfig(items: ServerOrderItem[]): Promise<boolean> {
+  async function adjustStockInSiteConfig(
+    items: ServerOrderItem[],
+    direction: 'decrement' | 'restore'
+  ): Promise<boolean> {
     const config = await readJsonSafe<Record<string, unknown> | null>(SITE_CONFIG_FILE, null);
     if (!config || typeof config !== 'object') return false;
     const catalog = config.catalog as { products?: Array<Record<string, unknown>> } | undefined;
     if (!catalog || !Array.isArray(catalog.products)) return false;
 
+    const sign = direction === 'restore' ? 1 : -1;
     let changed = false;
     const updatedProducts = catalog.products.map((prod) => {
       if (typeof prod.stock !== 'number' || !Number.isFinite(prod.stock)) return prod;
@@ -228,13 +303,21 @@ export function registerOpsStoreRoutes(
         return matchId || matchName ? sum + it.qty : sum;
       }, 0);
       if (orderedQty <= 0) return prod;
-      const nextStock = Math.max(0, Math.round(prod.stock - orderedQty));
-      if (nextStock !== prod.stock || (nextStock === 0 && prod.available !== false)) {
+      const nextStock = Math.max(0, Math.round(prod.stock + sign * orderedQty));
+      const nextAvailable =
+        direction === 'restore'
+          ? nextStock > 0
+            ? true
+            : prod.available !== false
+          : nextStock === 0
+          ? false
+          : prod.available !== false;
+      if (nextStock !== prod.stock || nextAvailable !== (prod.available !== false)) {
         changed = true;
         return {
           ...prod,
           stock: nextStock,
-          available: nextStock === 0 ? false : prod.available !== false,
+          available: nextAvailable,
         };
       }
       return prod;
@@ -340,72 +423,116 @@ export function registerOpsStoreRoutes(
     // Only authenticated staff can submit pre-confirmed/completed/paid orders directly
     const status: ServerOrderStatus =
       caller && VALID_ORDER_STATUSES.has(requestedStatus) ? requestedStatus : 'pending';
+    const canCreatePaid = Boolean(
+      caller && (caller.role === 'owner' || caller.role === 'manager' || caller.role === 'kasir')
+    );
     const paymentStatus: ServerPaymentStatus =
       caller && VALID_PAYMENT_STATUSES.has(requestedPayStatus)
-        ? requestedPayStatus
+        ? requestedPayStatus === 'paid' && !canCreatePaid
+          ? 'waiting_payment'
+          : requestedPayStatus === 'refunded'
+            ? 'waiting_payment'
+            : requestedPayStatus
         : 'waiting_payment';
 
-    const subtotal = clampMoney(body.subtotal);
+    const computedSubtotal = items.reduce((sum, it) => sum + it.price * it.qty, 0);
+    const subtotal = computedSubtotal > 0 ? computedSubtotal : clampMoney(body.subtotal);
     const discount = Math.min(subtotal, clampMoney(body.discount));
     const deliveryFee = clampMoney(body.deliveryFee);
-    const total = Math.max(0, clampMoney(body.total ?? subtotal - discount + deliveryFee));
+    const total = Math.max(0, subtotal - discount + deliveryFee);
     const now = Date.now();
+    const eligibleNet = Math.max(0, subtotal - discount);
+    const serverEarnedPoints = eligibleNet > 0 ? Math.floor(eligibleNet / 5000) : 0;
+    const isInitialPaid = paymentStatus === 'paid' && status !== 'cancelled';
 
-    const record: ServerOrderRecord = {
-      id,
-      orderNumber: sanitizeShortText(body.orderNumber || id, 64, id),
-      userId: sanitizeShortText(body.userId, 80, caller ? caller.account.id : 'storefront-customer'),
-      customerName: sanitizeShortText(body.customerName, 80, 'Pelanggan Koji'),
-      customerPhone: sanitizeShortText(body.customerPhone, 30, ''),
-      orderType,
-      orderChannel: sanitizeShortText(body.orderChannel, 40, caller ? 'POS Kasir' : 'QR Meja'),
-      tableOrAddress: sanitizeShortText(body.tableOrAddress, 160, 'A01'),
-      notes: sanitizeShortText(body.notes, 300, ''),
-      items,
-      subtotal,
-      discount,
-      deliveryFee: deliveryFee > 0 ? deliveryFee : undefined,
-      total,
-      paymentMethod: sanitizeShortText(body.paymentMethod, 40, 'QRIS'),
-      paymentStatus,
-      paymentRef: sanitizeShortText(body.paymentRef, 120, `QRIS-${id}`),
-      memberId: sanitizeShortText(body.memberId, 60, 'KJ-GUEST'),
-      status,
-      posConfirmed: Boolean(caller && (body.posConfirmed ?? true)),
-      posConfirmedBy: caller ? caller.email : undefined,
-      posConfirmedAt: caller ? now : undefined,
-      cashTendered: caller && body.cashTendered !== undefined ? clampMoney(body.cashTendered) : undefined,
-      changeAmount: caller && body.changeAmount !== undefined ? clampMoney(body.changeAmount) : undefined,
-      earnedPoints: clampMoney(body.earnedPoints),
-      voucherUsed: body.voucherUsed ? sanitizeShortText(body.voucherUsed, 80) : undefined,
-      pickupTime: body.pickupTime ? sanitizeShortText(body.pickupTime, 60) : undefined,
-      queueNumber: body.queueNumber ? sanitizeShortText(body.queueNumber, 20) : undefined,
-      branchId: body.branchId ? sanitizeShortText(body.branchId, 60) : undefined,
-      createdAt: typeof body.createdAt === 'number' && Number.isFinite(body.createdAt) ? body.createdAt : now,
-      updatedAt: now,
-    };
+    const generatedRef = `QRIS-${id}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    const paymentRef = caller
+      ? sanitizeShortText(body.paymentRef, 120, `POS-${id}`)
+      : generatedRef;
 
-    const existingList = await readOrders();
-    const existingIdx = existingList.findIndex((o) => o.id === id);
-    if (existingIdx >= 0 && !caller) {
-      res.status(409).json({ error: 'ID pesanan sudah terdaftar.' });
+    const outcome = await withOpsLock(async () => {
+      const existingList = await readOrders();
+      const existing = existingList.find((o) => o.id === id);
+      if (existing) {
+        return { duplicate: true as const, order: existing, stockChanged: false };
+      }
+
+      const record: ServerOrderRecord = {
+        id,
+        orderNumber: sanitizeShortText(body.orderNumber || id, 64, id),
+        userId: sanitizeShortText(body.userId, 80, caller ? caller.account.id : 'storefront-customer'),
+        customerName: sanitizeShortText(body.customerName, 80, 'Pelanggan Koji'),
+        customerPhone: sanitizeShortText(body.customerPhone, 30, ''),
+        orderType,
+        orderChannel: sanitizeShortText(body.orderChannel, 40, caller ? 'POS Kasir' : 'QR Meja'),
+        tableOrAddress: sanitizeShortText(body.tableOrAddress, 160, 'A01'),
+        notes: sanitizeShortText(body.notes, 300, ''),
+        items,
+        subtotal,
+        discount,
+        deliveryFee: deliveryFee > 0 ? deliveryFee : undefined,
+        total,
+        paymentMethod: sanitizeShortText(body.paymentMethod, 40, 'QRIS'),
+        paymentStatus,
+        paymentRef,
+        memberId: sanitizeShortText(body.memberId, 60, 'KJ-GUEST'),
+        status,
+        posConfirmed: Boolean(caller && (body.posConfirmed ?? true)),
+        posConfirmedBy: caller ? caller.email : undefined,
+        posConfirmedAt: caller ? now : undefined,
+        cashTendered: caller && body.cashTendered !== undefined ? clampMoney(body.cashTendered) : undefined,
+        changeAmount: caller && body.changeAmount !== undefined ? clampMoney(body.changeAmount) : undefined,
+        earnedPoints: isInitialPaid ? serverEarnedPoints : 0,
+        voucherUsed: body.voucherUsed ? sanitizeShortText(body.voucherUsed, 80) : undefined,
+        pickupTime: body.pickupTime ? sanitizeShortText(body.pickupTime, 60) : undefined,
+        queueNumber: body.queueNumber ? sanitizeShortText(body.queueNumber, 20) : undefined,
+        branchId: body.branchId ? sanitizeShortText(body.branchId, 60) : undefined,
+        stockDecremented: false,
+        stockRestored: false,
+        loyaltyCredited: false,
+        loyaltyReversed: false,
+        paidAt: isInitialPaid ? now : undefined,
+        createdAt: typeof body.createdAt === 'number' && Number.isFinite(body.createdAt) ? body.createdAt : now,
+        updatedAt: now,
+      };
+
+      const stockChanged = await adjustStockInSiteConfig(items, 'decrement').catch(() => false);
+      record.stockDecremented = stockChanged;
+
+      if (isInitialPaid && record.memberId && record.memberId !== 'KJ-GUEST') {
+        const credited = await applyMemberOrderLoyalty({
+          memberRef: record.memberId,
+          pointsDelta: serverEarnedPoints,
+          ordersDelta: 1,
+          spentDelta: record.total,
+        }).catch(() => false);
+        record.loyaltyCredited = credited;
+      }
+
+      existingList.unshift(record);
+      await writeOrders(existingList);
+      return { duplicate: false as const, order: record, stockChanged };
+    });
+
+    if (outcome.duplicate) {
+      if (!caller) {
+        res.status(409).json({ error: 'ID pesanan sudah terdaftar.' });
+        return;
+      }
+      res.status(200).json({
+        order: outcome.order,
+        stockUpdated: false,
+        duplicate: true,
+      });
       return;
     }
 
-    if (existingIdx >= 0) {
-      existingList[existingIdx] = record;
-    } else {
-      existingList.unshift(record);
-    }
-    await writeOrders(existingList);
-
-    const stockChanged = await decrementStockInSiteConfig(items).catch(() => false);
-    broadcastLiveEvent('orders:updated', { orderId: record.id, action: 'created' });
-    if (stockChanged) {
+    broadcastLiveEvent('orders:updated', { orderId: outcome.order.id, action: 'created' });
+    if (outcome.stockChanged) {
       broadcastLiveEvent('site-config:updated', { reason: 'stock_decrement' });
     }
 
-    res.status(201).json({ order: record, stockUpdated: stockChanged });
+    res.status(201).json({ order: outcome.order, stockUpdated: outcome.stockChanged });
   });
 
   // PATCH order (staff updates any operational field; customer may confirm own pending QRIS ref)
@@ -419,100 +546,214 @@ export function registerOpsStoreRoutes(
       return;
     }
 
-    const orders = await readOrders();
-    const idx = orders.findIndex((o) => o.id === id || o.orderNumber === id);
-    if (idx === -1) {
-      res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
-      return;
-    }
-    const current = orders[idx];
-    const now = Date.now();
+    const patchResult = await withOpsLock(async () => {
+      const orders = await readOrders();
+      const idx = orders.findIndex((o) => o.id === id || o.orderNumber === id);
+      if (idx === -1) {
+        return { code: 404 as const, error: 'Pesanan tidak ditemukan.' };
+      }
+      const current = orders[idx];
+      const now = Date.now();
 
-    if (!caller) {
-      const providedRef = sanitizeShortText(body.paymentRef, 120);
-      const isPendingPayment =
-        current.paymentStatus === 'waiting_payment' || current.paymentStatus === 'unpaid';
-      if (!isPendingPayment || !providedRef || providedRef !== current.paymentRef) {
-        res.status(403).json({ error: 'Hanya staf terautentikasi yang dapat mengubah status pesanan ini.' });
-        return;
+      if (!caller) {
+        const providedRef = sanitizeShortText(body.paymentRef, 120);
+        const isPendingPayment =
+          current.paymentStatus === 'waiting_payment' ||
+          current.paymentStatus === 'unpaid' ||
+          current.paymentStatus === 'pending_verification';
+        if (!isPendingPayment || !providedRef || providedRef !== current.paymentRef) {
+          return {
+            code: 403 as const,
+            error: 'Hanya staf terautentikasi yang dapat mengubah status pesanan ini.',
+          };
+        }
+
+        const requestedPay = sanitizeShortText(body.paymentStatus, 24) as ServerPaymentStatus;
+        if (
+          requestedPay &&
+          !['unpaid', 'waiting_payment', 'pending_verification'].includes(requestedPay)
+        ) {
+          return {
+            code: 403 as const,
+            error: 'Verifikasi lunas hanya dapat dilakukan oleh kasir/staf KOJI SPACE.',
+          };
+        }
+
+        const nextStatus: ServerOrderStatus =
+          body.status === 'cancelled' && current.status === 'pending'
+            ? 'cancelled'
+            : current.status;
+        const nextPay: ServerPaymentStatus = requestedPay || current.paymentStatus;
+
+        let stockRestored = Boolean(current.stockRestored);
+        let stockChanged = false;
+        if (nextStatus === 'cancelled' && current.stockDecremented && !stockRestored) {
+          stockChanged = await adjustStockInSiteConfig(current.items, 'restore').catch(() => false);
+          stockRestored = stockChanged || stockRestored;
+        }
+
+        const updated: ServerOrderRecord = {
+          ...current,
+          paymentStatus: nextPay,
+          status: nextStatus,
+          stockRestored,
+          updatedAt: now,
+        };
+        orders[idx] = updated;
+        await writeOrders(orders);
+        return { code: 200 as const, order: updated, action: 'payment_updated', stockChanged };
       }
 
-      const nextPay = sanitizeShortText(body.paymentStatus, 24) as ServerPaymentStatus;
-      if (!['paid', 'unpaid', 'waiting_payment', 'pending_verification'].includes(nextPay)) {
-        res.status(400).json({ error: 'Status pembayaran tidak valid.' });
-        return;
+      const nextStatusRaw = body.status ? (String(body.status) as ServerOrderStatus) : current.status;
+      const nextPayRaw = body.paymentStatus
+        ? (String(body.paymentStatus) as ServerPaymentStatus)
+        : current.paymentStatus;
+
+      if (!VALID_ORDER_STATUSES.has(nextStatusRaw)) {
+        return { code: 400 as const, error: 'Status pesanan tidak valid.' };
       }
-      const nextStatus: ServerOrderStatus =
-        body.status === 'cancelled'
-          ? 'cancelled'
-          : nextPay === 'paid'
-          ? 'preparing'
-          : current.status;
+      if (!VALID_PAYMENT_STATUSES.has(nextPayRaw)) {
+        return { code: 400 as const, error: 'Status pembayaran tidak valid.' };
+      }
+
+      const canProcessPayment =
+        caller.role === 'owner' || caller.role === 'manager' || caller.role === 'kasir';
+      const canRefundOrVoidPaid =
+        caller.role === 'owner' || caller.role === 'manager';
+
+      const isModifyingPaymentDetails =
+        body.paymentMethod !== undefined ||
+        body.cashTendered !== undefined ||
+        body.changeAmount !== undefined;
+      const isChangingPaymentStatus = nextPayRaw !== current.paymentStatus;
+      const isCancellingPaidOrder =
+        nextStatusRaw === 'cancelled' && current.paymentStatus === 'paid' && current.status !== 'cancelled';
+
+      if (nextPayRaw === 'refunded' && current.paymentStatus !== 'refunded' && !canRefundOrVoidPaid) {
+        return {
+          code: 403 as const,
+          error: 'Hanya Owner atau Manager yang dapat memproses refund atau void transaksi lunas.',
+        };
+      }
+      if (isCancellingPaidOrder && !canRefundOrVoidPaid) {
+        return {
+          code: 403 as const,
+          error: 'Hanya Owner atau Manager yang dapat membatalkan pesanan yang sudah lunas.',
+        };
+      }
+      if ((isChangingPaymentStatus || isModifyingPaymentDetails) && !canProcessPayment) {
+        return {
+          code: 403 as const,
+          error: 'Hanya Kasir, Manager, atau Owner yang dapat mengubah status atau detail pembayaran.',
+        };
+      }
+
+      const confirmPos = Boolean(
+        body.posConfirmed || current.posConfirmed || nextStatusRaw !== 'pending'
+      );
+      const isCancellingOrRefunding =
+        nextStatusRaw === 'cancelled' || nextPayRaw === 'refunded';
+      const isBecomingPaid =
+        nextPayRaw === 'paid' && !isCancellingOrRefunding;
+
+      let stockRestored = Boolean(current.stockRestored);
+      let stockChanged = false;
+      if (isCancellingOrRefunding && current.stockDecremented && !stockRestored) {
+        stockChanged = await adjustStockInSiteConfig(current.items, 'restore').catch(() => false);
+        stockRestored = true;
+      }
+
+      let earnedPoints = current.earnedPoints || 0;
+      let loyaltyCredited = Boolean(current.loyaltyCredited);
+      let loyaltyReversed = Boolean(current.loyaltyReversed);
+      let paidAt = current.paidAt;
+      let refundedAt = current.refundedAt;
+
+      const eligibleNet = Math.max(0, current.subtotal - current.discount);
+      if (isBecomingPaid && !paidAt) {
+        paidAt = now;
+      }
+      if (isBecomingPaid && !loyaltyCredited && !loyaltyReversed) {
+        const computedPts = eligibleNet > 0 ? Math.floor(eligibleNet / 5000) : 0;
+        earnedPoints = computedPts;
+        if (current.memberId && current.memberId !== 'KJ-GUEST') {
+          const ok = await applyMemberOrderLoyalty({
+            memberRef: current.memberId,
+            pointsDelta: computedPts,
+            ordersDelta: 1,
+            spentDelta: current.total,
+          }).catch(() => false);
+          loyaltyCredited = ok;
+        }
+      }
+      if (isCancellingOrRefunding) {
+        if (nextPayRaw === 'refunded' && !refundedAt) {
+          refundedAt = now;
+        }
+        if (loyaltyCredited && !loyaltyReversed && current.memberId && current.memberId !== 'KJ-GUEST') {
+          const ok = await applyMemberOrderLoyalty({
+            memberRef: current.memberId,
+            pointsDelta: -(current.earnedPoints || 0),
+            ordersDelta: -1,
+            spentDelta: -current.total,
+          }).catch(() => false);
+          if (ok) loyaltyReversed = true;
+        }
+      }
 
       const updated: ServerOrderRecord = {
         ...current,
-        paymentStatus: nextPay,
-        status: nextStatus,
-        earnedPoints:
-          body.earnedPoints !== undefined ? clampMoney(body.earnedPoints) : current.earnedPoints,
+        status: nextStatusRaw,
+        paymentStatus: nextPayRaw,
+        posConfirmed: confirmPos,
+        posConfirmedBy: confirmPos ? current.posConfirmedBy || caller.email : undefined,
+        posConfirmedAt: confirmPos ? current.posConfirmedAt || now : undefined,
+        cancelReason:
+          body.cancelReason !== undefined
+            ? sanitizeShortText(body.cancelReason, 240)
+            : current.cancelReason,
+        paymentMethod:
+          body.paymentMethod !== undefined
+            ? sanitizeShortText(body.paymentMethod, 40, current.paymentMethod)
+            : current.paymentMethod,
+        cashTendered:
+          body.cashTendered !== undefined ? clampMoney(body.cashTendered) : current.cashTendered,
+        changeAmount:
+          body.changeAmount !== undefined ? clampMoney(body.changeAmount) : current.changeAmount,
+        earnedPoints,
+        stockRestored,
+        loyaltyCredited,
+        loyaltyReversed,
+        paidAt,
+        refundedAt,
         updatedAt: now,
       };
+
       orders[idx] = updated;
       await writeOrders(orders);
-      broadcastLiveEvent('orders:updated', { orderId: updated.id, action: 'payment_updated' });
-      res.json({ order: updated });
+      return { code: 200 as const, order: updated, action: 'updated', stockChanged };
+    });
+
+    if (patchResult.code !== 200) {
+      res.status(patchResult.code).json({ error: patchResult.error });
       return;
     }
 
-    const nextStatusRaw = body.status ? (String(body.status) as ServerOrderStatus) : current.status;
-    const nextPayRaw = body.paymentStatus
-      ? (String(body.paymentStatus) as ServerPaymentStatus)
-      : current.paymentStatus;
-
-    if (!VALID_ORDER_STATUSES.has(nextStatusRaw)) {
-      res.status(400).json({ error: 'Status pesanan tidak valid.' });
-      return;
+    broadcastLiveEvent('orders:updated', { orderId: patchResult.order.id, action: patchResult.action });
+    if (patchResult.stockChanged) {
+      broadcastLiveEvent('site-config:updated', { reason: 'stock_restored' });
     }
-    if (!VALID_PAYMENT_STATUSES.has(nextPayRaw)) {
-      res.status(400).json({ error: 'Status pembayaran tidak valid.' });
-      return;
-    }
-
-    const confirmPos = Boolean(
-      body.posConfirmed || current.posConfirmed || nextStatusRaw !== 'pending'
-    );
-    const updated: ServerOrderRecord = {
-      ...current,
-      status: nextStatusRaw,
-      paymentStatus: nextPayRaw,
-      posConfirmed: confirmPos,
-      posConfirmedBy: confirmPos ? current.posConfirmedBy || caller.email : undefined,
-      posConfirmedAt: confirmPos ? current.posConfirmedAt || now : undefined,
-      cancelReason:
-        body.cancelReason !== undefined
-          ? sanitizeShortText(body.cancelReason, 240)
-          : current.cancelReason,
-      paymentMethod:
-        body.paymentMethod !== undefined
-          ? sanitizeShortText(body.paymentMethod, 40, current.paymentMethod)
-          : current.paymentMethod,
-      cashTendered:
-        body.cashTendered !== undefined ? clampMoney(body.cashTendered) : current.cashTendered,
-      changeAmount:
-        body.changeAmount !== undefined ? clampMoney(body.changeAmount) : current.changeAmount,
-      updatedAt: now,
-    };
-
-    orders[idx] = updated;
-    await writeOrders(orders);
-    broadcastLiveEvent('orders:updated', { orderId: updated.id, action: 'updated' });
-    res.json({ order: updated });
+    res.json({ order: patchResult.order });
   });
 
   // DELETE order (Owner / Manager only)
   app.delete('/api/ops/orders/:id', async (req: Request, res: Response) => {
     const caller = await resolveStaffCaller(req);
-    if (!caller || (caller.role !== 'owner' && caller.role !== 'manager')) {
+    if (!caller) {
+      res.status(401).json({ error: 'Login staf diperlukan untuk menghapus pesanan.' });
+      return;
+    }
+    if (caller.role !== 'owner' && caller.role !== 'manager') {
       res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat menghapus pesanan.' });
       return;
     }
@@ -522,13 +763,17 @@ export function registerOpsStoreRoutes(
     }
 
     const id = sanitizeShortText(req.params.id, 64);
-    const orders = await readOrders();
-    const next = orders.filter((o) => o.id !== id && o.orderNumber !== id);
-    if (next.length === orders.length) {
+    const deleted = await withOpsLock(async () => {
+      const orders = await readOrders();
+      const next = orders.filter((o) => o.id !== id && o.orderNumber !== id);
+      if (next.length === orders.length) return false;
+      await writeOrders(next);
+      return true;
+    });
+    if (!deleted) {
       res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
       return;
     }
-    await writeOrders(next);
     broadcastLiveEvent('orders:updated', { orderId: id, action: 'deleted' });
     res.json({ ok: true });
   });
@@ -541,34 +786,43 @@ export function registerOpsStoreRoutes(
       return;
     }
 
-    const rawRange = Number(req.query.rangeDays || 1);
+    const rawRange = Number(req.query.rangeDays || req.query.range || 1);
     const rangeDays = rawRange === 30 ? 30 : rawRange === 7 ? 7 : 1;
     const now = Date.now();
     const startMs = getStartOfDayMs(now) - (rangeDays - 1) * 86_400_000;
 
     const orders = await readOrders();
     const windowOrders = orders.filter((o) => (o.createdAt || 0) >= startMs);
-    const activeValidOrders = windowOrders.filter((o) => o.status !== 'cancelled');
+    const refundedOrders = windowOrders.filter((o) => o.paymentStatus === 'refunded');
+    const cancelledOrders = windowOrders.filter(
+      (o) => o.status === 'cancelled' && o.paymentStatus !== 'refunded'
+    );
+    const activeValidOrders = windowOrders.filter(
+      (o) => o.status !== 'cancelled' && o.paymentStatus !== 'refunded'
+    );
     const paidOrders = activeValidOrders.filter((o) => o.paymentStatus === 'paid');
     const pendingOrders = activeValidOrders.filter(
-      (o) => o.status === 'pending' || o.paymentStatus === 'waiting_payment'
+      (o) =>
+        o.status === 'pending' ||
+        o.paymentStatus === 'waiting_payment' ||
+        o.paymentStatus === 'pending_verification'
     );
-    const cancelledOrders = windowOrders.filter((o) => o.status === 'cancelled');
 
     const revenue = paidOrders.reduce((sum, o) => sum + (o.total || 0), 0);
-    const grossSubtotal = activeValidOrders.reduce((sum, o) => sum + (o.subtotal || 0), 0);
-    const totalDiscount = activeValidOrders.reduce((sum, o) => sum + (o.discount || 0), 0);
+    const grossSubtotal = paidOrders.reduce((sum, o) => sum + (o.subtotal || 0), 0);
+    const totalDiscount = paidOrders.reduce((sum, o) => sum + (o.discount || 0), 0);
+    const refundedAmount = refundedOrders.reduce((sum, o) => sum + (o.total || 0), 0);
     const aov = paidOrders.length > 0 ? Math.round(revenue / paidOrders.length) : 0;
 
     const paymentMap = new Map<string, { method: string; count: number; total: number }>();
     const channelMap = new Map<string, { channel: string; count: number; total: number }>();
     const productMap = new Map<string, { name: string; qty: number; revenue: number }>();
 
-    for (const o of activeValidOrders) {
+    for (const o of paidOrders) {
       const pmKey = o.paymentMethod || 'QRIS';
       const pmCur = paymentMap.get(pmKey) || { method: pmKey, count: 0, total: 0 };
       pmCur.count += 1;
-      pmCur.total += o.paymentStatus === 'paid' ? o.total || 0 : 0;
+      pmCur.total += o.total || 0;
       paymentMap.set(pmKey, pmCur);
 
       const chKey = o.orderChannel || 'QR Meja';
@@ -613,6 +867,8 @@ export function registerOpsStoreRoutes(
         paidCount: paidOrders.length,
         pendingCount: pendingOrders.length,
         cancelledCount: cancelledOrders.length,
+        refundedCount: refundedOrders.length,
+        refundedAmount,
         aov,
       },
       paymentBreakdown: Array.from(paymentMap.values()).sort((a, b) => b.total - a.total),

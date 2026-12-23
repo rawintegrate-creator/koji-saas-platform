@@ -26,6 +26,8 @@ export interface DailyShiftSummary {
     paidCount: number;
     pendingCount: number;
     cancelledCount: number;
+    refundedCount?: number;
+    refundedAmount?: number;
     aov: number;
   };
   paymentBreakdown: Array<{ method: string; count: number; total: number }>;
@@ -139,7 +141,7 @@ export async function fetchDailyShiftSummary(
   rangeDays: 1 | 7 | 30,
   bearerToken?: string | null
 ): Promise<DailyShiftSummary> {
-  const resp = await fetch(`/api/ops/reports/daily-summary?range=${rangeDays}`, {
+  const resp = await fetch(`/api/ops/summary?rangeDays=${rangeDays}`, {
     credentials: 'include',
     headers: buildHeaders(bearerToken),
   });

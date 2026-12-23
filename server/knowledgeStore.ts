@@ -410,7 +410,7 @@ const CURATED_SHORT_ANSWERS: Record<string, string> = {
   'kb-pub-layanan-order':
     'Ada 3 cara pesan:\n• Dine In — scan QR di meja tanpa antre\n• Takeaway — Pick Up at Bar atau Self Service\n• Delivery Malang — mulai Rp 6.000 + Rp 2.500/km (maks. 12 km)\nPembayaran utama pakai QRIS.',
   'kb-pub-daftar-member':
-    'Daftar My Koji gratis, cukup ~10 detik pakai Nama & WhatsApp (atau Google).\nLangsung dapat:\n• Bonus +10 Poin Koji\n• Voucher Member Baru\n• Pencatatan stamp Habit Pass',
+    'Daftar My Koji gratis & aman pakai Akun Google (klik CONTINUE WITH GOOGLE).\nNomor WhatsApp opsional setelah login.\nLangsung dapat:\n• Bonus +10 Poin Koji\n• Voucher Member Baru\n• Pencatatan stamp Habit Pass',
   'kb-pub-komunitas-pilar':
     'KOJI SPACE dibangun di atas 4 pilar:\n• COFFEETALK — diskusi santai kopi & kreativitas\n• CONNECT — ruang kerja & kolaborasi nyaman\n• FAMS — suasana hangat buat keluarga & teman\n• KOJILISTEN™ — kurasi musik & playlist analog',
   'kb-mem-poin-tier':
@@ -682,8 +682,8 @@ const SEED_ARTICLES: KnowledgeArticle[] = [
     title: 'Cara Daftar Akun My Koji (Gratis)',
     category: 'Membership',
     content:
-      'Pendaftaran My Koji gratis dan hanya membutuhkan sekitar 10 detik menggunakan Nama dan Nomor WhatsApp (opsional email/Google). Member baru langsung mendapatkan bonus +10 Poin Koji, akses pemesanan lengkap, klaim voucher (seperti Diskon Member Baru Rp 10.000), dan pencatatan stamp Habit Pass.',
-    tags: ['daftar', 'registrasi', 'my koji', 'member', 'gabung', 'bonus', 'gratis', 'akun', 'whatsapp', 'login', 'signup'],
+      'Pendaftaran My Koji gratis dan aman menggunakan Akun Google (klik CONTINUE WITH GOOGLE). Nomor WhatsApp hanya diminta sebagai informasi profil opsional setelah verifikasi Google. Member baru langsung mendapatkan bonus +10 Poin Koji, akses pemesanan lengkap, klaim voucher (seperti Diskon Member Baru Rp 10.000), dan pencatatan stamp Habit Pass.',
+    tags: ['daftar', 'registrasi', 'my koji', 'member', 'gabung', 'bonus', 'gratis', 'akun', 'google', 'login', 'signup'],
     accessLevel: 'public',
     status: 'active',
     updatedBy: 'system-seed',

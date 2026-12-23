@@ -1,0 +1,1134 @@
+=== 1. GIT ===
+cc7d2b2 feat: enable all three owner accounts
+(kosong)
+
+=== 2. FILE TREE & LINE COUNTS ===
+    -  .dockerignore (57B)
+    -  .env (0B)
+    -  .env.example (199B)
+    -  .gitignore (80B)
+   28  Dockerfile
+    -  bun.lock (214150B)
+    -  firebase-blueprint.json (3704B)
+    -  firestore.rules (92730B)
+   98  index.html
+    -  metadata.json (360B)
+   50  package.json
+  764  server.ts
+   29  tsconfig.json
+  155  vite.config.ts
+    -  .gmp_cache/compliance-review.md (10281B)
+    -  .gmp_cache/index.json (24221B)
+    -  public/apple-touch-icon.png (1677B)
+    -  public/icon.svg (916B)
+    -  public/pwa-192x192.png (2208B)
+    -  public/pwa-512x512.png (6286B)
+    -  public/pwa-maskable-512x512.png (4211B)
+    -  public/robots.txt (174B)
+    -  public/sitemap.xml (666B)
+    -  public/assets/aistudio/.gitignore_db691f14 (73B)
+    -  public/assets/aistudio/11_6879dd30.png (587080B)
+    -  public/assets/aistudio/12_8f432439.png (764620B)
+    -  public/assets/aistudio/1_3f17817d_3f17817d.png (477022B)
+    -  public/assets/aistudio/2_a413d8e2_a413d8e2.png (468215B)
+    -  public/assets/aistudio/31c7a634-7a3a-4b37-a1f3-576afeb446ce_33e91364.png (1903654B)
+    -  public/assets/aistudio/3_1e6f1f48_1e6f1f48.png (475366B)
+    -  public/assets/aistudio/435c0897-29d6-48fe-b7c4-6878d2d3478b_ae72aa57.png (1696518B)
+    -  public/assets/aistudio/539c9131-1184-4e1c-b1d2-96c8c27b5f68_45cad464.png (2038690B)
+    -  public/assets/aistudio/6b60a503-a698-474c-9bac-b8e3cc7bc54e_9710301a.png (1798073B)
+    -  public/assets/aistudio/6e7f7ef5-1369-4da8-9b5e-375eecc51375_d1444dc9.png (1793823B)
+    -  public/assets/aistudio/8c511335-06ef-4f9d-834a-cb82fe0dc9cc_3fd0055e.png (1748598B)
+    -  public/assets/aistudio/COFFEETALK_11392465.jpg (215356B)
+    -  public/assets/aistudio/CONNECT_b1e274d8.jpg (92223B)
+    -  public/assets/aistudio/COVER_07add596.png (1990296B)
+    -  public/assets/aistudio/Coffee_break_34eee59c.png (872400B)
+    -  public/assets/aistudio/DSCF1773_a031116f.JPG (7305571B)
+    -  public/assets/aistudio/DSCF1774_16d19ff5.JPG (7276399B)
+    -  public/assets/aistudio/DSCF1778_d6012d64.JPG (7222980B)
+    -  public/assets/aistudio/DSCF1781_5a667011.JPG (7573574B)
+    -  public/assets/aistudio/DSCF1782_acac9623.JPG (7199121B)
+    -  public/assets/aistudio/DSCF1783_debb3ec3.JPG (6785846B)
+    -  public/assets/aistudio/DSCF1784_f7089122.JPG (6686041B)
+    -  public/assets/aistudio/FAMS_e17e63b4.jpg (133752B)
+    -  public/assets/aistudio/FULL_CIRLCLE._a32f72e1.png (1125626B)
+    -  public/assets/aistudio/FULL_CIRLCLE_ba1ca4bc.png (1072444B)
+    -  public/assets/aistudio/LISTEN_0e6ccfcb.jpg (65880B)
+    -  public/assets/aistudio/LOGO_a00b6c53.png (494917B)
+    -  public/assets/aistudio/Mockup_Pilihan_Metode_Order_Koji_Space__1__7512fe82.png (1383767B)
+    -  public/assets/aistudio/Screenshot_2026-12-03-16-15-39-299_com.android.chrome_6bba6c6a.jpg (535185B)
+    -  public/assets/aistudio/aa_6c3e1f82.png (606565B)
+    -  public/assets/aistudio/bb_076ef896.png (617883B)
+    -  public/assets/aistudio/cc_4543aba7.png (615512B)
+    -  public/assets/aistudio/dd_7b821010_7b821010.png (1788445B)
+    -  public/assets/aistudio/dd_aba80cf0.png (1751513B)
+    -  public/assets/aistudio/e19b4d0d-c2f5-4808-b437-aa2c5b21a358_945ba5e9.png (1501573B)
+    -  public/assets/aistudio/ed6306d0-4a69-4fa2-aca9-0d721eea5010_460bbb4f.png (1928166B)
+    -  public/assets/aistudio/ee_b13eeca2_b13eeca2.png (1783453B)
+    -  public/assets/aistudio/ee_ef938bbc.png (1742862B)
+    -  public/assets/aistudio/ff_0e321a02.png (1359569B)
+    -  public/assets/aistudio/ff_19132124_19132124.png (1390484B)
+    -  public/assets/aistudio/firestore_f1349def.rules (94218B)
+    -  public/assets/aistudio/flag_0966be8e.jpg (2348328B)
+    -  public/assets/aistudio/image_00606d77.png (21748B)
+    -  public/assets/aistudio/image_1166b288.png (73969B)
+    -  public/assets/aistudio/image_1fd0780b.png (383903B)
+    -  public/assets/aistudio/image_2024a2cc.png (50949B)
+    -  public/assets/aistudio/image_269f9650.png (324891B)
+    -  public/assets/aistudio/image_3a71fe9a.png (12859B)
+    -  public/assets/aistudio/image_3cf5b4be.png (453832B)
+    -  public/assets/aistudio/image_3d29c75d.png (24945B)
+    -  public/assets/aistudio/image_57199586.png (2797B)
+    -  public/assets/aistudio/image_5720d85e.png (1840892B)
+    -  public/assets/aistudio/image_59658cee.png (23530B)
+    -  public/assets/aistudio/image_62fafba4.png (173019B)
+    -  public/assets/aistudio/image_6ffa0942.png (362242B)
+    -  public/assets/aistudio/image_7303c291.png (81205B)
+    -  public/assets/aistudio/image_8978bacb.png (37103B)
+    -  public/assets/aistudio/image_8d7e1889.png (43135B)
+    -  public/assets/aistudio/image_8f9b1b25.png (9429B)
+    -  public/assets/aistudio/image_90b0cd39.png (5275B)
+    -  public/assets/aistudio/image_94823b74.png (304513B)
+    -  public/assets/aistudio/image_a2981c22.png (219697B)
+    -  public/assets/aistudio/image_a404964e.png (40730B)
+    -  public/assets/aistudio/image_a6c56381.png (25168B)
+    -  public/assets/aistudio/image_b08af148.png (15893B)
+    -  public/assets/aistudio/image_b472dce6.png (54305B)
+    -  public/assets/aistudio/image_c47c5e85.png (83459B)
+    -  public/assets/aistudio/image_c9cea4eb.png (454937B)
+    -  public/assets/aistudio/image_cf261ced.png (14956B)
+    -  public/assets/aistudio/image_cff7e1d4.png (272590B)
+    -  public/assets/aistudio/image_d44626d6.png (151080B)
+    -  public/assets/aistudio/image_d5e10554.png (361075B)
+    -  public/assets/aistudio/image_d8fab0f4.png (11373B)
+    -  public/assets/aistudio/image_de5befcb.png (16912B)
+    -  public/assets/aistudio/image_e17044e8.png (80203B)
+    -  public/assets/aistudio/image_e5ba725f.png (164037B)
+    -  public/assets/aistudio/image_e7e6b15d.png (16501B)
+    -  public/assets/aistudio/image_fb9cdc37.png (23955B)
+   15  public/assets/aistudio/index_e210001f.html
+   19  public/assets/aistudio/preview_88e5591f.html
+  544  server/backofficeStore.ts
+  282  server/chatStore.ts
+ 2349  server/knowledgeStore.ts
+  109  server/liveHub.ts
+  594  server/memberStore.ts
+  442  server/notificationsStore.ts
+  627  server/opsStore.ts
+  952  server/staffAuth.ts
+  286  src/App.tsx
+    -  src/firebase-applet-config.json (555B)
+   92  src/firebase.ts
+  245  src/index.css
+   37  src/main.tsx
+    -  src/assets/images/botanical_tropical_leaves_1796285629082.jpg (908411B)
+    -  src/assets/images/hero_stone_background_1796285628141.jpg (832209B)
+    -  src/assets/images/iced_coffee_orochi_1796285630935.jpg (653414B)
+    -  src/assets/images/koji_chicken_katsu_1796282863569.jpg (903576B)
+    -  src/assets/images/koji_choco_berry_1796282863177.jpg (542052B)
+    -  src/assets/images/koji_dawn_whisper_1796282862768.jpg (466744B)
+    -  src/assets/images/koji_garden_outdoor_1796285630617.jpg (1096506B)
+    -  src/assets/images/koji_hero_combo_1796282860694.jpg (789525B)
+    -  src/assets/images/koji_matcha_miracle_1796282862981.jpg (538329B)
+    -  src/assets/images/koji_space_interior_1796282862702.jpg (947583B)
+    -  src/assets/images/roasted_coffee_beans_1796285631094.jpg (734209B)
+    -  src/assets/images/volcanic_moss_rock_1796285627924.jpg (560343B)
+  496  src/components/app/AssetLibraryView.tsx
+ 2705  src/components/app/BackOfficeView.tsx
+  260  src/components/app/BundleView.tsx
+  702  src/components/app/CartCheckoutView.tsx
+  399  src/components/app/CatalogView.tsx
+  920  src/components/app/HomeView.tsx
+  635  src/components/app/LoyaltyView.tsx
+  392  src/components/app/MemberAssistantPanel.tsx
+  591  src/components/app/MyKojiView.tsx
+ 2747  src/components/app/OrderModeViews.tsx
+  807  src/components/app/SupportGuideWifiSettings.tsx
+  445  src/components/app/TrackOrdersView.tsx
+  565  src/components/backoffice/AttendanceTab.tsx
+ 8137  src/components/backoffice/BackOffice.tsx
+ 1981  src/components/backoffice/CommandCenter.tsx
+  461  src/components/backoffice/CommandPalette.tsx
+ 1809  src/components/backoffice/CustomerProfileSections.tsx
+  511  src/components/backoffice/EcosystemStackHubTab.tsx
+   48  src/components/backoffice/ErrorBoundary.tsx
+ 1980  src/components/backoffice/GrowthFlywheelTab.tsx
+  717  src/components/backoffice/KdsOrderDrawer.tsx
+ 1149  src/components/backoffice/KdsOrdersBoard.tsx
+ 1186  src/components/backoffice/KnowledgeBaseTab.tsx
+  405  src/components/backoffice/NotificationSettingsPanel.tsx
+  392  src/components/backoffice/OrderChatPanel.tsx
+ 2302  src/components/backoffice/PosConsole.tsx
+   65  src/components/backoffice/QrCodeBox.tsx
+  392  src/components/backoffice/QrTablePrintModal.tsx
+ 1122  src/components/backoffice/QrWelcomeExperience.tsx
+  758  src/components/backoffice/ShiftRegisterPanel.tsx
+  264  src/components/backoffice/ShiftReportPanel.tsx
+  579  src/components/backoffice/StaffManagementTab.tsx
+  806  src/components/backoffice/StaffPortalAuthGate.tsx
+  988  src/components/backoffice/WarehouseRecipeTab.tsx
+  706  src/components/layout/Navigation.tsx
+  737  src/components/public/AuthView.tsx
+  753  src/components/public/KojiFrontLanding.tsx
+  563  src/components/public/LandingView.tsx
+  724  src/components/public/MemberOnboardingModal.tsx
+ 1448  src/components/public/koji3d/buildKojiScene.ts
+  171  src/components/public/koji3d/kojiAmbience.ts
+  392  src/components/public/koji3d/kojiTextures.ts
+  724  src/components/shared/AssetLibrary.tsx
+  746  src/components/shared/KojiBrand.tsx
+  832  src/components/shared/LandingKnowledgeWidget.tsx
+  208  src/components/shared/PWAInstallPrompt.tsx
+  382  src/components/shared/ProductDetailModal.tsx
+  395  src/components/shared/QrScannerModal.tsx
+ 1754  src/context/KojiContext.tsx
+  882  src/data/kojiData.ts
+  651  src/data/kojiGrowthData.ts
+  787  src/data/kojiOpsData.ts
+   68  src/data/kojiPersona.ts
+   84  src/hooks/usePWAInstall.ts
+  203  src/services/backofficeStoreService.ts
+  122  src/services/chatService.ts
+  370  src/services/knowledgeService.ts
+  264  src/services/kojiThemeService.ts
+  194  src/services/memberService.ts
+  181  src/services/notificationService.ts
+  259  src/services/opsSyncService.ts
+  260  src/services/staffPortalAuthService.ts
+  148  src/services/themeConfigService.ts
+ 2209  src/styles/command-center.css
+  477  src/types/koji.ts
+   42  src/utils/authFailure.ts
+   60  src/utils/firestoreFailure.ts
+  705  src/utils/kojiFlywheelEngine.ts
+  323  src/utils/kojiNerveEngine.ts
+  262  src/utils/menuOptions.ts
+  149  src/utils/orderStatusSync.ts
+   71  src/utils/qrEntryPayload.ts
+  170  src/utils/qrGrowthService.ts
+   76  src/utils/qrTablePayload.ts
+   81  src/utils/storeConfigPayload.ts
+   61  src/utils/tableServiceDetail.ts
+  505  src/utils/warehouseInventory.ts
+TOTAL_FILES=206 CODE_FILES=94
+
+=== 3. PACKAGE.JSON / DOCKERFILE / VITE CONFIG ===
+scripts: {'dev': 'tsx server.ts', 'build': 'vite build', 'start': 'node server.ts', 'preview': 'vite preview', 'clean': 'rm -rf dist server.js', 'lint': 'tsc --noEmit'}
+deps: ['@dnd-kit/core', '@dnd-kit/utilities', '@google/genai', '@tailwindcss/vite', '@types/qrcode', '@types/three', '@vis.gl/react-google-maps', '@vitejs/plugin-react', 'dotenv', 'express', 'firebase', 'lucide-react', 'motion', 'qrcode', 'react', 'react-dom', 'react-is', 'recharts', 'sharp', 'three', 'vite']
+devDeps: ['@types/express', '@types/node', '@types/react', '@types/react-dom', 'autoprefixer', 'esbuild', 'tailwindcss', 'tsx', 'typescript', 'vite-plugin-pwa']
+--- Dockerfile (27 baris) ---
+  1: # Production Dockerfile for KOJI SPACE (Dokploy / Docker)
+  2: FROM node:22-alpine AS builder
+  3: WORKDIR /app
+  4: 
+  5: COPY package.json ./
+  6: RUN npm install --legacy-peer-deps
+  7: 
+  8: COPY . .
+  9: RUN npm run build
+ 10: 
+ 11: FROM node:22-alpine AS runner
+ 12: WORKDIR /app
+ 13: ENV NODE_ENV=production
+ 14: ENV PORT=3000
+ 15: 
+ 16: COPY package.json ./
+ 17: COPY --from=builder /app/node_modules ./node_modules
+ 18: COPY --from=builder /app/dist ./dist
+ 19: COPY --from=builder /app/server.ts ./server.ts
+ 20: COPY --from=builder /app/server ./server
+ 21: 
+ 22: RUN mkdir -p /app/data /app/uploads/products /app/uploads/wifi
+ 23: 
+ 24: EXPOSE 3000
+ 25: HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 CMD wget -qO- http://127.0.0.1:3000/api/health || exit 1
+ 26: 
+ 27: CMD ["npx", "tsx", "server.ts"]
+--- vite.config.ts (154 baris) ---
+  1: import tailwindcss from '@tailwindcss/vite';
+  2: import react from '@vitejs/plugin-react';
+  3: import fs from 'fs';
+  4: import path from 'path';
+  5: import {defineConfig} from 'vite';
+  6: import {VitePWA} from 'vite-plugin-pwa';
+  7: 
+  8: export default defineConfig(() => {
+  9:   return {
+ 10:     plugins: [
+ 11:       react(),
+ 12:       tailwindcss(),
+ 13:       VitePWA({
+ 14:         registerType: 'autoUpdate',
+ 15:         includeAssets: [
+ 16:           'icon.svg',
+ 17:           'apple-touch-icon.png',
+ 18:           'pwa-192x192.png',
+ 19:           'pwa-512x512.png',
+ 20:           'pwa-maskable-512x512.png',
+ 21:         ],
+ 22:         manifest: {
+ 23:           id: '/',
+ 24:           name: 'KOJI SPACE — My Koji',
+ 25:           short_name: 'My Koji',
+ 26:           description:
+ 27:             'Take your Pleasure in your Leisure — Pesan kopi Single-Origin, Streak Mingguan & Group Order di KOJI SPACE Griya Shanta, Blk. K No. 360, Malang.',
+ 28:           start_url: '/',
+ 29:           scope: '/',
+ 30:           display: 'standalone',
+ 31:           orientation: 'portrait-primary',
+ 32:           theme_color: '#132217',
+ 33:           background_color: '#FAF9F5',
+ 34:           lang: 'id',
+ 35:           categories: ['food', 'lifestyle'],
+ 36:           icons: [
+ 37:             {
+ 38:               src: '/pwa-192x192.png',
+ 39:               sizes: '192x192',
+ 40:               type: 'image/png',
+ 41:               purpose: 'any',
+ 42:             },
+ 43:             {
+ 44:               src: '/pwa-512x512.png',
+ 45:               sizes: '512x512',
+ 46:               type: 'image/png',
+ 47:               purpose: 'any',
+ 48:             },
+ 49:             {
+ 50:               src: '/icon.svg',
+ 51:               sizes: 'any',
+ 52:               type: 'image/svg+xml',
+ 53:               purpose: 'any',
+ 54:             },
+ 55:             {
+ 56:               src: '/pwa-maskable-512x512.png',
+ 57:               sizes: '512x512',
+ 58:               type: 'image/png',
+ 59:               purpose: 'maskable',
+ 60:             },
+ 61:           ],
+ 62:           shortcuts: [
+ 63:             {
+ 64:               name: 'Pesan Menu KOJI',
+ 65:               short_name: 'Katalog',
+ 66:               description: 'Langsung pilih kopi, matcha, atau katsu favoritmu',
+ 67:               url: '/?shortcut=catalog',
+ 68:               icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+ 69:             },
+ 70:             {
+ 71:               name: 'Group Order Kelompok',
+ 72:               short_name: 'Group Order',
+ 73:               description: 'Bikin atau gabung room pesan bareng teman nugas',
+ 74:               url: '/?shortcut=group_order',
+ 75:               icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+ 76:             },
+ 77:             {
+ 78:               name: 'Streak & Voucher',
+ 79:               short_name: 'Streak',
+ 80:               description: 'Cek Streak Mingguan & tukar Poin Koji',
+ 81:               url: '/?shortcut=loyalty',
+ 82:               icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+ 83:             },
+ 84:             {
+ 85:               name: 'Wi-Fi Griya Shanta',
+ 86:               short_name: 'Wi-Fi',
+ 87:               description: 'Pindai QR Wi-Fi KOJI SPACE',
+ 88:               url: '/?shortcut=wifi',
+ 89:               icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+ 90:             },
+ 91:           ],
+ 92:         },
+ 93:         workbox: {
+ 94:           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,woff2}'],
+ 95:           maximumFileSizeToCacheInBytes: 15 * 1024 * 1024,
+ 96:           navigateFallback: 'index.html',
+ 97:           navigateFallbackDenylist: [/^\/api\//],
+ 98:           // Force the new service worker to activate immediately and take
+ 99:           // control of open tabs so visitors get the latest bundle on their
+100:           // next load instead of a stale precached one.
+101:           skipWaiting: true,
+102:           clientsClaim: true,
+103:           cleanupOutdatedCaches: true,
+104:           runtimeCaching: [
+105:             {
+106:               urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/i,
+107:               handler: 'StaleWhileRevalidate',
+108:               options: {
+109:                 cacheName: 'koji-google-fonts',
+110:                 expiration: {
+111:                   maxEntries: 16,
+112:                   maxAgeSeconds: 60 * 60 * 24 * 30,
+113:                 },
+114:               },
+115:             },
+116:           ],
+117:         },
+118:         devOptions: {
+119:           enabled: false,
+120:         },
+121:       }),
+122:       // Copies src/assets into dist/ so root-relative URLs like
+123:       // "/src/assets/images/..." (e.g. generate_image output) still resolve
+124:       // in production builds. Do not remove.
+125:       {
+126:         name: 'copy-unbundled-src-assets',
+127:         apply: 'build',
+128:         closeBundle(error?: Error): void {
+129:           if (error) {
+130:             return;
+131:           }
+132:           const distDir = path.resolve(__dirname, 'dist');
+133:           const srcAssets = path.resolve(__dirname, 'src/assets');
+134:           const distAssets = path.resolve(distDir, 'src/assets');
+135:           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
+136:             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+137:           }
+138:         },
+139:       },
+140:     ],
+141:     resolve: {
+142:       alias: {
+143:         '@': path.resolve(__dirname, '.'),
+144:       },
+145:     },
+146:     server: {
+147:       // HMR is disabled in AI Studio via DISABLE_HMR env var.
+148:       // Do not modify—file watching is disabled to prevent flickering during agent edits.
+149:       hmr: process.env.DISABLE_HMR !== 'true',
+150:       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
+151:       watch: process.env.DISABLE_HMR === 'true' ? null : {},
+152:     },
+153:   };
+154: });
+
+=== 4. BACKEND ROUTES ===
+GET    /api/health                                   [server.ts:206]  app.get('/api/health', (_req, res) => {
+POST   /api/products/process-png                     [server.ts:258]  app.post('/api/products/process-png', async (req, res) => {
+POST   /api/settings/wifi-qr                         [server.ts:309]  app.post('/api/settings/wifi-qr', async (req, res) => {
+POST   /api/settings/qris-static                     [server.ts:345]  app.post('/api/settings/qris-static', async (req, res) => {
+GET    /api/site-config                              [server.ts:392]  app.get('/api/site-config', async (_req, res) => {
+PUT    /api/site-config                              [server.ts:397]  app.put('/api/site-config', async (req, res) => {
+POST   /api/site-config/reset                        [server.ts:421]  app.post('/api/site-config/reset', async (req, res) => {
+POST   /api/group-orders                             [server.ts:441]  app.post('/api/group-orders', async (req, res) => {
+GET    /api/group-orders/:code                       [server.ts:462]  app.get('/api/group-orders/:code', (req, res) => {
+POST   /api/group-orders/:code/items                 [server.ts:472]  app.post('/api/group-orders/:code/items', async (req, res) => {
+PATCH  /api/group-orders/:code/items/:itemId         [server.ts:528]  app.patch('/api/group-orders/:code/items/:itemId', async (req, res) => {
+DELETE /api/group-orders/:code/items/:itemId         [server.ts:545]  app.delete('/api/group-orders/:code/items/:itemId', async (req, res) => {
+POST   /api/group-orders/:code/checkout              [server.ts:559]  app.post('/api/group-orders/:code/checkout', async (req, res) => {
+GET    /api/maps/reverse                             [server.ts:574]  app.get('/api/maps/reverse', async (req, res) => {
+GET    /api/backoffice/public-config                 [server/backofficeStore.ts:238]  app.get('/api/backoffice/public-config', async (_req: Request, res: Response) => {
+POST   /api/backoffice/service-requests              [server/backofficeStore.ts:249]  app.post('/api/backoffice/service-requests', async (req: Request, res: Response) => {
+GET    /api/backoffice/state                         [server/backofficeStore.ts:284]  app.get('/api/backoffice/state', async (req: Request, res: Response) => {
+PUT    /api/backoffice/collection/:name              [server/backofficeStore.ts:301]  app.put('/api/backoffice/collection/:name', async (req: Request, res: Response) => {
+GET    /api/backoffice/shifts                        [server/backofficeStore.ts:362]  app.get('/api/backoffice/shifts', async (req: Request, res: Response) => {
+POST   /api/backoffice/shifts/open                   [server/backofficeStore.ts:379]  app.post('/api/backoffice/shifts/open', async (req: Request, res: Response) => {
+POST   /api/backoffice/shifts/:id/cash-movement      [server/backofficeStore.ts:427]  app.post('/api/backoffice/shifts/:id/cash-movement', async (req: Request, res: Response) => {
+POST   /api/backoffice/shifts/:id/close              [server/backofficeStore.ts:491]  app.post('/api/backoffice/shifts/:id/close', async (req: Request, res: Response) => {
+GET    /api/chat/unread-summary                      [server/chatStore.ts:87]  app.get('/api/chat/unread-summary', async (req: Request, res: Response) => {
+GET    /api/chat/:orderId/messages                   [server/chatStore.ts:111]  app.get('/api/chat/:orderId/messages', async (req: Request, res: Response) => {
+POST   /api/chat/:orderId/messages                   [server/chatStore.ts:136]  app.post('/api/chat/:orderId/messages', async (req: Request, res: Response) => {
+POST   /api/chat/:orderId/read                       [server/chatStore.ts:239]  app.post('/api/chat/:orderId/read', async (req: Request, res: Response) => {
+POST   /api/knowledge/ask                            [server/knowledgeStore.ts:1742]  app.post('/api/knowledge/ask', async (req: Request, res: Response) => {
+GET    /api/knowledge/history                        [server/knowledgeStore.ts:1856]  app.get('/api/knowledge/history', async (req: Request, res: Response) => {
+DELETE /api/knowledge/history                        [server/knowledgeStore.ts:1867]  app.delete('/api/knowledge/history', async (req: Request, res: Response) => {
+POST   /api/knowledge/logs/:id/feedback              [server/knowledgeStore.ts:1884]  app.post('/api/knowledge/logs/:id/feedback', async (req: Request, res: Response) => {
+GET    /api/knowledge/articles                       [server/knowledgeStore.ts:1938]  app.get('/api/knowledge/articles', async (req: Request, res: Response) => {
+POST   /api/knowledge/articles                       [server/knowledgeStore.ts:1973]  app.post('/api/knowledge/articles', async (req: Request, res: Response) => {
+PUT    /api/knowledge/articles/:id                   [server/knowledgeStore.ts:2029]  app.put('/api/knowledge/articles/:id', async (req: Request, res: Response) => {
+DELETE /api/knowledge/articles/:id                   [server/knowledgeStore.ts:2091]  app.delete('/api/knowledge/articles/:id', async (req: Request, res: Response) => {
+POST   /api/knowledge/articles/import                [server/knowledgeStore.ts:2114]  app.post('/api/knowledge/articles/import', async (req: Request, res: Response) => {
+GET    /api/knowledge/logs                           [server/knowledgeStore.ts:2154]  app.get('/api/knowledge/logs', async (req: Request, res: Response) => {
+POST   /api/knowledge/logs/:id/resolve               [server/knowledgeStore.ts:2183]  app.post('/api/knowledge/logs/:id/resolve', async (req: Request, res: Response) => {
+POST   /api/knowledge/sandbox                        [server/knowledgeStore.ts:2210]  app.post('/api/knowledge/sandbox', async (req: Request, res: Response) => {
+GET    /api/knowledge/guide                          [server/knowledgeStore.ts:2253]  app.get('/api/knowledge/guide', async (req: Request, res: Response) => {
+GET    /api/knowledge/ecosystem/status               [server/knowledgeStore.ts:2277]  app.get('/api/knowledge/ecosystem/status', async (req: Request, res: Response) => {
+POST   /api/knowledge/ecosystem/n8n-test             [server/knowledgeStore.ts:2298]  app.post('/api/knowledge/ecosystem/n8n-test', async (req: Request, res: Response) => {
+GET    /api/live/events                              [server/liveHub.ts:84]  app.get('/api/live/events', (req: Request, res: Response) => {
+POST   /api/members/register                         [server/memberStore.ts:268]  app.post('/api/members/register', async (req: Request, res: Response) => {
+POST   /api/members/login                            [server/memberStore.ts:392]  app.post('/api/members/login', async (req: Request, res: Response) => {
+GET    /api/members/me                               [server/memberStore.ts:433]  app.get('/api/members/me', async (req: Request, res: Response) => {
+POST   /api/members/logout                           [server/memberStore.ts:450]  app.post('/api/members/logout', (req: Request, res: Response) => {
+GET    /api/members                                  [server/memberStore.ts:460]  app.get('/api/members', async (req: Request, res: Response) => {
+POST   /api/members/admin-create                     [server/memberStore.ts:472]  app.post('/api/members/admin-create', async (req: Request, res: Response) => {
+PATCH  /api/members/:id/points                       [server/memberStore.ts:542]  app.patch('/api/members/:id/points', async (req: Request, res: Response) => {
+GET    /api/notifications/config                     [server/notificationsStore.ts:348]  app.get('/api/notifications/config', async (req: Request, res: Response) => {
+PUT    /api/notifications/config                     [server/notificationsStore.ts:361]  app.put('/api/notifications/config', async (req: Request, res: Response) => {
+POST   /api/notifications/test                       [server/notificationsStore.ts:398]  app.post('/api/notifications/test', async (req: Request, res: Response) => {
+GET    /api/notifications/history                    [server/notificationsStore.ts:429]  app.get('/api/notifications/history', async (req: Request, res: Response) => {
+GET    /api/ops/orders                               [server/opsStore.ts:256]  app.get('/api/ops/orders', async (req: Request, res: Response) => {
+POST   /api/ops/orders                               [server/opsStore.ts:301]  app.post('/api/ops/orders', async (req: Request, res: Response) => {
+PATCH  /api/ops/orders/:id                           [server/opsStore.ts:412]  app.patch('/api/ops/orders/:id', async (req: Request, res: Response) => {
+DELETE /api/ops/orders/:id                           [server/opsStore.ts:513]  app.delete('/api/ops/orders/:id', async (req: Request, res: Response) => {
+GET    /api/ops/summary                              [server/opsStore.ts:537]  app.get('/api/ops/summary', async (req: Request, res: Response) => {
+GET    /api/staff-auth/status                        [server/staffAuth.ts:415]  app.get('/api/staff-auth/status', async (_req: Request, res: Response) => {
+POST   /api/staff-auth/claim-owner                   [server/staffAuth.ts:430]  app.post('/api/staff-auth/claim-owner', async (req: Request, res: Response) => {
+POST   /api/staff-auth/register                      [server/staffAuth.ts:492]  app.post('/api/staff-auth/register', async (req: Request, res: Response) => {
+POST   /api/staff-auth/login                         [server/staffAuth.ts:578]  app.post('/api/staff-auth/login', async (req: Request, res: Response) => {
+POST   /api/staff-auth/logout                        [server/staffAuth.ts:680]  app.post('/api/staff-auth/logout', async (req: Request, res: Response) => { const h=String(req.headers.authorization||'').trim(); const c=pa
+GET    /api/staff-auth/me                            [server/staffAuth.ts:683]  app.get('/api/staff-auth/me', async (req: Request, res: Response) => {
+POST   /api/staff-auth/change-password               [server/staffAuth.ts:693]  app.post('/api/staff-auth/change-password', async (req: Request, res: Response) => {
+GET    /api/staff-auth/requests                      [server/staffAuth.ts:770]  app.get('/api/staff-auth/requests', async (req: Request, res: Response) => {
+POST   /api/staff-auth/approve                       [server/staffAuth.ts:781]  app.post('/api/staff-auth/approve', async (req: Request, res: Response) => {
+POST   /api/staff-auth/reject                        [server/staffAuth.ts:835]  app.post('/api/staff-auth/reject', async (req: Request, res: Response) => {
+POST   /api/staff-auth/toggle-active                 [server/staffAuth.ts:878]  app.post('/api/staff-auth/toggle-active', async (req: Request, res: Response) => {
+DELETE /api/staff-auth/accounts/:id                  [server/staffAuth.ts:913]  app.delete('/api/staff-auth/accounts/:id', async (req: Request, res: Response) => {
+
+=== 5. FRONTEND /api CALLS & SYNC DIFF ===
+/api/backoffice/collection/                -> PUT /api/backoffice/collection/:name  | FE: src/services/backofficeStoreService.ts
+/api/backoffice/shifts                     -> GET /api/backoffice/shifts, POST /api/backoffice/shifts/:id/cash-movement, POST /api/backoffice/shifts/:id/close  | FE: src/services/backofficeStoreService.ts
+/api/backoffice/shifts/                    -> GET /api/backoffice/shifts, POST /api/backoffice/shifts/:id/cash-movement, POST /api/backoffice/shifts/:id/close, POST /api/backoffice/shifts/open  | FE: src/services/backofficeStoreService.ts
+/api/backoffice/shifts/open                -> POST /api/backoffice/shifts/open  | FE: src/services/backofficeStoreService.ts
+/api/backoffice/state                      -> GET /api/backoffice/state  | FE: src/services/backofficeStoreService.ts
+/api/chat/                                 -> GET /api/chat/:orderId/messages, GET /api/chat/unread-summary, POST /api/chat/:orderId/messages, POST /api/chat/:orderId/read  | FE: src/services/chatService.ts
+/api/chat/unread-summary                   -> GET /api/chat/unread-summary  | FE: src/services/chatService.ts
+/api/knowledge/articles                    -> DELETE /api/knowledge/articles/:id, GET /api/knowledge/articles, POST /api/knowledge/articles, PUT /api/knowledge/articles/:id  | FE: src/services/knowledgeService.ts
+/api/knowledge/articles/                   -> DELETE /api/knowledge/articles/:id, GET /api/knowledge/articles, POST /api/knowledge/articles, POST /api/knowledge/articles/import, PUT /api/knowledge/articles/:id  | FE: src/services/knowledgeService.ts
+/api/knowledge/articles/import             -> DELETE /api/knowledge/articles/:id, POST /api/knowledge/articles/import, PUT /api/knowledge/articles/:id  | FE: src/services/knowledgeService.ts
+/api/knowledge/ask                         -> POST /api/knowledge/ask  | FE: src/services/knowledgeService.ts
+/api/knowledge/ecosystem/n8n-test          -> POST /api/knowledge/ecosystem/n8n-test  | FE: src/services/knowledgeService.ts
+/api/knowledge/ecosystem/status            -> GET /api/knowledge/ecosystem/status  | FE: src/services/knowledgeService.ts
+/api/knowledge/guide                       -> GET /api/knowledge/guide  | FE: src/services/knowledgeService.ts
+/api/knowledge/history                     -> DELETE /api/knowledge/history, GET /api/knowledge/history  | FE: src/services/knowledgeService.ts
+/api/knowledge/logs                        -> GET /api/knowledge/logs, POST /api/knowledge/logs/:id/feedback, POST /api/knowledge/logs/:id/resolve  | FE: src/services/knowledgeService.ts
+/api/knowledge/logs/                       -> GET /api/knowledge/logs, POST /api/knowledge/logs/:id/feedback, POST /api/knowledge/logs/:id/resolve  | FE: src/services/knowledgeService.ts
+/api/knowledge/sandbox                     -> POST /api/knowledge/sandbox  | FE: src/services/knowledgeService.ts
+/api/live/events                           -> GET /api/live/events  | FE: src/services/opsSyncService.ts
+/api/maps/reverse                          -> GET /api/maps/reverse  | FE: src/components/app/OrderModeViews.tsx
+/api/members                               -> GET /api/members, PATCH /api/members/:id/points  | FE: src/services/memberService.ts
+/api/members/                              -> GET /api/members, GET /api/members/me, PATCH /api/members/:id/points, POST /api/members/admin-create, POST /api/members/login, POST /api/members/logout, POST /api/members/register  | FE: src/services/memberService.ts
+/api/members/admin-create                  -> POST /api/members/admin-create  | FE: src/services/memberService.ts
+/api/members/login                         -> POST /api/members/login  | FE: src/services/memberService.ts
+/api/members/logout                        -> POST /api/members/logout  | FE: src/services/memberService.ts
+/api/members/me                            -> GET /api/members/me  | FE: src/services/memberService.ts
+/api/members/register                      -> POST /api/members/register  | FE: src/services/memberService.ts
+/api/notifications/config                  -> GET /api/notifications/config, PUT /api/notifications/config  | FE: src/services/notificationService.ts
+/api/notifications/test                    -> POST /api/notifications/test  | FE: src/services/notificationService.ts
+/api/ops/orders                            -> DELETE /api/ops/orders/:id, GET /api/ops/orders, PATCH /api/ops/orders/:id, POST /api/ops/orders  | FE: src/services/opsSyncService.ts
+/api/ops/orders/                           -> DELETE /api/ops/orders/:id, GET /api/ops/orders, PATCH /api/ops/orders/:id, POST /api/ops/orders  | FE: src/services/opsSyncService.ts
+/api/ops/reports/daily-summary             -> TIDAK_COCOK_BE  | FE: src/services/opsSyncService.ts
+/api/products/process-png                  -> POST /api/products/process-png  | FE: src/components/backoffice/BackOffice.tsx
+/api/settings/qris-static                  -> POST /api/settings/qris-static  | FE: src/components/backoffice/BackOffice.tsx
+/api/settings/wifi-qr                      -> POST /api/settings/wifi-qr  | FE: src/components/backoffice/BackOffice.tsx
+/api/site-config                           -> GET /api/site-config, PUT /api/site-config  | FE: src/components/backoffice/BackOffice.tsx, src/context/KojiContext.tsx
+/api/site-config/reset                     -> POST /api/site-config/reset  | FE: src/context/KojiContext.tsx
+/api/staff-auth/accounts/                  -> DELETE /api/staff-auth/accounts/:id  | FE: src/services/staffPortalAuthService.ts
+/api/staff-auth/approve                    -> POST /api/staff-auth/approve  | FE: src/services/staffPortalAuthService.ts
+/api/staff-auth/change-password            -> POST /api/staff-auth/change-password  | FE: src/services/staffPortalAuthService.ts
+/api/staff-auth/claim-owner                -> POST /api/staff-auth/claim-owner  | FE: src/services/staffPortalAuthService.ts
+/api/staff-auth/login                      -> POST /api/staff-auth/login  | FE: src/services/staffPortalAuthService.ts
+/api/staff-auth/logout                     -> POST /api/staff-auth/logout  | FE: src/services/staffPortalAuthService.ts
+/api/staff-auth/me                         -> GET /api/staff-auth/me  | FE: src/services/staffPortalAuthService.ts
+/api/staff-auth/register                   -> POST /api/staff-auth/register  | FE: src/services/staffPortalAuthService.ts
+/api/staff-auth/reject                     -> POST /api/staff-auth/reject  | FE: src/services/staffPortalAuthService.ts
+/api/staff-auth/requests                   -> GET /api/staff-auth/requests  | FE: src/services/staffPortalAuthService.ts
+/api/staff-auth/status                     -> GET /api/staff-auth/status  | FE: src/services/staffPortalAuthService.ts
+/api/staff-auth/toggle-active              -> POST /api/staff-auth/toggle-active  | FE: src/services/staffPortalAuthService.ts
+
+--- BACKEND_ONLY (ada API, cek UI belum ada) ---
+GET    /api/health                                   [server.ts:206]
+POST   /api/group-orders                             [server.ts:441]
+GET    /api/group-orders/:code                       [server.ts:462]
+POST   /api/group-orders/:code/items                 [server.ts:472]
+PATCH  /api/group-orders/:code/items/:itemId         [server.ts:528]
+DELETE /api/group-orders/:code/items/:itemId         [server.ts:545]
+POST   /api/group-orders/:code/checkout              [server.ts:559]
+GET    /api/backoffice/public-config                 [server/backofficeStore.ts:238]
+POST   /api/backoffice/service-requests              [server/backofficeStore.ts:249]
+GET    /api/notifications/history                    [server/notificationsStore.ts:429]
+GET    /api/ops/summary                              [server/opsStore.ts:537]
+
+--- FRONTEND_ONLY (dipanggil UI, cek route/param) ---
+/api/ops/reports/daily-summary             ['src/services/opsSyncService.ts:142']
+
+=== 6. ENV KEYS & STRUKTUR DATA (TANPA ISI/SECRET) ===
+ENV ALLOWED_ORIGINS: server.ts
+ENV APP_URL: server.ts
+ENV DEV: src/main.tsx
+ENV DISABLE_HMR: vite.config.ts
+ENV ENABLE_HMR: server.ts
+ENV GEMINI_API_KEY: server/knowledgeStore.ts
+ENV GOOGLE_MAPS_API_KEY: server.ts
+ENV MEMBER_SESSION_SECRET: server/memberStore.ts
+ENV N8N_WEBHOOK_URL: server/knowledgeStore.ts
+ENV NODE_ENV: server.ts
+ENV NOTIFICATION_WEBHOOK_URL: server/notificationsStore.ts
+ENV OWNER_PORTAL_PASSWORD: server/staffAuth.ts
+ENV PORT: server.ts
+ENV PROD: src/main.tsx
+ENV STAFF_SESSION_SECRET: server/memberStore.ts, server/staffAuth.ts
+ENV VITE_GOOGLE_MAPS_API_KEY: server.ts, src/components/app/OrderModeViews.tsx
+--- PERSISTENT-DATA ---
+chat-messages.json                2297B  DICT keys=['POS-MXYA27XS']
+knowledge-articles.json          15529B  LIST len=16 keys=['accessLevel', 'category', 'content', 'createdAt', 'id', 'status', 'tags', 'title', 'updatedAt', 'updatedBy']
+knowledge-logs.json               4131B  LIST len=5 keys=['accessScope', 'actorId', 'actorName', 'actorType', 'answer', 'answered', 'area', 'createdAt', 'feedback', 'id', 'question', 'resolved', 'sources']
+members.json                       532B  LIST len=1 keys=['acceptedTerms', 'acceptedTermsAt', 'authMethod', 'createdAt', 'email', 'emailNormalized', 'id', 'lifetimePoints', 'marketingConsent', 'memberCode', 'name', 'phone', 'phoneNormalized', 'points', 'tier']
+notification-history.json         2448B  LIST len=5 keys=['body', 'channels', 'createdAt', 'eventKey', 'id', 'isTest', 'orderId', 'priority', 'soundPreset', 'targetRoles', 'title', 'volume']
+ops-orders.json                   2874B  LIST len=3 keys=['cashTendered', 'createdAt', 'customerName', 'customerPhone', 'discount', 'earnedPoints', 'id', 'items', 'memberId', 'notes', 'orderChannel', 'orderNumber', 'orderType', 'paymentMethod', 'paymentRef']
+site-config.json                 17201B  DICT keys=['about', 'branding', 'catalog', 'home', 'legal', 'loyalty', 'photos', 'security', 'storeInfo', 'theme', 'typography']
+staff-accounts.json               1829B  LIST len=3 keys=['active', 'approvedAt', 'approvedBy', 'area', 'authMethod', 'createdAt', 'email', 'id', 'name', 'passwordHash', 'phone', 'requestedRole', 'role', 'status', 'updatedAt']
+staff-revoked-tokens.json          163B  DICT keys=['82901da4681a47f1948ceba43416ef577b3f16f71c9ddb30250f30f52863d1a5', 'd8f5a111fc0fa28b73eddd5c0d3fe350ad21f5313c71f6b573a9c46bf144773b']
+--- REF FILE/UPLOAD DI SERVER ---
+server.ts:34  const SITE_CONFIG_FILE = path.resolve(__dirname, 'data', 'site-config.json');
+server.ts:173  app.use(express.json({ limit: '16mb' }));
+server.ts:207  res.json({
+server.ts:268  res.status(400).json({ error: 'Format data gambar harus PNG, JPG, atau WEBP base64.' });
+server.ts:274  res.status(413).json({ error: 'Ukuran gambar maksimal 10 MB.' });
+server.ts:291  res.status(400).json({ error: 'Path upload tidak valid.' });
+server.ts:296  res.json({
+server.ts:298  imageUrl: `/uploads/products/${fileName}`,
+server.ts:304  res.status(500).json({ error: 'Gagal memproses PNG di server.' });
+server.ts:314  res.status(400).json({ error: 'Format gambar QR harus PNG, JPG, atau WEBP.' });
+server.ts:320  res.status(413).json({ error: 'Ukuran QR Wi-Fi maksimal 8 MB.' });
+server.ts:333  res.status(400).json({ error: 'Path upload tidak valid.' });
+server.ts:338  res.json({ ok: true, imageUrl: `/uploads/wifi/${fileName}` });
+server.ts:340  res.status(500).json({ error: 'Gagal menyimpan QR Wi-Fi di server.' });
+server.ts:348  res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat mengunggah QRIS statis.' });
+server.ts:352  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server.ts:359  res.status(400).json({ error: 'Format gambar QRIS harus PNG, JPG, atau WEBP.' });
+server.ts:365  res.status(413).json({ error: 'Ukuran gambar QRIS maksimal 8 MB.' });
+server.ts:380  res.status(400).json({ error: 'Path upload tidak valid.' });
+server.ts:385  res.json({ ok: true, imageUrl: `/uploads/qris/${fileName}` });
+server.ts:387  res.status(500).json({ error: 'Gagal menyimpan gambar QRIS di server.' });
+server.ts:394  res.json({ config });
+server.ts:400  res.status(401).json({ error: 'Login staf diperlukan untuk menyimpan perubahan katalog & tampilan.' });
+server.ts:404  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server.ts:409  res.status(400).json({ error: 'Format konfigurasi Back Office tidak valid.' });
+server.ts:415  res.json({ config: incoming });
+server.ts:417  res.status(500).json({ error: 'Gagal menyimpan konfigurasi ke server.' });
+server.ts:424  res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat mereset konfigurasi.' });
+server.ts:428  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server.ts:434  res.json({ ok: true });
+server.ts:436  res.status(500).json({ error: 'Gagal mereset konfigurasi server.' });
+server.ts:459  res.status(201).json({ session });
+server.ts:466  res.status(404).json({ error: `Room Group Order "${code}" belum ditemukan atau sudah berakhir.` });
+server.ts:469  res.json({ session });
+server.ts:476  res.status(404).json({ error: 'Room Group Order tidak ditemukan.' });
+server.ts:480  res.status(400).json({ error: 'Group Order ini sudah di-checkout.' });
+server.ts:492  res.status(400).json({ error: 'Data menu tidak valid.' });
+server.ts:525  res.json({ session });
+server.ts:533  res.status(404).json({ error: 'Room Group Order tidak ditemukan.' });
+server.ts:542  res.json({ session });
+server.ts:550  res.status(404).json({ error: 'Room Group Order tidak ditemukan.' });
+server.ts:556  res.json({ session });
+server.ts:563  res.status(404).json({ error: 'Room Group Order tidak ditemukan.' });
+server.ts:570  res.json({ session });
+server.ts:579  res.status(400).json({ error: 'Invalid latitude or longitude coordinates.' });
+server.ts:585  res.status(503).json({
+server.ts:610  res.status(429).json({
+server.ts:617  const data = await response.json().catch(() => null) as {
+server.ts:626  res.status(429).json({
+server.ts:634  res.json({
+server.ts:650  res.status(429).json({ error: 'Google Maps quota exceeded.', quotaExceeded: true });
+server.ts:653  const fallbackData = await fallbackRes.json().catch(() => null) as {
+server.ts:659  res.status(429).json({ error: 'Google Maps quota exceeded.', quotaExceeded: true });
+server.ts:664  res.json({
+server.ts:671  res.json({
+server.ts:675  res.status(502).json({
+server/backofficeStore.ts:220  const STATE_FILE = path.resolve(rootDir, 'data', 'backoffice-state.json');
+server/backofficeStore.ts:221  const ORDERS_FILE = path.resolve(rootDir, 'data', 'ops-orders.json');
+server/backofficeStore.ts:240  res.json({
+server/backofficeStore.ts:260  res.status(400).json({ error: 'Kode meja wajib diisi.' });
+server/backofficeStore.ts:280  res.status(201).json({ request: record });
+server/backofficeStore.ts:287  res.status(401).json({ error: 'Login staf diperlukan untuk memuat data Back Office.' });
+server/backofficeStore.ts:293  res.json({
+server/backofficeStore.ts:303  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/backofficeStore.ts:308  res.status(401).json({ error: 'Login staf diperlukan untuk menyimpan data Back Office.' });
+server/backofficeStore.ts:313  res.status(400).json({ error: 'Koleksi data tidak dikenal.' });
+server/backofficeStore.ts:317  res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat mengubah pengaturan ini.' });
+server/backofficeStore.ts:327  res.status(400).json({ error: 'Format storeConfig tidak valid.' });
+server/backofficeStore.ts:339  res.status(400).json({ error: `Format ${name} harus berupa array.` });
+server/backofficeStore.ts:343  res.status(413).json({ error: `Jumlah item ${name} melebihi batas maksimal ${MAX_ARRAY_LENGTH}.` });
+server/backofficeStore.ts:358  res.json({ ok: true, collection: name, updatedAt: now });
+server/backofficeStore.ts:365  res.status(401).json({ error: 'Login staf diperlukan untuk melihat status shift kasir.' });
+server/backofficeStore.ts:375  res.json({ activeShift, activeShiftStats, recentShifts });
+server/backofficeStore.ts:381  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/backofficeStore.ts:386  res.status(401).json({ error: 'Login staf diperlukan.' });
+server/backofficeStore.ts:390  res.status(403).json({ error: 'Hanya Owner, Manager, atau Kasir yang dapat membuka shift.' });
+server/backofficeStore.ts:396  res.status(400).json({ error: 'Modal awal kas harus berupa angka yang valid.' });
+server/backofficeStore.ts:403  res.status(409).json({ error: 'Masih ada shift kasir yang aktif. Tutup shift terlebih dahulu.' });
+server/backofficeStore.ts:423  res.status(201).json({ activeShift: shift, activeShiftStats });
+server/backofficeStore.ts:429  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/backofficeStore.ts:434  res.status(401).json({ error: 'Login staf diperlukan.' });
+server/backofficeStore.ts:438  res.status(403).json({ error: 'Hanya Owner, Manager, atau Kasir yang dapat mencatat kas.' });
+server/backofficeStore.ts:448  res.status(400).json({ error: 'Tipe arus kas harus "in" (masuk) atau "out" (keluar).' });
+server/backofficeStore.ts:452  res.status(400).json({ error: 'Nominal kas harus lebih dari 0.' });
+server/backofficeStore.ts:456  res.status(400).json({ error: 'Tulis alasan singkat untuk catatan kas ini.' });
+server/backofficeStore.ts:463  res.status(404).json({ error: 'Shift aktif tidak ditemukan.' });
+server/backofficeStore.ts:487  res.json({ activeShift: updated, activeShiftStats, movement });
+server/backofficeStore.ts:493  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/backofficeStore.ts:498  res.status(401).json({ error: 'Login staf diperlukan.' });
+server/backofficeStore.ts:502  res.status(403).json({ error: 'Hanya Owner, Manager, atau Kasir yang dapat menutup shift.' });
+server/backofficeStore.ts:510  res.status(400).json({ error: 'Nominal uang fisik di laci harus berupa angka valid.' });
+server/backofficeStore.ts:517  res.status(404).json({ error: 'Shift aktif tidak ditemukan.' });
+server/backofficeStore.ts:541  res.json({ closedShift });
+server/chatStore.ts:43  const CHAT_FILE = path.resolve(rootDir, 'data', 'chat-messages.json');
+server/chatStore.ts:44  const ORDERS_FILE = path.resolve(rootDir, 'data', 'ops-orders.json');
+server/chatStore.ts:90  res.status(401).json({ error: 'Login staf diperlukan untuk ringkasan pesan.' });
+server/chatStore.ts:107  res.json({ byOrder, totalUnread });
+server/chatStore.ts:114  res.status(400).json({ error: 'Order ID tidak valid.' });
+server/chatStore.ts:122  res.status(403).json({ error: 'Akses ditolak untuk membaca chat pesanan ini.' });
+server/chatStore.ts:128  res.json({
+server/chatStore.ts:139  res.status(400).json({ error: 'Order ID tidak valid.' });
+server/chatStore.ts:144  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/chatStore.ts:150  res.status(401).json({ error: 'Login staf diperlukan untuk mengirim pesan sebagai tim.' });
+server/chatStore.ts:160  res.status(403).json({ error: 'Tidak memiliki izin mengirim pesan pada pesanan ini.' });
+server/chatStore.ts:164  res.status(409).json({ error: `Chat sudah ditutup karena pesanan berstatus ${order.status}.` });
+server/chatStore.ts:170  res.status(400).json({ error: 'Pesan tidak boleh kosong.' });
+server/chatStore.ts:187  res.status(200).json({ message: existing, duplicate: true });
+server/chatStore.ts:235  res.status(201).json({ message });
+server/chatStore.ts:242  res.status(400).json({ error: 'Order ID tidak valid.' });
+server/chatStore.ts:254  res.status(403).json({ error: 'Akses ditolak.' });
+server/chatStore.ts:279  res.json({ ok: true, changed });
+server/knowledgeStore.ts:386  /ops-orders\.json/i,
+server/knowledgeStore.ts:387  /backoffice-state\.json/i,
+server/knowledgeStore.ts:388  /knowledge-articles\.json/i,
+server/knowledgeStore.ts:1150  const ARTICLES_FILE = path.resolve(rootDir, 'data', 'knowledge-articles.json');
+server/knowledgeStore.ts:1151  const LOGS_FILE = path.resolve(rootDir, 'data', 'knowledge-logs.json');
+server/knowledgeStore.ts:1152  const HISTORY_FILE = path.resolve(rootDir, 'data', 'knowledge-history.json');
+server/knowledgeStore.ts:1153  const ORDERS_FILE = path.resolve(rootDir, 'data', 'ops-orders.json');
+server/knowledgeStore.ts:1154  const BACKOFFICE_FILE = path.resolve(rootDir, 'data', 'backoffice-state.json');
+server/knowledgeStore.ts:1199  * Local Orders Analytics Engine — reads real `data/ops-orders.json` (internal role only).
+server/knowledgeStore.ts:1302  * Local Recipe Costing / HPP Engine — reads real `data/backoffice-state.json` (internal role only).
+server/knowledgeStore.ts:1745  res.status(429).json({ error: 'Terlalu banyak pertanyaan. Mohon tunggu sebentar.' });
+server/knowledgeStore.ts:1751  res.status(400).json({ error: 'Pertanyaan tidak boleh kosong.' });
+server/knowledgeStore.ts:1768  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/knowledgeStore.ts:1778  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/knowledgeStore.ts:1788  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/knowledgeStore.ts:1841  res.json({
+server/knowledgeStore.ts:1859  res.json({ messages: [], authenticated: false });
+server/knowledgeStore.ts:1864  res.json({ messages: list, authenticated: true });
+server/knowledgeStore.ts:1869  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/knowledgeStore.ts:1874  res.status(401).json({ error: 'Login member diperlukan.' });
+server/knowledgeStore.ts:1880  res.json({ ok: true });
+server/knowledgeStore.ts:1886  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/knowledgeStore.ts:1892  res.status(400).json({ error: 'Nilai umpan balik harus helpful atau unhelpful.' });
+server/knowledgeStore.ts:1899  res.status(401).json({ error: 'Login diperlukan untuk memberi umpan balik.' });
+server/knowledgeStore.ts:1906  res.status(404).json({ error: 'Log pertanyaan tidak ditemukan.' });
+server/knowledgeStore.ts:1911  res.status(403).json({ error: 'Tidak dapat mengubah umpan balik milik akun lain.' });
+server/knowledgeStore.ts:1934  res.json({ ok: true, log });
+server/knowledgeStore.ts:1941  res.status(401).json({ error: 'Login staf diperlukan.' });
+server/knowledgeStore.ts:1970  res.json({ articles: list });
+server/knowledgeStore.ts:1976  res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat menambah artikel Knowledge Base.' });
+server/knowledgeStore.ts:1980  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/knowledgeStore.ts:2003  res.status(400).json({ error: 'Judul dan isi artikel wajib diisi.' });
+server/knowledgeStore.ts:2026  res.status(201).json({ article });
+server/knowledgeStore.ts:2032  res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat mengedit artikel Knowledge Base.' });
+server/knowledgeStore.ts:2036  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/knowledgeStore.ts:2044  res.status(404).json({ error: 'Artikel tidak ditemukan.' });
+server/knowledgeStore.ts:2070  res.status(400).json({ error: 'Judul dan isi artikel wajib diisi.' });
+server/knowledgeStore.ts:2088  res.json({ article: updated });
+server/knowledgeStore.ts:2094  res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat menghapus artikel Knowledge Base.' });
+server/knowledgeStore.ts:2098  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/knowledgeStore.ts:2106  res.status(404).json({ error: 'Artikel tidak ditemukan.' });
+server/knowledgeStore.ts:2111  res.json({ ok: true });
+server/knowledgeStore.ts:2117  res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat mengimpor Knowledge Base.' });
+server/knowledgeStore.ts:2121  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/knowledgeStore.ts:2141  res.status(400).json({
+server/knowledgeStore.ts:2150  res.status(201).json({ importedCount: parsed.length, articles: parsed });
+server/knowledgeStore.ts:2157  res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat melihat log tanya jawab.' });
+server/knowledgeStore.ts:2180  res.json({ logs: filtered.slice(0, 200), stats });
+server/knowledgeStore.ts:2186  res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat menandai log selesai.' });
+server/knowledgeStore.ts:2190  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/knowledgeStore.ts:2197  res.status(404).json({ error: 'Log tidak ditemukan.' });
+server/knowledgeStore.ts:2206  res.json({ ok: true, log: logs[idx] });
+server/knowledgeStore.ts:2213  res.status(401).json({ error: 'Login staf diperlukan untuk menggunakan Sandbox Q&A.' });
+server/knowledgeStore.ts:2217  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/knowledgeStore.ts:2223  res.status(400).json({ error: 'Pertanyaan uji coba tidak boleh kosong.' });
+server/knowledgeStore.ts:2240  res.json({
+server/knowledgeStore.ts:2273  res.json({ articles: list, accessScope });
+server/knowledgeStore.ts:2280  res.status(401).json({ error: 'Login staf diperlukan.' });
+server/knowledgeStore.ts:2288  res.json({
+server/knowledgeStore.ts:2301  res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat menguji webhook n8n.' });
+server/knowledgeStore.ts:2305  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/knowledgeStore.ts:2311  res.status(400).json({ error: 'N8N_WEBHOOK_URL belum dikonfigurasi di Settings > Secrets server.' });
+server/knowledgeStore.ts:2316  res.status(400).json({ error: 'URL webhook n8n harus berupa alamat http/https publik yang valid.' });
+server/knowledgeStore.ts:2335  res.json({
+server/knowledgeStore.ts:2343  res.status(502).json({ error: 'Tidak dapat terhubung ke endpoint webhook n8n.' });
+server/memberStore.ts:249  const MEMBERS_FILE = path.resolve(rootDir, 'data', 'members.json');
+server/memberStore.ts:270  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/memberStore.ts:289  res.status(400).json({
+server/memberStore.ts:295  res.status(400).json({ error: 'Masukkan nama panggilan atau nama lengkap minimal 2 karakter.' });
+server/memberStore.ts:299  res.status(400).json({
+server/memberStore.ts:305  res.status(400).json({ error: 'Format alamat Gmail / email tidak valid.' });
+server/memberStore.ts:341  res.status(200).json({
+server/memberStore.ts:384  res.status(201).json({
+server/memberStore.ts:401  res.status(400).json({ error: 'Masukkan nomor WhatsApp atau alamat Gmail yang terdaftar.' });
+server/memberStore.ts:414  res.status(404).json({
+server/memberStore.ts:429  res.json({ member: sanitizeMember(matched) });
+server/memberStore.ts:436  res.status(401).json({ error: 'Belum ada sesi member aktif.' });
+server/memberStore.ts:443  res.status(401).json({ error: 'Sesi member tidak ditemukan.' });
+server/memberStore.ts:446  res.json({ member: sanitizeMember(matched) });
+server/memberStore.ts:452  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/memberStore.ts:456  res.json({ ok: true });
+server/memberStore.ts:463  res.status(401).json({ error: 'Login staf diperlukan untuk melihat direktori member.' });
+server/memberStore.ts:468  res.json({ members: sorted.map(sanitizeMember) });
+server/memberStore.ts:474  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/memberStore.ts:479  res.status(401).json({ error: 'Login staf diperlukan.' });
+server/memberStore.ts:483  res.status(403).json({ error: 'Hanya Owner, Manager, atau Kasir yang dapat menambah member.' });
+server/memberStore.ts:493  res.status(400).json({ error: 'Nama member minimal 2 karakter.' });
+server/memberStore.ts:497  res.status(400).json({ error: 'Format email tidak valid.' });
+server/memberStore.ts:508  res.status(409).json({
+server/memberStore.ts:538  res.status(201).json({ member: sanitizeMember(record) });
+server/memberStore.ts:544  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/memberStore.ts:549  res.status(401).json({ error: 'Login staf diperlukan.' });
+server/memberStore.ts:553  res.status(403).json({ error: 'Hanya Owner, Manager, atau Kasir yang dapat mengubah poin member.' });
+server/memberStore.ts:560  res.status(400).json({ error: 'Nilai perubahan poin harus bilangan bulat antara -5000 hingga 5000.' });
+server/memberStore.ts:567  res.status(404).json({ error: 'Member tidak ditemukan.' });
+server/memberStore.ts:591  res.json({ member: sanitizeMember(updated) });
+server/notificationsStore.ts:228  const CONFIG_FILE = path.resolve(rootDir, 'data', 'notification-settings.json');
+server/notificationsStore.ts:229  const HISTORY_FILE = path.resolve(rootDir, 'data', 'notification-history.json');
+server/notificationsStore.ts:352  res.json(cfg);
+server/notificationsStore.ts:355  res.json({
+server/notificationsStore.ts:363  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/notificationsStore.ts:368  res.status(401).json({ error: 'Login staf diperlukan untuk mengubah pengaturan notifikasi.' });
+server/notificationsStore.ts:372  res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat mengubah template notifikasi.' });
+server/notificationsStore.ts:377  res.status(400).json({ error: 'Format templates harus berupa array.' });
+server/notificationsStore.ts:384  res.status(400).json({ error: 'Tidak ada template notifikasi yang valid.' });
+server/notificationsStore.ts:395  res.json(next);
+server/notificationsStore.ts:400  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/notificationsStore.ts:405  res.status(401).json({ error: 'Login staf diperlukan untuk mengirim notifikasi uji.' });
+server/notificationsStore.ts:410  res.status(400).json({ error: 'Jenis event notifikasi tidak dikenal.' });
+server/notificationsStore.ts:426  res.json({ ok: true, event });
+server/notificationsStore.ts:432  res.status(401).json({ error: 'Login staf diperlukan untuk melihat riwayat notifikasi.' });
+server/notificationsStore.ts:436  res.json({ history: history.slice(0, 50) });
+server/opsStore.ts:168  const GROUP_ORDERS_FILE = path.resolve(rootDir, 'data', 'group-orders.json');
+server/opsStore.ts:199  const ORDERS_FILE = path.resolve(rootDir, 'data', 'ops-orders.json');
+server/opsStore.ts:200  const SITE_CONFIG_FILE = path.resolve(rootDir, 'data', 'site-config.json');
+server/opsStore.ts:261  res.json({ orders });
+server/opsStore.ts:267  res.status(401).json({ error: 'Login staf diperlukan untuk mengakses seluruh pesanan.' });
+server/opsStore.ts:297  res.json({ orders: matched });
+server/opsStore.ts:304  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/opsStore.ts:316  res.status(400).json({ error: 'Pesanan minimal harus memiliki 1 item menu.' });
+server/opsStore.ts:326  res.status(400).json({ error: 'ID pesanan tidak valid.' });
+server/opsStore.ts:391  res.status(409).json({ error: 'ID pesanan sudah terdaftar.' });
+server/opsStore.ts:408  res.status(201).json({ order: record, stockUpdated: stockChanged });
+server/opsStore.ts:418  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/opsStore.ts:425  res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+server/opsStore.ts:436  res.status(403).json({ error: 'Hanya staf terautentikasi yang dapat mengubah status pesanan ini.' });
+server/opsStore.ts:442  res.status(400).json({ error: 'Status pembayaran tidak valid.' });
+server/opsStore.ts:463  res.json({ order: updated });
+server/opsStore.ts:473  res.status(400).json({ error: 'Status pesanan tidak valid.' });
+server/opsStore.ts:477  res.status(400).json({ error: 'Status pembayaran tidak valid.' });
+server/opsStore.ts:509  res.json({ order: updated });
+server/opsStore.ts:516  res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat menghapus pesanan.' });
+server/opsStore.ts:520  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/opsStore.ts:528  res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+server/opsStore.ts:533  res.json({ ok: true });
+server/opsStore.ts:540  res.status(401).json({ error: 'Login staf diperlukan untuk melihat laporan shift.' });
+server/opsStore.ts:604  res.json({
+server/staffAuth.ts:238  const STAFF_FILE = path.resolve(rootDir, 'data', 'staff-accounts.json');
+server/staffAuth.ts:239  const REVOKED_FILE = path.resolve(rootDir, 'data', 'staff-revoked-tokens.json');
+server/staffAuth.ts:243  const FIREBASE_CONFIG_FILE = path.resolve(rootDir, 'src', 'firebase-applet-config.json');
+server/staffAuth.ts:368  const data = (await resp.json()) as {
+server/staffAuth.ts:426  res.json({ hasUnclaimedOwner });
+server/staffAuth.ts:436  res.status(403).json({
+server/staffAuth.ts:442  res.status(400).json({ error: 'Password minimal 8 karakter dan maksimal 128 karakter.' });
+server/staffAuth.ts:449  res.status(409).json({
+server/staffAuth.ts:488  res.status(201).json({ token, staff: sanitizeAccount(record) });
+server/staffAuth.ts:503  res.status(400).json({ error: 'Nama lengkap minimal 2 karakter.' });
+server/staffAuth.ts:507  res.status(400).json({ error: 'Nomor HP / WhatsApp tidak valid (contoh: 081234567890).' });
+server/staffAuth.ts:511  res.status(400).json({ error: 'Format email / Gmail tidak valid.' });
+server/staffAuth.ts:515  res.status(409).json({
+server/staffAuth.ts:521  res.status(400).json({ error: 'Password minimal 8 karakter.' });
+server/staffAuth.ts:525  res.status(400).json({ error: 'Pilihan role tim tidak valid.' });
+server/staffAuth.ts:533  res.status(409).json({
+server/staffAuth.ts:539  res.status(409).json({
+server/staffAuth.ts:570  res.status(201).json({
+server/staffAuth.ts:583  res.status(400).json({ error: 'Masukkan email dan password dengan benar.' });
+server/staffAuth.ts:618  res.json({ token, staff: safeOwner });
+server/staffAuth.ts:624  res.status(401).json({
+server/staffAuth.ts:630  res.status(401).json({ error: 'Email atau password tidak sesuai.' });
+server/staffAuth.ts:635  res.status(403).json({
+server/staffAuth.ts:645  res.status(403).json({
+server/staffAuth.ts:655  res.status(403).json({
+server/staffAuth.ts:673  res.json({
+server/staffAuth.ts:680  app.post('/api/staff-auth/logout', async (req: Request, res: Response) => { const h=String(req.headers.authorization||'').trim(); const c=pa
+server/staffAuth.ts:686  res.status(401).json({ error: 'Sesi staf tidak valid atau telah berakhir.' });
+server/staffAuth.ts:689  res.json({ staff: caller.account });
+server/staffAuth.ts:695  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/staffAuth.ts:700  res.status(401).json({ error: 'Sesi staf tidak valid. Silakan masuk ulang.' });
+server/staffAuth.ts:707  res.status(400).json({ error: 'Masukkan password saat ini terlebih dahulu.' });
+server/staffAuth.ts:711  res.status(400).json({ error: 'Password baru minimal 8 karakter dan maksimal 128 karakter.' });
+server/staffAuth.ts:728  res.status(401).json({ error: 'Password saat ini tidak sesuai.' });
+server/staffAuth.ts:761  res.status(404).json({ error: 'Akun portal email/password tidak ditemukan.' });
+server/staffAuth.ts:766  res.json({ ok: true, message: 'Password berhasil diperbarui.' });
+server/staffAuth.ts:773  res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat melihat antrean persetujuan tim.' });
+server/staffAuth.ts:777  res.json({ staff: accounts.map(sanitizeAccount) });
+server/staffAuth.ts:783  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/staffAuth.ts:788  res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat menyetujui akses tim.' });
+server/staffAuth.ts:796  res.status(400).json({ error: 'ID permintaan staf tidak valid.' });
+server/staffAuth.ts:800  res.status(400).json({ error: 'Role tim tidak valid.' });
+server/staffAuth.ts:804  res.status(403).json({ error: 'Hanya Owner yang dapat menetapkan role Owner.' });
+server/staffAuth.ts:811  res.status(404).json({ error: 'Data pengajuan tim tidak ditemukan.' });
+server/staffAuth.ts:831  res.json({ staff: sanitizeAccount(updated) });
+server/staffAuth.ts:837  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/staffAuth.ts:842  res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat menolak permintaan akses.' });
+server/staffAuth.ts:849  res.status(400).json({ error: 'ID permintaan staf tidak valid.' });
+server/staffAuth.ts:856  res.status(404).json({ error: 'Data pengajuan tim tidak ditemukan.' });
+server/staffAuth.ts:860  res.status(403).json({ error: 'Akun Owner utama tidak dapat ditolak.' });
+server/staffAuth.ts:874  res.json({ staff: sanitizeAccount(updated) });
+server/staffAuth.ts:880  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/staffAuth.ts:885  res.status(403).json({ error: 'Hanya Owner yang dapat mengubah status aktif tim.' });
+server/staffAuth.ts:893  res.status(404).json({ error: 'Akun staf tidak ditemukan.' });
+server/staffAuth.ts:897  res.status(403).json({ error: 'Tidak dapat menonaktifkan akun Owner sendiri.' });
+server/staffAuth.ts:909  res.json({ staff: sanitizeAccount(updated) });
+server/staffAuth.ts:915  res.status(403).json({ error: 'Permintaan tidak valid.' });
+server/staffAuth.ts:920  res.status(403).json({ error: 'Hanya Owner yang dapat menghapus akun staf.' });
+server/staffAuth.ts:928  res.status(404).json({ error: 'Akun staf tidak ditemukan.' });
+server/staffAuth.ts:932  res.status(403).json({ error: 'Tidak dapat menghapus akun Owner utama.' });
+server/staffAuth.ts:938  res.json({ ok: true });
+
+=== 7. CLIENT STORAGE & INTEGRASI EKSTERNAL ===
+localStorage     files= 6  ['src/components/backoffice/BackOffice.tsx', 'src/components/backoffice/KdsOrderDrawer.tsx', 'src/components/backoffice/KdsOrdersBoard.tsx', 'src/context/KojiContext.tsx', 'src/services/notificationService.ts', 'src/utils/qrGrowthService.ts']
+sessionStorage   files= 0  []
+indexedDB        files= 0  []
+firebase         files=28  ['server/chatStore.ts', 'server/memberStore.ts', 'server/staffAuth.ts', 'src/components/app/BackOfficeView.tsx', 'src/components/backoffice/AttendanceTab.tsx', 'src/components/backoffice/BackOffice.tsx', 'src/components/backoffice/CommandCenter.tsx', 'src/components/backoffice/CustomerProfileSections.tsx', 'src/components/backoffice/GrowthFlywheelTab.tsx', 'src/components/backoffice/KdsOrderDrawer.tsx']
+google_auth      files= 5  ['src/components/app/BackOfficeView.tsx', 'src/components/backoffice/BackOffice.tsx', 'src/components/public/AuthView.tsx', 'src/components/public/MemberOnboardingModal.tsx', 'src/utils/authFailure.ts']
+ai_sdk           files= 1  ['server/knowledgeStore.ts']
+payment_wa       files=37  ['server.ts', 'server/backofficeStore.ts', 'server/knowledgeStore.ts', 'server/memberStore.ts', 'server/opsStore.ts', 'server/staffAuth.ts', 'src/App.tsx', 'src/components/app/BackOfficeView.tsx', 'src/components/app/CartCheckoutView.tsx', 'src/components/app/LoyaltyView.tsx']
+
+=== 8. AUDIT PER KOMPONEN TSX ===
+FILE                                                         LN BTN API LS LD ER EM AR OV
+src/App.tsx                                                 286   4   0  0  0  0  0  1  0
+src/main.tsx                                                 37   0   0  0  0  2  0  0  0
+src/components/app/AssetLibraryView.tsx                     496  11   0  0  0  0  0  0 10
+src/components/app/BackOfficeView.tsx                      2705  26   0  0  4  7  5  3  9
+src/components/app/BundleView.tsx                           260   6   0  0  2  0  0  0  4
+src/components/app/CartCheckoutView.tsx                     702  23   0  0  0  0  1  3  6
+src/components/app/CatalogView.tsx                          399   9   0  0  0  0  0  4  4
+src/components/app/HomeView.tsx                             920  30   0  0  0  0  0  8 15
+src/components/app/LoyaltyView.tsx                          635  17   0  0  0  0  0  2  6
+src/components/app/MemberAssistantPanel.tsx                 392   7   0  0 14  2  0  2  3
+src/components/app/MyKojiView.tsx                           591  18   0  0  0  0  0  3  6
+src/components/app/OrderModeViews.tsx                      2747  46   4  0  0 10  1  5 22
+src/components/app/SupportGuideWifiSettings.tsx             807  30   0  0  0  1  0  3  5
+src/components/app/TrackOrdersView.tsx                      445  13   0  0  0  0  1  0  1
+src/components/backoffice/AttendanceTab.tsx                 565  10   0  0  4  2  1  0  5
+src/components/backoffice/BackOffice.tsx                   8137 110  11  4 43 43 21 33 32
+src/components/backoffice/CommandCenter.tsx                1981  44   0  0  0  0 26 28  2
+src/components/backoffice/CommandPalette.tsx                461   3   0  0  0  0  0  4  4
+src/components/backoffice/CustomerProfileSections.tsx      1809  28   0  0 15  6  1  3  7
+src/components/backoffice/EcosystemStackHubTab.tsx          511   3   0  0  5  2  0  1  0
+src/components/backoffice/ErrorBoundary.tsx                  48   1   0  0  0  0  0  0  0
+src/components/backoffice/GrowthFlywheelTab.tsx            1980  16   0  0 30  9  7  0  4
+src/components/backoffice/KdsOrderDrawer.tsx                717  13   0  1  0  1  1  3  3
+src/components/backoffice/KdsOrdersBoard.tsx               1149  14   0  3  3  0  2  3  7
+src/components/backoffice/KnowledgeBaseTab.tsx             1186  21   0  0 24  6  4  0  1
+src/components/backoffice/NotificationSettingsPanel.tsx     405   6   0  0 10  3  0  0  2
+src/components/backoffice/OrderChatPanel.tsx                392   3   0  0  0  1  1  0  0
+src/components/backoffice/PosConsole.tsx                   2302  47   0  0  0  5  3 14 17
+src/components/backoffice/QrCodeBox.tsx                      65   0   0  0  0  1  0  0  0
+src/components/backoffice/QrTablePrintModal.tsx             392   6   0  0  0  0  2  1  6
+src/components/backoffice/QrWelcomeExperience.tsx          1122  26   0  0  0  1  1 11 14
+src/components/backoffice/ShiftRegisterPanel.tsx            758  19   0  0  4  3  0  0  6
+src/components/backoffice/ShiftReportPanel.tsx              264   4   0  0  6  4  3  0  3
+src/components/backoffice/StaffManagementTab.tsx            579  12   0  0  4  1  2  2  5
+src/components/backoffice/StaffPortalAuthGate.tsx           806  18   0  0  0  0  0  2  2
+src/components/backoffice/WarehouseRecipeTab.tsx            988  23   0  0  0  5  4  1  5
+src/components/layout/Navigation.tsx                        706  21   0  0  0  0  0 10  5
+src/components/public/AuthView.tsx                          737  23   0  0  0  5  0  7 17
+src/components/public/KojiFrontLanding.tsx                  753   9   0  0  0  0  0  8  2
+src/components/public/LandingView.tsx                       563  14   0  0  0  0  0  0  8
+src/components/public/MemberOnboardingModal.tsx             724  13   0  0  0  4  0  4  6
+src/components/shared/AssetLibrary.tsx                      724  10   0  0  0 10  0  1  8
+src/components/shared/KojiBrand.tsx                         746   0   0  0  1  0  0 15  2
+src/components/shared/LandingKnowledgeWidget.tsx            832  11   0  0 11  1  1  9  4
+src/components/shared/PWAInstallPrompt.tsx                  208   5   0  0  0  0  0  2  0
+src/components/shared/ProductDetailModal.tsx                382   5   0  0  0  0  0  3  2
+src/components/shared/QrScannerModal.tsx                    395  10   0  0  0  1  0  1  3
+src/context/KojiContext.tsx                                1754   0   6  7  8  9  1  0  0
+
+=== 9. HOTSPOTS ===
+--- DUMMY_TODO ---
+  server/knowledgeStore.ts:100  export type KnowledgeArea = 'landing' | 'member' | 'backoffice' | 'sandbox';
+  server/knowledgeStore.ts:417  'Tiap belanja bersih Rp 5.000 = 1 Poin Koji.\nTingkat tier (lifetime poin):\n• Seed (0+): potong Rp 3.000 (min. Rp 40.000)\n•
+  server/knowledgeStore.ts:469  return /\b(benefit\s*tier|diskon\s*tier|tier\s*(seed|brew|roast|reserve)|habit\s*pass|kopag\s*pass|daylight\s*pass|after\s*da
+  server/knowledgeStore.ts:556  ['poin', 'point', 'tier', 'level', 'seed', 'brew', 'roast', 'reserve', 'voucher', 'tukar', 'redeem', 'benefit', 'keuntungan',
+  server/knowledgeStore.ts:585  updatedBy: 'system-seed',
+  server/knowledgeStore.ts:598  updatedBy: 'system-seed',
+  server/knowledgeStore.ts:611  updatedBy: 'system-seed',
+  server/knowledgeStore.ts:624  updatedBy: 'system-seed',
+  server/knowledgeStore.ts:637  updatedBy: 'system-seed',
+  server/knowledgeStore.ts:650  updatedBy: 'system-seed',
+  server/knowledgeStore.ts:663  updatedBy: 'system-seed',
+  server/knowledgeStore.ts:676  updatedBy: 'system-seed',
+  server/knowledgeStore.ts:689  updatedBy: 'system-seed',
+  server/knowledgeStore.ts:698  'Setiap transaksi member bernilai 1 Poin Koji per kelipatan belanja bersih Rp 5.000. Tingkat Tier dihitung dari lifetime poin
+  server/knowledgeStore.ts:699  tags: ['poin', 'tier', 'seed', 'brew', 'roast', 'reserve', 'diskon', 'voucher', 'tukar poin', 'benefit', 'loyalty', 'reward']
+  server/knowledgeStore.ts:702  updatedBy: 'system-seed',
+  server/knowledgeStore.ts:715  updatedBy: 'system-seed',
+  server/knowledgeStore.ts:728  updatedBy: 'system-seed',
+  server/knowledgeStore.ts:741  updatedBy: 'system-seed',
+  server/knowledgeStore.ts:754  updatedBy: 'system-seed',
+  server/knowledgeStore.ts:767  updatedBy: 'system-seed',
+  server/knowledgeStore.ts:780  updatedBy: 'system-seed',
+  server/knowledgeStore.ts:2209  // ---- BACK OFFICE: SANDBOX PREVIEW ----
+  server/knowledgeStore.ts:2210  app.post('/api/knowledge/sandbox', async (req: Request, res: Response) => {
+  server/knowledgeStore.ts:2213  res.status(401).json({ error: 'Login staf diperlukan untuk menggunakan Sandbox Q&A.' });
+  ... (+54 hits)
+--- PASS_CARDS ---
+  server/knowledgeStore.ts:419  '3 sesi Habit Pass (maks. 1 stamp/hari):\n• Kopag (07.00–12.00) — Rp 25.000\n• Daylight (12.00–17.00) — Rp 30.000\n• After Da
+  server/knowledgeStore.ts:469  return /\b(benefit\s*tier|diskon\s*tier|tier\s*(seed|brew|roast|reserve)|habit\s*pass|kopag\s*pass|daylight\s*pass|after\s*da
+  server/knowledgeStore.ts:557  ['habit', 'pass', 'kopag', 'daylight', 'after', 'dark', 'full', 'circle', 'stamp', 'stempel', 'streak', 'mingguan', 'sesi', '
+  server/knowledgeStore.ts:708  title: 'Habit Pass, Full Circle & Streak Mingguan',
+  server/knowledgeStore.ts:711  'Member dapat mengumpulkan stamp pada 3 sesi Habit Pass (maks. 1 stamp/hari): Kopag Pass (07.00–12.00, Rp 25.000 hemat 22%, D
+  server/knowledgeStore.ts:712  tags: ['habit pass', 'kopag', 'daylight', 'after dark', 'full circle', 'stamp', 'streak', 'mingguan', 'reward', 'daypart'],
+  src/components/app/BackOfficeView.tsx:112  { label: 'Kopag Card', url: OFFICIAL_ASSETS.kopagCover },
+  src/components/app/BackOfficeView.tsx:113  { label: 'Daylight Card', url: OFFICIAL_ASSETS.daylightCover },
+  src/components/app/BackOfficeView.tsx:114  { label: 'After Dark Card', url: OFFICIAL_ASSETS.afterdarkCover },
+  src/components/app/BackOfficeView.tsx:2310  label="Tampilkan Menu & Kombo 3 Waktu (Kopag, Daylight, After Dark)"
+  src/components/app/HomeView.tsx:51  desc: 'Kumpulkan cap Kopag, Daylight & After Dark Pass untuk reward minuman.',
+  src/components/app/LoyaltyView.tsx:70  { id: 'full_circle', label: 'Full Circle', icon: Star },
+  src/components/app/LoyaltyView.tsx:294  const PassIcon = hp.theme === 'dark' ? Moon : hp.theme === 'daylight' ? Sun : Coffee;
+  src/components/app/LoyaltyView.tsx:407  {/* TAB 2: Full Circle */}
+  src/components/app/LoyaltyView.tsx:413  Koji Full Circle ({completedPassesCount}/3)
+  src/components/app/LoyaltyView.tsx:416  Lengkapi 3 Habit Pass (Kopag, Daylight, After Dark) untuk membuka kartu spesial KOJI Full Circle!
+  src/components/app/LoyaltyView.tsx:424  {/* Interactive Front/Back Official Full Circle Card */}
+  src/components/app/LoyaltyView.tsx:434  alt={fullCircleFlipped ? 'KOJI Full Circle Back' : 'KOJI Full Circle Front'}
+  src/components/app/LoyaltyView.tsx:447  Selesaikan seluruh 5 stempel di masing-masing Kopag, Daylight, dan After Dark Pass untuk membuka kartu Member Full Circle bes
+  src/components/app/MemberAssistantPanel.tsx:20  'Bagaimana cara kerja Habit Pass & Full Circle?',
+  src/components/backoffice/CustomerProfileSections.tsx:1064  `Selamat! Koji Full Circle Siklus #${fullCircleStatus.canClaimCycleNumber} diklaim: Voucher Menu Gratis + Merch (${growthConf
+  src/components/backoffice/CustomerProfileSections.tsx:1068  err instanceof Error ? err.message : 'Gagal mengklaim Koji Full Circle.'
+  src/components/backoffice/CustomerProfileSections.tsx:1294  {/* 3. Koji Full Circle 3/3 Milestone */}
+  src/components/backoffice/CustomerProfileSections.tsx:1299  <Trophy className="w-3.5 h-3.5" /> KOJI FULL CIRCLE MILESTONE
+  src/components/backoffice/CustomerProfileSections.tsx:1312  Hadiah Full Circle: <strong>{growthConfig.fullCircleMenuRewardTitle}</strong> +{' '}
+  ... (+132 hits)
+--- STREAK_MISSION ---
+  index.html:9  content="KOJI SPACE · Take your Pleasure in your Leisure. Green Cozy Industrial Coffee Space at Griya Shanta, Blk. K No. 360,
+  vite.config.ts:27  'Take your Pleasure in your Leisure — Pesan kopi Single-Origin, Streak Mingguan & Group Order di KOJI SPACE Griya Shanta, Blk
+  vite.config.ts:78  name: 'Streak & Voucher',
+  vite.config.ts:79  short_name: 'Streak',
+  vite.config.ts:80  description: 'Cek Streak Mingguan & tukar Poin Koji',
+  server/knowledgeStore.ts:469  return /\b(benefit\s*tier|diskon\s*tier|tier\s*(seed|brew|roast|reserve)|habit\s*pass|kopag\s*pass|daylight\s*pass|after\s*da
+  server/knowledgeStore.ts:557  ['habit', 'pass', 'kopag', 'daylight', 'after', 'dark', 'full', 'circle', 'stamp', 'stempel', 'streak', 'mingguan', 'sesi', '
+  server/knowledgeStore.ts:708  title: 'Habit Pass, Full Circle & Streak Mingguan',
+  server/knowledgeStore.ts:711  'Member dapat mengumpulkan stamp pada 3 sesi Habit Pass (maks. 1 stamp/hari): Kopag Pass (07.00–12.00, Rp 25.000 hemat 22%, D
+  server/knowledgeStore.ts:712  tags: ['habit pass', 'kopag', 'daylight', 'after dark', 'full circle', 'stamp', 'streak', 'mingguan', 'reward', 'daypart'],
+  src/components/app/BackOfficeView.tsx:2035  label="Streak Mingguan (Check-in Hari Aktif)"
+  src/components/app/BackOfficeView.tsx:2037  checked={draft.home.showWeeklyStreak}
+  src/components/app/BackOfficeView.tsx:2041  home: { ...prev.home, showWeeklyStreak: val },
+  src/components/app/HomeView.tsx:24  import { getKojiPersonaGreeting, STREAK_DAY_LABELS } from '../../data/kojiPersona';
+  src/components/app/HomeView.tsx:318  Gabung Koji dan nikmati poin, Streak Mingguan, serta kemudahan pesan kopi.
+  src/components/app/HomeView.tsx:351  checkInWeeklyStreak,
+  src/components/app/HomeView.tsx:362  const ws = customer.weeklyStreak;
+  src/components/app/HomeView.tsx:748  {/* Weekly Study/Coffee Streak Card (Full width clean layout without Group Order) */}
+  src/components/app/HomeView.tsx:749  {siteConfig.home.showWeeklyStreak && (
+  src/components/app/HomeView.tsx:755  {ws.currentWeeks} Minggu Streak
+  src/components/app/HomeView.tsx:769  {STREAK_DAY_LABELS.map((day, idx) => {
+  src/components/app/HomeView.tsx:796  onClick={checkInWeeklyStreak}
+  src/components/app/HomeView.tsx:807  Buka Streak &amp; Misi
+  src/components/app/LoyaltyView.tsx:24  import { STREAK_DAY_LABELS } from '../../data/kojiPersona';
+  src/components/app/LoyaltyView.tsx:27  type LoyaltyTab = 'daypart' | 'streak' | 'full_circle' | 'voucher' | 'referral' | 'history';
+  ... (+107 hits)
+--- I18N_LANG ---
+  server.ts:596  url.searchParams.append('languageCode', 'id');
+  server.ts:644  fallbackUrl.searchParams.append('language', 'id');
+  src/App.tsx:117  const [lang, setLang] = useState<'ID' | 'EN'>('ID');
+  src/App.tsx:118  const toggleLang = () => setLang((prev) => (prev === 'ID' ? 'EN' : 'ID'));
+  src/components/app/OrderModeViews.tsx:185  language: 'id',
+  src/components/app/OrderModeViews.tsx:274  language: 'id',
+  src/components/app/OrderModeViews.tsx:383  language: 'id',
+  src/components/app/OrderModeViews.tsx:1373  language="id"
+  src/components/app/OrderModeViews.tsx:1992  language: 'id',
+  src/components/app/OrderModeViews.tsx:2083  language: 'id',
+  src/components/app/OrderModeViews.tsx:2193  language: 'id',
+  src/components/app/OrderModeViews.tsx:2722  language="id"
+  src/components/app/SupportGuideWifiSettings.tsx:730  onClick={() => updateCustomer({ language: customer.language === 'ID' ? 'EN' : 'ID' })}
+  src/components/app/SupportGuideWifiSettings.tsx:733  {customer.language}
+  src/components/public/KojiFrontLanding.tsx:500  {/* Right: single balanced cluster — Maps + divider + language + CTA */}
+  src/data/kojiData.ts:664  language: 'ID',
+  src/types/koji.ts:319  language: 'ID' | 'EN';
+--- CHAT_ASSIST ---
+  server/chatStore.ts:43  const CHAT_FILE = path.resolve(rootDir, 'data', 'chat-messages.json');
+  server/knowledgeStore.ts:388  /knowledge-articles\.json/i,
+  server/knowledgeStore.ts:1150  const ARTICLES_FILE = path.resolve(rootDir, 'data', 'knowledge-articles.json');
+  server/knowledgeStore.ts:1151  const LOGS_FILE = path.resolve(rootDir, 'data', 'knowledge-logs.json');
+  server/knowledgeStore.ts:1471  'Kamu adalah KOJI Assist untuk KOJI SPACE Malang. ' +
+  server/notificationsStore.ts:229  const HISTORY_FILE = path.resolve(rootDir, 'data', 'notification-history.json');
+  src/components/app/MemberAssistantPanel.tsx:229  Ada yang bisa KOJI Assist bantu hari ini? Tanya seputar Poin Koji, benefit tier, Habit Pass, referral, menu, atau layanan mej
+  src/components/app/MemberAssistantPanel.tsx:351  aria-label="KOJI Assist sedang mengetik"
+  src/components/shared/LandingKnowledgeWidget.tsx:355  aria-label="Buka Koji Assist"
+  src/components/shared/LandingKnowledgeWidget.tsx:372  Koji Assist
+  src/components/shared/LandingKnowledgeWidget.tsx:401  aria-label="Koji Assist — Asisten Knowledge Base"
+  src/components/shared/LandingKnowledgeWidget.tsx:438  Koji Assist
+  src/components/shared/LandingKnowledgeWidget.tsx:480  aria-label="Tutup Koji Assist"
+  src/components/shared/LandingKnowledgeWidget.tsx:502  Ada yang bisa Koji Assist bantu?
+--- HARDCODED_URL ---
+  index.html:18  <link rel="canonical" href="https://kojispace.rawdigital.tech/" />
+  index.html:25  <meta property="og:url" content="https://kojispace.rawdigital.tech/" />
+  index.html:28  <meta property="og:image" content="https://kojispace.rawdigital.tech/pwa-512x512.png" />
+  index.html:38  <meta name="twitter:image" content="https://kojispace.rawdigital.tech/pwa-512x512.png" />
+  index.html:51  "url": "https://kojispace.rawdigital.tech/",
+  index.html:52  "image": "https://kojispace.rawdigital.tech/pwa-512x512.png",
+  index.html:53  "logo": "https://kojispace.rawdigital.tech/icon.svg",
+  index.html:55  "email": "hello@kojispace.id",
+  index.html:87  "sameAs": ["https://instagram.com/kojispace.mlg"],
+  index.html:89  "hasMenu": "https://kojispace.rawdigital.tech/?tab=menu"
+  server.ts:605  'X-Goog-Maps-Solution-ID': 'gmp_mcp_codeassist_v1_aistudio',
+  server/knowledgeStore.ts:31  httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+  server/knowledgeStore.ts:47  host === 'localhost' ||
+  server/knowledgeStore.ts:48  host === '127.0.0.1' ||
+  server/knowledgeStore.ts:52  host.endsWith('.localhost') ||
+  server/knowledgeStore.ts:490  'Info lowongan atau magang belum tersedia di data kami. Silakan langsung hubungi tim lewat WhatsApp CS (+62 812-3456-7890) at
+  server/knowledgeStore.ts:581  'KOJI SPACE berlokasi di Perumahan Griya Shanta, Blok K No. 360, Mojolangu, Kec. Lowokwaru, Kota Malang, Jawa Timur 65142. Ja
+  server/notificationsStore.ts:197  host === 'localhost' ||
+  server/notificationsStore.ts:198  host === '127.0.0.1' ||
+  src/App.tsx:271  href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+  src/components/app/LoyaltyView.tsx:76  const referralUrl = `https://kojispace.id/join?ref=${customer.referralCode}`;
+  src/components/app/OrderModeViews.tsx:280  internalUsageAttributionIds: ['gmp_mcp_codeassist_v1_aistudio'],
+  src/components/app/OrderModeViews.tsx:385  internalUsageAttributionIds: ['gmp_mcp_codeassist_v1_aistudio'],
+  src/components/app/OrderModeViews.tsx:578  internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
+  src/components/app/OrderModeViews.tsx:2089  internalUsageAttributionIds: ['gmp_mcp_codeassist_v1_aistudio'],
+  ... (+25 hits)
+--- RBAC_ROLE ---
+  server.ts:344  // Admin static QRIS image upload endpoint (owner/manager only; QRIS statis ditampilkan ke customer)
+  server.ts:347  if (!caller || (caller.role !== 'owner' && caller.role !== 'manager')) {
+  server.ts:348  res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat mengunggah QRIS statis.' });
+  server.ts:423  if (!caller || (caller.role !== 'owner' && caller.role !== 'manager')) {
+  server.ts:424  res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat mereset konfigurasi.' });
+  server/backofficeStore.ts:80  const MANAGER_ONLY_COLLECTIONS = new Set<WritableCollectionName>([
+  server/backofficeStore.ts:139  return role === 'owner' || role === 'manager' || role === 'kasir';
+  server/backofficeStore.ts:142  function isManagerOrOwner(role: ResolvedStaffCaller['role']): boolean {
+  server/backofficeStore.ts:143  return role === 'owner' || role === 'manager';
+  server/backofficeStore.ts:316  if (MANAGER_ONLY_COLLECTIONS.has(name) && !isManagerOrOwner(caller.role)) {
+  server/backofficeStore.ts:317  res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat mengubah pengaturan ini.' });
+  server/backofficeStore.ts:365  res.status(401).json({ error: 'Login staf diperlukan untuk melihat status shift kasir.' });
+  server/backofficeStore.ts:390  res.status(403).json({ error: 'Hanya Owner, Manager, atau Kasir yang dapat membuka shift.' });
+  server/backofficeStore.ts:403  res.status(409).json({ error: 'Masih ada shift kasir yang aktif. Tutup shift terlebih dahulu.' });
+  server/backofficeStore.ts:438  res.status(403).json({ error: 'Hanya Owner, Manager, atau Kasir yang dapat mencatat kas.' });
+  server/backofficeStore.ts:502  res.status(403).json({ error: 'Hanya Owner, Manager, atau Kasir yang dapat menutup shift.' });
+  server/chatStore.ts:222  table: order?.tableOrAddress || 'Kasir',
+  server/chatStore.ts:230  ? ['owner', 'manager', 'kasir', 'barista']
+  server/knowledgeStore.ts:382  'Info itu belum tercatat di data kami saat ini, jadi aku nggak mau asal tebak. Pertanyaannya sudah aku catat buat tim—sementa
+  server/knowledgeStore.ts:421  'Bagikan kode referral My Koji: saat teman transaksi pertama min. Rp 25.000, kamu dapat +15 poin & teman dapat +10 poin (maks
+  server/knowledgeStore.ts:477  if (/\b(sejak|berdiri|tahun|kapan\s*buka\s*pertama|didirikan|founded|owner|pemilik|pendiri|sejarah|history)\b/.test(q)) {
+  server/knowledgeStore.ts:558  ['referral', 'referal', 'kode', 'undang', 'teman', 'ajak', 'bonus', 'layanan', 'panggil', 'barista', 'air', 'tisu', 'bill', '
+  server/knowledgeStore.ts:560  ['sop', 'shift', 'absensi', 'absen', 'radius', 'grinder', 'kalibrasi', 'backflush', 'rekonsiliasi', 'waste', 'gudang', 'stok'
+  server/knowledgeStore.ts:561  ['guardrail', 'stacking', 'margin', 'eskalasi', 'refund', 'komplain', 'exception', 'manager', 'owner', 'kebijakan', 'aturan']
+  server/knowledgeStore.ts:724  'Bagikan kode referral My Koji ke teman. Saat teman mendaftar dan menyelesaikan transaksi pertama minimal Rp 25.000, pengunda
+  ... (+512 hits)
+--- TABS_ROUTES ---
+  src/App.tsx:152  case 'landing':
+  src/App.tsx:154  case 'wifi':
+  src/App.tsx:156  case 'home':
+  src/App.tsx:158  case 'auth':
+  src/App.tsx:171  case 'landing':
+  src/App.tsx:173  case 'auth':
+  src/App.tsx:175  case 'home':
+  src/App.tsx:177  case 'catalog':
+  src/App.tsx:179  case 'bundle':
+  src/App.tsx:181  case 'order_mode':
+  src/App.tsx:183  case 'dine_in':
+  src/App.tsx:185  case 'takeaway':
+  src/App.tsx:187  case 'shipping':
+  src/App.tsx:189  case 'cart':
+  src/App.tsx:191  case 'checkout':
+  src/App.tsx:193  case 'qris_payment':
+  src/App.tsx:195  case 'track':
+  src/App.tsx:197  case 'order_detail':
+  src/App.tsx:199  case 'my_koji':
+  src/App.tsx:201  case 'loyalty':
+  src/App.tsx:203  case 'member_guide':
+  src/App.tsx:205  case 'chat':
+  src/App.tsx:207  case 'wifi':
+  src/App.tsx:209  case 'settings':
+  src/components/app/BackOfficeView.tsx:277  const [activeTab, setActiveTab] = useState<BackOfficeTab>('branding');
+  ... (+169 hits)

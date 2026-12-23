@@ -18,7 +18,7 @@ export type NotificationEventKey =
 
 export type SoundPreset = 'none' | 'chime' | 'bell' | 'ping';
 export type NotificationPriority = 'low' | 'normal' | 'high' | 'urgent';
-export type NotificationTargetRole = 'owner' | 'manager' | 'kasir' | 'barista' | 'runner' | 'customer';
+export type NotificationTargetRole = 'owner' | 'manager' | 'admin' | 'warehouse' | 'kasir' | 'barista' | 'runner' | 'customer';
 
 export interface NotificationTemplate {
   eventKey: NotificationEventKey;
@@ -172,7 +172,7 @@ export const DEFAULT_NOTIFICATION_TEMPLATES: NotificationTemplate[] = [
 
 const VALID_SOUNDS = new Set<SoundPreset>(['none', 'chime', 'bell', 'ping']);
 const VALID_PRIORITIES = new Set<NotificationPriority>(['low', 'normal', 'high', 'urgent']);
-const VALID_ROLES = new Set<NotificationTargetRole>(['owner', 'manager', 'kasir', 'barista', 'runner', 'customer']);
+const VALID_ROLES = new Set<NotificationTargetRole>(['owner', 'manager', 'admin', 'warehouse', 'kasir', 'barista', 'runner', 'customer']);
 const VALID_EVENT_KEYS = new Set<NotificationEventKey>(
   DEFAULT_NOTIFICATION_TEMPLATES.map((t) => t.eventKey)
 );

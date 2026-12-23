@@ -192,6 +192,8 @@ export function StaffManagementTab({
                         <option value="barista">Barista Lapangan</option>
                         <option value="kasir">Kasir / Frontliner</option>
                         <option value="runner">Runner / Kitchen</option>
+                        <option value="warehouse">Warehouse / Gudang</option>
+                        <option value="admin">Admin / Finance</option>
                         <option value="manager">Store Manager</option>
                         {isOwner && <option value="owner">Co-Owner</option>}
                       </select>
@@ -285,7 +287,7 @@ export function StaffManagementTab({
               <ShieldCheck className="w-4 h-4" /> Owner Utama (Super Admin RBAC)
             </div>
             <div className="font-mono text-emerald-900 break-all">
-              {BOOTSTRAP_ADMIN_EMAIL} · cultureterate@gmail.com
+              kojispace@gmail.com · {BOOTSTRAP_ADMIN_EMAIL} · cultureterate@gmail.com
             </div>
             <div className="text-emerald-800">
               Akses penuh: Approval Tim, Laporan Shift, Katalog, Order Management, QR Meja &amp; CMS Studio.
@@ -407,9 +409,10 @@ export function StaffManagementTab({
             <h2 className="font-bold text-base m-0">Tambah Tim via Firebase UID</h2>
             <p className="text-xs text-neutral-500 m-0 leading-relaxed">
               <strong>Matriks RBAC:</strong><br />
-              • <strong>Manager</strong>: Order, Katalog, Approval Tim, Koji People, QR Meja, Pengaturan<br />
-              • <strong>Kasir</strong>: Order Management, Pembayaran, Koji People, QR Meja<br />
-              • <strong>Barista / Runner</strong>: Order Management (Preparing/Ready) &amp; Stok Menu
+              • <strong>Manager</strong>: Seluruh Operasional, Approval, Audit &amp; Pengaturan<br />
+              • <strong>Admin / Finance</strong>: HR, Payroll, Cashbook, Laporan, PO &amp; Supplier<br />
+              • <strong>Warehouse</strong>: Stok Bahan, Gudang Pusat, Transfer, Supplier &amp; PO<br />
+              • <strong>Kasir / Barista / Runner</strong>: POS, Order, Absensi, Shift, Checklist &amp; Timbang Stok
             </p>
             <div>
               <label className="block text-xs font-semibold mb-1">Firebase UID Staff *</label>
@@ -470,6 +473,8 @@ export function StaffManagementTab({
                   <option value="barista">Barista Lapangan</option>
                   <option value="kasir">Kasir / Frontliner</option>
                   <option value="runner">Runner / Kitchen</option>
+                  <option value="warehouse">Warehouse / Gudang</option>
+                  <option value="admin">Admin / Finance</option>
                   <option value="manager">Store Manager</option>
                   <option value="owner">Co-Owner</option>
                 </select>

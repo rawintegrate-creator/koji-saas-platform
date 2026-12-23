@@ -17,15 +17,20 @@ import {
   ArrowLeft,
   Award,
   BarChart3,
+  Bell,
   BookOpen,
   Boxes,
+  CalendarDays,
   Camera,
   Check,
   CheckCircle2,
   ChevronsLeft,
+  ClipboardCheck,
   Coffee,
   CircleUserRound,
   CreditCard,
+  EyeOff,
+  Landmark,
   LayoutDashboard,
   LayoutGrid,
   Layers,
@@ -43,19 +48,25 @@ import {
   Printer,
   QrCode,
   RefreshCw,
+  Scale,
   Search,
   Settings,
   ShieldCheck,
   ShoppingBag,
+  ShoppingCart,
   SlidersHorizontal,
   Sparkles,
   Store,
   Trash2,
   TrendingUp,
+  Truck,
   Upload,
+  UserCog,
   Users,
   Video,
+  Wallet,
   Wand2,
+  Warehouse,
   Wifi,
   X,
 } from 'lucide-react';
@@ -74,16 +85,20 @@ import {
 import {
   AdminUser,
   AttendanceRecord,
+  CLEANING_AREAS,
   DEFAULT_BRANCHES,
   DEFAULT_QR_TABLES,
   DEFAULT_STORE_CONFIG,
   INITIAL_KOJI_PRODUCTS,
   INITIAL_WAREHOUSE_ITEMS,
   InventoryLog,
+  JobdeskSubmission,
+  JobdeskTaskTemplate,
   KojiMember,
   KojiOrder,
   KojiProduct,
   KojiRedemption,
+  OutletIssue,
   ORDER_CHANNELS,
   OrderChannel,
   OrderStatus,
@@ -160,6 +175,25 @@ import {
   confirmOrderAndDeductWarehouse,
 } from '../../utils/warehouseInventory';
 import { AttendanceTab } from './AttendanceTab';
+import { ChecklistJobdeskTab } from './ChecklistJobdeskTab';
+import {
+  DisciplineScoreTab,
+  PayrollTab,
+  ShiftScheduleTab,
+} from './HrSuiteTabs';
+import {
+  CentralWarehouseTab,
+  DailyStockCheckTab,
+  ManagementAuditTab,
+  PurchaseOrderTab,
+  SuppliersTab,
+} from './StockProcurementTabs';
+import {
+  AutomationTab,
+  CashbookTab,
+  ReportsTab,
+} from './FinanceAutomationTabs';
+import { erpApi, type ClientErpState } from '../../services/erpService';
 import { GrowthFlywheelTab } from './GrowthFlywheelTab';
 import { KdsDrawerTab, KdsOrderDrawer } from './KdsOrderDrawer';
 import { KdsOrdersBoard } from './KdsOrdersBoard';
@@ -174,8 +208,11 @@ import { ShiftReportPanel } from './ShiftReportPanel';
 import { StaffManagementTab } from './StaffManagementTab';
 import { WarehouseRecipeTab } from './WarehouseRecipeTab';
 import {
+  exportServerBackup,
   fetchBackofficeState,
+  restoreServerBackup,
   saveBackofficeCollection,
+  type ServerBackupPayload,
 } from '../../services/backofficeStoreService';
 import {
   type RenderedNotificationEvent,
@@ -191,8 +228,10 @@ import {
 } from '../../services/opsSyncService';
 import {
   adjustServerMemberPoints,
+  approveLegacyAccountLink,
   createServerMemberByStaff,
   fetchServerMembers,
+  rejectLegacyAccountLink,
   type ServerMemberProfile,
 } from '../../services/memberService';
 import {
@@ -248,6 +287,10 @@ function mapServerMemberToKojiMember(sm: ServerMemberProfile): KojiMember {
     fullCircleCompletedCount: 0,
     joinedAt: sm.createdAt,
     updatedAt: sm.updatedAt,
+    authMethod: sm.authMethod,
+    googleVerified: sm.googleVerified,
+    hasPendingGoogleLink: sm.hasPendingGoogleLink,
+    pendingGoogleLinkEmail: sm.pendingGoogleLinkEmail,
   };
 }
 
@@ -293,6 +336,18 @@ type AdminTab =
   | 'members'
   | 'channels'
   | 'attendance'
+  | 'shifts'
+  | 'discipline'
+  | 'payroll'
+  | 'checklists'
+  | 'stock_check'
+  | 'stock_audit'
+  | 'central_warehouse'
+  | 'suppliers'
+  | 'procurement'
+  | 'cashbook'
+  | 'reports'
+  | 'automation'
   | 'knowledge'
   | 'settings'
   | 'staff';
@@ -319,16 +374,21 @@ const PAY_STATUS_META: Record<PaymentStatus, { label: string; cls: string }> = {
 const ROLE_LABELS: Record<StaffRole, string> = {
   owner: 'Owner',
   manager: 'Store Manager',
+  admin: 'Admin / Finance',
+  warehouse: 'Warehouse',
   kasir: 'Kasir',
   barista: 'Barista',
   runner: 'Runner / Dapur',
 };
 
-/** Simplified café navigation: 3 groups, 7 focused workspaces with inline sub-tabs. */
+/** Complete Koji Space Integrated Operations System navigation (6 structured groups). */
 const NAV_GROUPS: { label: string; ids: AdminTab[] }[] = [
-  { label: 'Layanan Hari Ini', ids: ['pos', 'orders', 'floor'] },
-  { label: 'Bisnis & Katalog', ids: ['overview', 'products', 'members', 'knowledge'] },
-  { label: 'Tim & Toko', ids: ['attendance'] },
+  { label: 'Ringkasan', ids: ['overview', 'reports'] },
+  { label: 'POS & Operasional', ids: ['pos', 'orders', 'floor', 'service', 'products'] },
+  { label: 'HR & Team', ids: ['staff', 'attendance', 'shifts', 'checklists', 'discipline', 'payroll'] },
+  { label: 'Stok & Gudang', ids: ['warehouse', 'stock_check', 'stock_audit', 'central_warehouse'] },
+  { label: 'Pengadaan & Kas', ids: ['suppliers', 'procurement', 'cashbook'] },
+  { label: 'Pelanggan & Sistem', ids: ['members', 'growth', 'channels', 'automation', 'knowledge', 'settings'] },
 ];
 
 const NEXT_STATUS: Partial<Record<OrderStatus, { status: OrderStatus; action: string }>> = {
@@ -516,6 +576,10 @@ export function BackOffice({
   const [recipes, setRecipes] = useState<ProductRecipe[]>([]);
   const [inventoryLogs, setInventoryLogs] = useState<InventoryLog[]>([]);
   const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([]);
+  const [jobdeskTemplates, setJobdeskTemplates] = useState<JobdeskTaskTemplate[]>([]);
+  const [jobdeskSubmissions, setJobdeskSubmissions] = useState<JobdeskSubmission[]>([]);
+  const [outletIssues, setOutletIssues] = useState<OutletIssue[]>([]);
+  const [erpState, setErpState] = useState<ClientErpState | null>(null);
   const [growthConfig, setGrowthConfig] = useState<GrowthGuardrailConfig>(DEFAULT_GROWTH_CONFIG);
   const [habitCampaigns, setHabitCampaigns] = useState<HabitPassCampaign[]>(DEFAULT_HABIT_CAMPAIGNS);
   const [daypartBundles, setDaypartBundles] = useState<DaypartBundle[]>(DEFAULT_DAYPART_BUNDLES);
@@ -668,6 +732,8 @@ export function BackOffice({
   const [gpsCapturing, setGpsCapturing] = useState(false);
   const [wifiQrUploading, setWifiQrUploading] = useState(false);
   const [qrisUploading, setQrisUploading] = useState(false);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupMessage, setBackupMessage] = useState<string | null>(null);
 
   // RBAC Staff Form & Portal Approval Queue
   const [newStaffUid, setNewStaffUid] = useState('');
@@ -707,6 +773,16 @@ export function BackOffice({
     }
     return null;
   }, [portalToken, user]);
+
+  const refreshErpState = useCallback(async () => {
+    try {
+      const bearer = await resolvePortalBearer();
+      const { state } = await erpApi.getState(bearer);
+      setErpState(state);
+    } catch {
+      // keep previous ERP state if refresh fails transiently
+    }
+  }, [resolvePortalBearer]);
 
   const refreshPortalAccounts = useCallback(
     async (silent = true) => {
@@ -790,17 +866,19 @@ export function BackOffice({
     try {
       const payloadDataUrl = sourceDataUrl;
       const refineExistingAlpha = skipNeural && sourceDataUrl.startsWith('data:image/png');
+      const bearer = await resolvePortalBearer();
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
       };
-      if (user) {
-        const idToken = await user.getIdToken();
-        headers.Authorization = `Bearer ${idToken}`;
+      if (bearer) {
+        headers.Authorization = `Bearer ${bearer}`;
       }
       setPngStage('Memproses PNG Full HD transparan & merapikan tepi di server...');
       const resp = await fetch('/api/products/process-png', {
         method: 'POST',
         headers,
+        credentials: 'include',
         body: JSON.stringify({
           imageDataUrl: payloadDataUrl,
           slug: editingProd.id || slugifyId(editingProd.name || 'menu'),
@@ -865,13 +943,15 @@ export function BackOffice({
       return;
     }
     const roleAllowed: Record<StaffRole, AdminTab[]> = {
-      owner: ['overview', 'nerve', 'floor', 'service', 'growth', 'pos', 'orders', 'products', 'warehouse', 'members', 'channels', 'attendance', 'knowledge', 'settings', 'staff'],
-      manager: ['overview', 'nerve', 'floor', 'service', 'growth', 'pos', 'orders', 'products', 'warehouse', 'members', 'channels', 'attendance', 'knowledge', 'settings', 'staff'],
-      kasir: ['attendance', 'pos', 'orders', 'knowledge'],
-      barista: ['attendance', 'pos', 'orders', 'knowledge'],
-      runner: ['attendance', 'pos', 'orders', 'knowledge'],
+      owner: ['overview', 'nerve', 'reports', 'pos', 'orders', 'floor', 'service', 'products', 'staff', 'attendance', 'shifts', 'checklists', 'discipline', 'payroll', 'warehouse', 'stock_check', 'stock_audit', 'central_warehouse', 'suppliers', 'procurement', 'cashbook', 'members', 'growth', 'channels', 'automation', 'knowledge', 'settings'],
+      manager: ['overview', 'nerve', 'reports', 'pos', 'orders', 'floor', 'service', 'products', 'staff', 'attendance', 'shifts', 'checklists', 'discipline', 'payroll', 'warehouse', 'stock_check', 'stock_audit', 'central_warehouse', 'suppliers', 'procurement', 'cashbook', 'members', 'growth', 'channels', 'automation', 'knowledge', 'settings'],
+      admin: ['overview', 'reports', 'staff', 'attendance', 'shifts', 'discipline', 'payroll', 'suppliers', 'procurement', 'cashbook', 'central_warehouse', 'knowledge'],
+      warehouse: ['attendance', 'shifts', 'checklists', 'warehouse', 'stock_check', 'central_warehouse', 'suppliers', 'procurement', 'knowledge'],
+      kasir: ['pos', 'orders', 'floor', 'service', 'attendance', 'shifts', 'checklists', 'stock_check', 'knowledge'],
+      barista: ['pos', 'orders', 'attendance', 'shifts', 'checklists', 'stock_check', 'knowledge'],
+      runner: ['pos', 'orders', 'floor', 'service', 'attendance', 'shifts', 'checklists', 'stock_check', 'knowledge'],
     };
-    const allowed = roleAllowed[effectiveRole] || ['attendance', 'pos', 'orders'];
+    const allowed = roleAllowed[effectiveRole] || ['pos', 'orders', 'attendance', 'checklists'];
     if (!allowed.includes(tab)) {
       setTab(allowed[0]);
     }
@@ -953,6 +1033,15 @@ export function BackOffice({
           if (state.attendanceRecords.length > 0) {
             setAttendanceRecords(state.attendanceRecords as unknown as AttendanceRecord[]);
           }
+          if (Array.isArray(state.jobdeskTemplates)) {
+            setJobdeskTemplates(state.jobdeskTemplates as unknown as JobdeskTaskTemplate[]);
+          }
+          if (Array.isArray(state.jobdeskSubmissions)) {
+            setJobdeskSubmissions(state.jobdeskSubmissions as unknown as JobdeskSubmission[]);
+          }
+          if (Array.isArray(state.outletIssues)) {
+            setOutletIssues(state.outletIssues as unknown as OutletIssue[]);
+          }
           if (state.serviceRequests.length > 0) {
             setTableServiceRequests(state.serviceRequests as unknown as TableServiceRequest[]);
           }
@@ -972,9 +1061,20 @@ export function BackOffice({
         }
       };
 
+      const loadErp = async () => {
+        try {
+          const bearer = await resolvePortalBearer();
+          const { state } = await erpApi.getState(bearer);
+          if (active) setErpState(state);
+        } catch {
+          // keep previous state if unavailable
+        }
+      };
+
       void loadServerOrders(true);
       void loadServerMembers();
       void loadServerBackoffice();
+      void loadErp();
 
       const unsubLive = subscribeLiveEvents(
         {
@@ -987,6 +1087,7 @@ export function BackOffice({
           },
           'backoffice:updated': () => {
             void loadServerBackoffice();
+            void loadErp();
           },
           'shifts:updated': () => {
             if (active) setServerSummaryKey((k) => k + 1);
@@ -2639,6 +2740,40 @@ export function BackOffice({
     }
   };
 
+  const handleApproveMemberLink = async (mem: KojiMember) => {
+    if (!isManagerOrOwner) {
+      showToast('Hanya Owner atau Manager yang dapat menyetujui penautan Akun Google.');
+      return;
+    }
+    try {
+      const bearer = await resolvePortalBearer();
+      const updated = await approveLegacyAccountLink(mem.id, bearer);
+      const mapped = mapServerMemberToKojiMember(updated);
+      setMembers((prev) => prev.map((m) => (m.id === mapped.id ? mapped : m)));
+      showToast(
+        `Akun ${updated.memberCode} berhasil ditautkan ke ${updated.email}. Poin (${updated.points} pt) & riwayat tetap aman.`
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal menyetujui penautan Akun Google.');
+    }
+  };
+
+  const handleRejectMemberLink = async (mem: KojiMember) => {
+    if (!isManagerOrOwner) {
+      showToast('Hanya Owner atau Manager yang dapat menolak penautan Akun Google.');
+      return;
+    }
+    try {
+      const bearer = await resolvePortalBearer();
+      const updated = await rejectLegacyAccountLink(mem.id, bearer);
+      const mapped = mapServerMemberToKojiMember(updated);
+      setMembers((prev) => prev.map((m) => (m.id === mapped.id ? mapped : m)));
+      showToast(`Permintaan penautan Akun Google untuk ${updated.memberCode} ditolak.`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal menolak penautan Akun Google.');
+    }
+  };
+
   // QR Table Actions
   const handleAddQrTable = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -3287,16 +3422,18 @@ export function BackOffice({
     setWifiQrUploading(true);
     try {
       const dataUrl = await blobToDataUrl(file);
+      const bearer = await resolvePortalBearer();
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
       };
-      if (user) {
-        const idToken = await user.getIdToken();
-        headers.Authorization = `Bearer ${idToken}`;
+      if (bearer) {
+        headers.Authorization = `Bearer ${bearer}`;
       }
       const resp = await fetch('/api/settings/wifi-qr', {
         method: 'POST',
         headers,
+        credentials: 'include',
         body: JSON.stringify({ imageDataUrl: dataUrl }),
       });
       const data = (await resp.json()) as { ok?: boolean; imageUrl?: string; error?: string };
@@ -3581,33 +3718,54 @@ export function BackOffice({
   // RBAC Navigation Filtering
   const pendingExceptionsCount = memberExceptions.filter((ex) => ex.status === 'pending').length;
   const pendingStaffCount = portalAccounts.filter((acc) => acc.status === 'pending').length;
+  const pendingAttendanceVerifyCount = attendanceRecords.filter(
+    (r) => (r.verificationStatus || 'pending') === 'pending'
+  ).length;
+  const pendingChecklistVerifyCount = jobdeskSubmissions.filter(
+    (s) => (s.verificationStatus || 'pending') === 'pending'
+  ).length;
+  const openIssuesCount = outletIssues.filter((i) => i.status !== 'resolved').length;
 
   const activeNavGroupKey = (id: AdminTab): AdminTab => {
-    if (id === 'service') return 'floor';
-    if (id === 'warehouse') return 'products';
-    if (id === 'channels' || id === 'growth') return 'members';
-    if (id === 'staff' || id === 'settings') return 'attendance';
     if (id === 'nerve') return 'overview';
     return id;
   };
   const activeNavId = activeNavGroupKey(tab);
 
+  const canFinance = effectiveRole === 'owner' || effectiveRole === 'manager' || effectiveRole === 'admin';
+  const canWarehouse = effectiveRole === 'owner' || effectiveRole === 'manager' || effectiveRole === 'warehouse' || effectiveRole === 'admin';
+  const pendingSwapCount = (erpState?.shiftSchedules || []).filter((s) => s.swapStatus === 'pending').length;
+  const pendingAuditCount = (erpState?.managementAudits || []).filter((a) => a.status === 'pending_review').length;
+  const pendingPoCount = (erpState?.purchaseOrders || []).filter((p) => p.status === 'requested').length;
+
   const pageTitleMap: Record<AdminTab, string> = {
-    pos: 'Kasir',
+    overview: 'Dashboard',
+    nerve: 'Nerve Center',
+    reports: 'Reports',
+    pos: 'Kasir / POS',
     orders: 'Dapur & Bar',
-    floor: 'Lantai & Meja',
-    service: 'Lantai & Meja',
-    nerve: 'Ringkasan',
-    overview: 'Ringkasan',
-    products: 'Menu & Gudang',
-    warehouse: 'Menu & Gudang',
-    members: 'Pelanggan & QR',
-    channels: 'Pelanggan & QR',
-    growth: 'Pelanggan & QR',
-    attendance: 'Tim & Toko',
-    knowledge: 'Knowledge Base',
-    staff: 'Tim & Toko',
-    settings: 'Tim & Toko',
+    floor: 'Denah Meja',
+    service: 'Permintaan Meja',
+    products: 'Menu & Harga',
+    staff: 'HR & Team',
+    attendance: 'Attendance',
+    shifts: 'Shift Schedule',
+    checklists: 'Checklist Jobdesk',
+    discipline: 'Discipline Score',
+    payroll: 'Payroll',
+    warehouse: 'Stock Management',
+    stock_check: 'Daily Stock Check',
+    stock_audit: 'Management Audit',
+    central_warehouse: 'Central Warehouse',
+    suppliers: 'Supplier Management',
+    procurement: 'Purchase Order',
+    cashbook: 'Cashbook',
+    members: 'Koji People',
+    growth: 'Loyalty & Campaign',
+    channels: 'QR Meja & Cetak',
+    automation: 'Automation & Audit',
+    knowledge: 'AI & Knowledge Base',
+    settings: 'Pengaturan & Backup',
   };
 
   const allNavItems: {
@@ -3618,8 +3776,24 @@ export function BackOffice({
     roles: StaffRole[];
   }[] = [
     {
+      id: 'overview',
+      label: 'Dashboard',
+      icon: <LayoutDashboard className="w-4 h-4" />,
+      count:
+        metrics.lowStockWarehouse.length + pendingStaffCount + pendingExceptionsCount + openIssuesCount > 0
+          ? metrics.lowStockWarehouse.length + pendingStaffCount + pendingExceptionsCount + openIssuesCount
+          : undefined,
+      roles: ['owner', 'manager', 'admin'],
+    },
+    {
+      id: 'reports',
+      label: 'Reports',
+      icon: <BarChart3 className="w-4 h-4" />,
+      roles: ['owner', 'manager', 'admin'],
+    },
+    {
       id: 'pos',
-      label: 'Kasir',
+      label: 'Kasir / POS',
       icon: <MonitorCheck className="w-4 h-4" />,
       count: metrics.pendingPosGate > 0 ? metrics.pendingPosGate : undefined,
       roles: ['owner', 'manager', 'kasir', 'barista', 'runner'],
@@ -3633,59 +3807,154 @@ export function BackOffice({
     },
     {
       id: 'floor',
-      label: 'Lantai & Meja',
+      label: 'Denah Meja',
       icon: <MapPin className="w-4 h-4" />,
       count:
-        pendingServiceCount > 0
-          ? pendingServiceCount
-          : liveTables.filter((t) => t.status !== 'available' && t.status !== 'out_of_service').length || undefined,
+        liveTables.filter((t) => t.status !== 'available' && t.status !== 'out_of_service').length ||
+        undefined,
       roles: ['owner', 'manager', 'kasir', 'runner'],
     },
     {
-      id: 'overview',
-      label: 'Ringkasan',
-      icon: <LayoutDashboard className="w-4 h-4" />,
-      count:
-        metrics.lowStockWarehouse.length + pendingStaffCount + pendingExceptionsCount > 0
-          ? metrics.lowStockWarehouse.length + pendingStaffCount + pendingExceptionsCount
-          : undefined,
-      roles: ['owner', 'manager'],
+      id: 'service',
+      label: 'Permintaan Meja',
+      icon: <MessageCircle className="w-4 h-4" />,
+      count: pendingServiceCount > 0 ? pendingServiceCount : undefined,
+      roles: ['owner', 'manager', 'kasir', 'runner'],
     },
     {
       id: 'products',
-      label: 'Menu & Gudang',
+      label: 'Menu & Harga',
       icon: <Coffee className="w-4 h-4" />,
-      count: metrics.lowStockWarehouse.length > 0 ? metrics.lowStockWarehouse.length : undefined,
       roles: ['owner', 'manager'],
     },
     {
-      id: 'members',
-      label: 'Pelanggan & QR',
+      id: 'staff',
+      label: 'HR & Team',
+      icon: <UserCog className="w-4 h-4" />,
+      count: pendingStaffCount > 0 ? pendingStaffCount : undefined,
+      roles: ['owner', 'manager', 'admin'],
+    },
+    {
+      id: 'attendance',
+      label: 'Attendance',
+      icon: <Camera className="w-4 h-4" />,
+      count: isManagerOrOwner && pendingAttendanceVerifyCount > 0 ? pendingAttendanceVerifyCount : undefined,
+      roles: ['owner', 'manager', 'admin', 'warehouse', 'kasir', 'barista', 'runner'],
+    },
+    {
+      id: 'shifts',
+      label: 'Shift Schedule',
+      icon: <CalendarDays className="w-4 h-4" />,
+      count: isManagerOrOwner && pendingSwapCount > 0 ? pendingSwapCount : undefined,
+      roles: ['owner', 'manager', 'admin', 'warehouse', 'kasir', 'barista', 'runner'],
+    },
+    {
+      id: 'checklists',
+      label: 'Checklist Jobdesk',
+      icon: <ClipboardCheck className="w-4 h-4" />,
+      count:
+        (isManagerOrOwner ? pendingChecklistVerifyCount : 0) + openIssuesCount > 0
+          ? (isManagerOrOwner ? pendingChecklistVerifyCount : 0) + openIssuesCount
+          : undefined,
+      roles: ['owner', 'manager', 'warehouse', 'kasir', 'barista', 'runner'],
+    },
+    {
+      id: 'discipline',
+      label: 'Discipline Score',
       icon: <Award className="w-4 h-4" />,
+      roles: ['owner', 'manager', 'admin'],
+    },
+    {
+      id: 'payroll',
+      label: 'Payroll',
+      icon: <Wallet className="w-4 h-4" />,
+      roles: ['owner', 'manager', 'admin'],
+    },
+    {
+      id: 'warehouse',
+      label: 'Stock Management',
+      icon: <Boxes className="w-4 h-4" />,
+      count: metrics.lowStockWarehouse.length > 0 ? metrics.lowStockWarehouse.length : undefined,
+      roles: ['owner', 'manager', 'warehouse'],
+    },
+    {
+      id: 'stock_check',
+      label: 'Daily Stock Check',
+      icon: <Scale className="w-4 h-4" />,
+      roles: ['owner', 'manager', 'warehouse', 'kasir', 'barista', 'runner'],
+    },
+    {
+      id: 'stock_audit',
+      label: 'Management Audit',
+      icon: <EyeOff className="w-4 h-4" />,
+      count: pendingAuditCount > 0 ? pendingAuditCount : undefined,
+      roles: ['owner', 'manager'],
+    },
+    {
+      id: 'central_warehouse',
+      label: 'Central Warehouse',
+      icon: <Warehouse className="w-4 h-4" />,
+      roles: ['owner', 'manager', 'warehouse', 'admin'],
+    },
+    {
+      id: 'suppliers',
+      label: 'Supplier Management',
+      icon: <Truck className="w-4 h-4" />,
+      roles: ['owner', 'manager', 'warehouse', 'admin'],
+    },
+    {
+      id: 'procurement',
+      label: 'Purchase Order',
+      icon: <ShoppingCart className="w-4 h-4" />,
+      count: pendingPoCount > 0 ? pendingPoCount : undefined,
+      roles: ['owner', 'manager', 'warehouse', 'admin'],
+    },
+    {
+      id: 'cashbook',
+      label: 'Cashbook',
+      icon: <Landmark className="w-4 h-4" />,
+      roles: ['owner', 'manager', 'admin'],
+    },
+    {
+      id: 'members',
+      label: 'Koji People',
+      icon: <Users className="w-4 h-4" />,
+      roles: ['owner', 'manager'],
+    },
+    {
+      id: 'growth',
+      label: 'Loyalty & Campaign',
+      icon: <TrendingUp className="w-4 h-4" />,
       count: pendingExceptionsCount > 0 ? pendingExceptionsCount : undefined,
       roles: ['owner', 'manager'],
     },
     {
-      id: 'attendance',
-      label: 'Tim & Toko',
-      icon: <Users className="w-4 h-4" />,
-      count: pendingStaffCount > 0 ? pendingStaffCount : undefined,
-      roles: ['owner', 'manager', 'kasir', 'barista', 'runner'],
+      id: 'channels',
+      label: 'QR Meja & Cetak',
+      icon: <QrCode className="w-4 h-4" />,
+      roles: ['owner', 'manager'],
+    },
+    {
+      id: 'automation',
+      label: 'Automation & Audit',
+      icon: <Bell className="w-4 h-4" />,
+      roles: ['owner', 'manager'],
     },
     {
       id: 'knowledge',
-      label: 'Knowledge Base',
+      label: 'AI & Knowledge Base',
       icon: <BookOpen className="w-4 h-4" />,
-      roles: ['owner', 'manager', 'kasir', 'barista', 'runner'],
+      roles: ['owner', 'manager', 'admin', 'warehouse', 'kasir', 'barista', 'runner'],
+    },
+    {
+      id: 'settings',
+      label: 'Pengaturan & Backup',
+      icon: <Settings className="w-4 h-4" />,
+      roles: ['owner', 'manager'],
     },
   ];
 
   const navItems = allNavItems.filter((n) => n.roles.includes(effectiveRole));
-
-  const isFloorGroup = tab === 'floor' || tab === 'service';
-  const isCatalogGroup = tab === 'products' || tab === 'warehouse';
-  const isCustomersGroup = tab === 'members' || tab === 'channels' || tab === 'growth';
-  const isTeamGroup = tab === 'attendance' || tab === 'staff' || tab === 'settings';
 
   return (
     <div className="cc-root h-[100dvh] w-full overflow-hidden bg-[#F7F6F2] text-[#14261C] flex flex-col md:flex-row">
@@ -4038,133 +4307,9 @@ export function BackOffice({
             cmsContent
           ) : (
             <>
-              {/* Unified Workspace Sub-tabs */}
-              {isFloorGroup && (
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="cc-subtabs" role="tablist" aria-label="Lantai dan Meja">
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={tab === 'floor'}
-                      onClick={() => setTab('floor')}
-                      className={`cc-subtab ${tab === 'floor' ? 'is-active' : ''}`}
-                    >
-                      Denah Meja
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={tab === 'service'}
-                      onClick={() => setTab('service')}
-                      className={`cc-subtab ${tab === 'service' ? 'is-active' : ''}`}
-                    >
-                      Permintaan Meja
-                      {pendingServiceCount > 0 && (
-                        <span className="cc-subtab-count">{pendingServiceCount}</span>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {isCatalogGroup && isManagerOrOwner && (
-                <div className="cc-subtabs" role="tablist" aria-label="Menu dan Gudang">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === 'products'}
-                    onClick={() => setTab('products')}
-                    className={`cc-subtab ${tab === 'products' ? 'is-active' : ''}`}
-                  >
-                    Menu &amp; Stok
-                    <span className="cc-subtab-count">{products.length}</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === 'warehouse'}
-                    onClick={() => setTab('warehouse')}
-                    className={`cc-subtab ${tab === 'warehouse' ? 'is-active' : ''}`}
-                  >
-                    Gudang &amp; Resep
-                    {metrics.lowStockWarehouse.length > 0 && (
-                      <span className="cc-subtab-count">{metrics.lowStockWarehouse.length}</span>
-                    )}
-                  </button>
-                </div>
-              )}
-
-              {isCustomersGroup && isManagerOrOwner && (
-                <div className="cc-subtabs" role="tablist" aria-label="Pelanggan dan QR">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === 'members'}
-                    onClick={() => setTab('members')}
-                    className={`cc-subtab ${tab === 'members' ? 'is-active' : ''}`}
-                  >
-                    Koji People
-                    <span className="cc-subtab-count">{members.length}</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === 'channels'}
-                    onClick={() => setTab('channels')}
-                    className={`cc-subtab ${tab === 'channels' ? 'is-active' : ''}`}
-                  >
-                    QR Meja &amp; Cetak
-                    <span className="cc-subtab-count">{qrTables.length}</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === 'growth'}
-                    onClick={() => setTab('growth')}
-                    className={`cc-subtab ${tab === 'growth' ? 'is-active' : ''}`}
-                  >
-                    Growth &amp; Loyalty
-                    {pendingExceptionsCount > 0 && (
-                      <span className="cc-subtab-count">{pendingExceptionsCount}</span>
-                    )}
-                  </button>
-                </div>
-              )}
-
-              {isTeamGroup && isManagerOrOwner && (
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="cc-subtabs" role="tablist" aria-label="Tim dan Toko">
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={tab === 'attendance'}
-                      onClick={() => setTab('attendance')}
-                      className={`cc-subtab ${tab === 'attendance' ? 'is-active' : ''}`}
-                    >
-                      Absensi
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={tab === 'staff'}
-                      onClick={() => setTab('staff')}
-                      className={`cc-subtab ${tab === 'staff' ? 'is-active' : ''}`}
-                    >
-                      Anggota &amp; Akses
-                      {pendingStaffCount > 0 && (
-                        <span className="cc-subtab-count">{pendingStaffCount}</span>
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={tab === 'settings'}
-                      onClick={() => setTab('settings')}
-                      className={`cc-subtab ${tab === 'settings' ? 'is-active' : ''}`}
-                    >
-                      Pengaturan
-                    </button>
-                  </div>
+              {/* Each menu item in the separated sidebar now opens its own direct workspace. */}
+              {tab === 'settings' && isManagerOrOwner && (
+                <div className="flex justify-end">
                   <button
                     type="button"
                     onClick={() => handleSeedDefaults(false)}
@@ -4310,6 +4455,63 @@ export function BackOffice({
                 canManage={isManagerOrOwner || effectiveRole === 'kasir'}
                 onToast={showToast}
               />
+
+              {/* Compact 2-Session Cleaning & Jobdesk Readiness Widget */}
+              {(() => {
+                const now = new Date();
+                const tk = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+                const inAreas = new Set<string>();
+                const outAreas = new Set<string>();
+                for (const rec of attendanceRecords) {
+                  if (rec.dateKey !== tk) continue;
+                  for (const cp of rec.cleaningPhotos || []) {
+                    const s = cp.session || (rec.type === 'clock_out' ? 'pulang' : 'masuk');
+                    if (s === 'pulang') outAreas.add(cp.areaId);
+                    else inAreas.add(cp.areaId);
+                  }
+                }
+                const todayChecks = jobdeskSubmissions.filter((s) => s.dateKey === tk);
+                return (
+                  <div className="bg-white border border-neutral-200 rounded-xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="text-[11px] font-mono uppercase tracking-wider text-neutral-500 flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-[#EA580C]" />
+                        Kesiapan Kebersihan 2 Sesi &amp; Checklist Hari Ini ({tk})
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-neutral-700">
+                        <span>
+                          Foto Masuk: <strong className="font-mono text-emerald-700">{inAreas.size}/{CLEANING_AREAS.length}</strong>
+                        </span>
+                        <span>
+                          Foto Pulang: <strong className="font-mono text-[#EA580C]">{outAreas.size}/{CLEANING_AREAS.length}</strong>
+                        </span>
+                        <span>
+                          Checklist Terkirim: <strong className="font-mono text-[#14261C]">{todayChecks.length}</strong>
+                        </span>
+                        <span>
+                          Kendala Terbuka: <strong className={`font-mono ${openIssuesCount > 0 ? 'text-red-700' : 'text-[#14261C]'}`}>{openIssuesCount}</strong>
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setTab('attendance')}
+                        className="px-3 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-xs font-semibold cursor-pointer"
+                      >
+                        Absensi &amp; Foto Area
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTab('checklists')}
+                        className="px-3 py-1.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-semibold cursor-pointer"
+                      >
+                        Checklist Jobdesk
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
 
               <ShiftReportPanel
                 resolveBearer={resolvePortalBearer}
@@ -4763,6 +4965,7 @@ export function BackOffice({
               referrals={referrals}
               useServerOps={!hasFirebaseStaffSession}
               portalToken={portalToken}
+              canRefund={isManagerOrOwner}
               onServerOrderMutated={(updated) => {
                 if (updated) {
                   setOrders((prev) => {
@@ -5849,8 +6052,8 @@ export function BackOffice({
                         key={m.id}
                         className="px-5 py-4 flex flex-wrap items-center justify-between gap-4"
                       >
-                        <div>
-                          <div className="flex items-center gap-2">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span className="font-bold text-sm">{m.name}</span>
                             <span className="font-mono text-xs px-2 py-0.5 rounded bg-[#14261C] text-[#F7F6F2]">
                               {m.memberCode}
@@ -5858,30 +6061,69 @@ export function BackOffice({
                             <span className="text-xs font-semibold text-[#EA580C]">
                               {m.tier}
                             </span>
+                            {m.googleVerified ? (
+                              <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                Google Verified
+                              </span>
+                            ) : (
+                              <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                                Belum Tertaut Google
+                              </span>
+                            )}
                           </div>
                           <div className="text-xs text-neutral-500 mt-0.5">
                             {m.phone || '—'} · {m.email || 'Walk-in Member'} · {m.totalOrders} order ({formatIDR(m.totalSpent)})
                           </div>
+                          {m.hasPendingGoogleLink && (
+                            <div className="mt-2 inline-flex flex-wrap items-center gap-2 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                              <span>
+                                Permintaan tautan Google:{' '}
+                                <strong className="font-mono">{m.pendingGoogleLinkEmail || 'Email Google'}</strong>
+                              </span>
+                              {isManagerOrOwner && (
+                                <span className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleApproveMemberLink(m)}
+                                    className="px-2 py-0.5 rounded bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer"
+                                  >
+                                    Setujui
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRejectMemberLink(m)}
+                                    className="px-2 py-0.5 rounded border border-red-300 text-red-700 bg-white text-[11px] font-semibold cursor-pointer"
+                                  >
+                                    Tolak
+                                  </button>
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
 
                         <div className="flex items-center gap-2">
                           <span className="font-mono font-bold text-sm tabular-nums mr-2">
                             {m.points} pts
                           </span>
-                          <button
-                            type="button"
-                            onClick={() => handleAdjustMemberPoints(m, -10)}
-                            className="px-2.5 py-1 rounded border border-neutral-200 text-xs hover:bg-neutral-100 cursor-pointer"
-                          >
-                            -10
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleAdjustMemberPoints(m, 10)}
-                            className="px-2.5 py-1 rounded bg-[#14261C] text-[#F7F6F2] text-xs font-semibold cursor-pointer"
-                          >
-                            +10
-                          </button>
+                          {(isManagerOrOwner || effectiveRole === 'kasir') && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleAdjustMemberPoints(m, -10)}
+                                className="px-2.5 py-1 rounded border border-neutral-200 text-xs hover:bg-neutral-100 cursor-pointer"
+                              >
+                                -10
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleAdjustMemberPoints(m, 10)}
+                                className="px-2.5 py-1 rounded bg-[#14261C] text-[#F7F6F2] text-xs font-semibold cursor-pointer"
+                              >
+                                +10
+                              </button>
+                            </>
+                          )}
                         </div>
                       </div>
                     ))
@@ -5895,7 +6137,7 @@ export function BackOffice({
               >
                 <h2 className="font-bold text-base m-0">Daftarkan Member Kasir</h2>
                 <p className="text-xs text-neutral-500 m-0">
-                  Member baru langsung mendapat 10 poin sambutan Koji People.
+                  Member baru langsung mendapat 10 poin sambutan Koji People. Untuk login mandiri online, member tetap wajib menautkan Akun Google terverifikasi.
                 </p>
                 <div>
                   <label className="block text-xs font-semibold mb-1">Nama Lengkap *</label>
@@ -6715,7 +6957,7 @@ export function BackOffice({
             </div>
           )}
 
-          {/* ================= ATTENDANCE PHOTO + RADIUS TAB ================= */}
+          {/* ================= ATTENDANCE 2-SESSION PHOTO + RADIUS TAB ================= */}
           {tab === 'attendance' && (
             <AttendanceTab
               userUid={activeStaffUid}
@@ -6725,6 +6967,192 @@ export function BackOffice({
               isManagerOrOwner={isManagerOrOwner}
               storeConfig={storeConfig}
               attendanceRecords={attendanceRecords}
+              useServerOps={!hasFirebaseStaffSession}
+              resolveBearer={resolvePortalBearer}
+              onRecordAdded={(rec) =>
+                setAttendanceRecords((prev) => [rec, ...prev.filter((p) => p.id !== rec.id)])
+              }
+              onRecordUpdated={(rec) =>
+                setAttendanceRecords((prev) => prev.map((p) => (p.id === rec.id ? rec : p)))
+              }
+              onIssueCreated={(issue) =>
+                setOutletIssues((prev) => [issue as unknown as OutletIssue, ...prev])
+              }
+              onOpenChecklists={() => setTab('checklists')}
+              onToast={showToast}
+            />
+          )}
+
+          {/* ================= JOBDESK CHECKLIST & MAINTENANCE TAB ================= */}
+          {tab === 'checklists' && (
+            <ChecklistJobdeskTab
+              staffName={activeStaffName}
+              staffRole={effectiveRole}
+              isManagerOrOwner={isManagerOrOwner}
+              templates={jobdeskTemplates}
+              submissions={jobdeskSubmissions}
+              issues={outletIssues}
+              resolveBearer={resolvePortalBearer}
+              onTemplatesChange={(next) => setJobdeskTemplates(next)}
+              onSubmissionAdded={(sub) =>
+                setJobdeskSubmissions((prev) => [sub, ...prev.filter((p) => p.id !== sub.id)])
+              }
+              onSubmissionUpdated={(sub) =>
+                setJobdeskSubmissions((prev) => prev.map((p) => (p.id === sub.id ? sub : p)))
+              }
+              onIssueAdded={(issue) =>
+                setOutletIssues((prev) => [issue, ...prev.filter((p) => p.id !== issue.id)])
+              }
+              onIssueUpdated={(issue) =>
+                setOutletIssues((prev) => prev.map((p) => (p.id === issue.id ? issue : p)))
+              }
+              onToast={showToast}
+            />
+          )}
+
+          {/* ================= SHIFT SCHEDULE TAB ================= */}
+          {tab === 'shifts' && (
+            <ShiftScheduleTab
+              shifts={erpState?.shiftSchedules || []}
+              staffOptions={portalAccounts.map((a) => ({ id: a.id, name: a.name, role: a.role }))}
+              isManagerOrOwner={isManagerOrOwner}
+              resolveBearer={resolvePortalBearer}
+              onRefresh={() => {
+                void refreshErpState();
+              }}
+              onToast={showToast}
+            />
+          )}
+
+          {/* ================= DISCIPLINE SCORE TAB ================= */}
+          {tab === 'discipline' && canFinance && (
+            <DisciplineScoreTab
+              attendanceRecords={attendanceRecords}
+              jobdeskSubmissions={jobdeskSubmissions}
+              shifts={erpState?.shiftSchedules || []}
+            />
+          )}
+
+          {/* ================= PAYROLL TAB ================= */}
+          {tab === 'payroll' && canFinance && (
+            <PayrollTab
+              slips={erpState?.payrollSlips || []}
+              profiles={erpState?.employeeProfiles || []}
+              staffOptions={portalAccounts.map((a) => ({ id: a.id, name: a.name, role: a.role }))}
+              isManagerOrOwner={isManagerOrOwner}
+              canManageFinance={canFinance}
+              resolveBearer={resolvePortalBearer}
+              onRefresh={() => {
+                void refreshErpState();
+              }}
+              onToast={showToast}
+            />
+          )}
+
+          {/* ================= DAILY STOCK CHECK (WEIGHING + PHOTO) ================= */}
+          {tab === 'stock_check' && (
+            <DailyStockCheckTab
+              warehouseItems={warehouseItems}
+              checks={erpState?.dailyStockChecks || []}
+              resolveBearer={resolvePortalBearer}
+              onRefresh={() => {
+                void refreshErpState();
+              }}
+              onToast={showToast}
+            />
+          )}
+
+          {/* ================= MANAGEMENT BLIND AUDIT ================= */}
+          {tab === 'stock_audit' && isManagerOrOwner && (
+            <ManagementAuditTab
+              warehouseItems={warehouseItems}
+              checks={erpState?.dailyStockChecks || []}
+              audits={erpState?.managementAudits || []}
+              resolveBearer={resolvePortalBearer}
+              onRefresh={() => {
+                void refreshErpState();
+              }}
+              onToast={showToast}
+            />
+          )}
+
+          {/* ================= CENTRAL WAREHOUSE & TRANSFERS ================= */}
+          {tab === 'central_warehouse' && canWarehouse && (
+            <CentralWarehouseTab
+              items={erpState?.centralWarehouseItems || []}
+              transfers={erpState?.stockTransfers || []}
+              isWarehouseManager={canWarehouse}
+              resolveBearer={resolvePortalBearer}
+              onRefresh={() => {
+                void refreshErpState();
+              }}
+              onToast={showToast}
+            />
+          )}
+
+          {/* ================= SUPPLIER MANAGEMENT ================= */}
+          {tab === 'suppliers' && canWarehouse && (
+            <SuppliersTab
+              suppliers={erpState?.suppliers || []}
+              resolveBearer={resolvePortalBearer}
+              onRefresh={() => {
+                void refreshErpState();
+              }}
+              onToast={showToast}
+            />
+          )}
+
+          {/* ================= PURCHASE ORDER ================= */}
+          {tab === 'procurement' && canWarehouse && (
+            <PurchaseOrderTab
+              pos={erpState?.purchaseOrders || []}
+              suppliers={erpState?.suppliers || []}
+              isManagerOrOwner={isManagerOrOwner}
+              canFinance={canFinance}
+              resolveBearer={resolvePortalBearer}
+              onRefresh={() => {
+                void refreshErpState();
+              }}
+              onToast={showToast}
+            />
+          )}
+
+          {/* ================= CASHBOOK (IMMUTABLE + REVERSAL) ================= */}
+          {tab === 'cashbook' && canFinance && (
+            <CashbookTab
+              entries={erpState?.cashbookEntries || []}
+              cashBalance={erpState?.cashBalance || 0}
+              isManagerOrOwner={isManagerOrOwner}
+              resolveBearer={resolvePortalBearer}
+              onRefresh={() => {
+                void refreshErpState();
+              }}
+              onToast={showToast}
+            />
+          )}
+
+          {/* ================= REPORTS ================= */}
+          {tab === 'reports' && canFinance && (
+            <ReportsTab
+              totalSales={metrics.revenue}
+              totalCogs={metrics.totalCogs}
+              cashbook={erpState?.cashbookEntries || []}
+              purchaseOrders={erpState?.purchaseOrders || []}
+              payrollSlips={erpState?.payrollSlips || []}
+              cashBalance={erpState?.cashBalance || 0}
+            />
+          )}
+
+          {/* ================= AUTOMATION & AUDIT LOG ================= */}
+          {tab === 'automation' && isManagerOrOwner && (
+            <AutomationTab
+              config={erpState?.automationConfig || null}
+              logs={erpState?.automationLogs || []}
+              auditLogs={erpState?.auditLogs || []}
+              resolveBearer={resolvePortalBearer}
+              onRefresh={() => {
+                void refreshErpState();
+              }}
               onToast={showToast}
             />
           )}
@@ -7294,6 +7722,94 @@ export function BackOffice({
                 {savingCfg ? 'Menyimpan...' : 'Simpan Pengaturan'}
               </button>
               </form>
+
+              {isOwner && (
+                <div className="bg-white border border-neutral-200 rounded-xl p-5 space-y-3">
+                  <div>
+                    <h2 className="font-bold text-sm m-0 text-[#14261C] flex items-center gap-2">
+                      <ShieldCheck className="w-4 h-4 text-[#EA580C]" />
+                      Backup &amp; Pemulihan Data Server (Khusus Owner)
+                    </h2>
+                    <p className="text-xs text-neutral-500 m-0 mt-1">
+                      Unduh snapshot JSON lengkap (pesanan, member, stok, konfigurasi, shift, FAQ, &amp; notifikasi) dengan checksum SHA-256. Sebelum memulihkan, server otomatis menyimpan snapshot cadangan.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      disabled={backupBusy}
+                      onClick={async () => {
+                        setBackupBusy(true);
+                        setBackupMessage(null);
+                        try {
+                          const bearer = await resolvePortalBearer();
+                          const payload = await exportServerBackup(bearer);
+                          const blob = new Blob([JSON.stringify(payload, null, 2)], {
+                            type: 'application/json',
+                          });
+                          const url = URL.createObjectURL(blob);
+                          const a = document.createElement('a');
+                          a.href = url;
+                          a.download = `koji-space-backup-${payload.exportedAt.slice(0, 10)}.json`;
+                          a.click();
+                          URL.revokeObjectURL(url);
+                          setBackupMessage(`Backup berhasil diunduh (${payload.exportedAt.slice(0, 19).replace('T', ' ')} UTC).`);
+                          showToast('Backup JSON server berhasil diunduh.');
+                        } catch (err) {
+                          const msg = err instanceof Error ? err.message : 'Gagal mengekspor backup.';
+                          setBackupMessage(msg);
+                          showToast(msg);
+                        } finally {
+                          setBackupBusy(false);
+                        }
+                      }}
+                      className="px-4 py-2 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                    >
+                      <ArrowDownToLine className="w-4 h-4" />
+                      {backupBusy ? 'Memproses...' : 'Unduh Backup JSON'}
+                    </button>
+
+                    <label className="px-4 py-2 rounded-lg border border-neutral-300 bg-[#F7F6F2] hover:bg-neutral-100 text-[#14261C] text-xs font-semibold inline-flex items-center gap-2 cursor-pointer">
+                      <Upload className="w-4 h-4" />
+                      Pulihkan dari Backup
+                      <input
+                        type="file"
+                        accept="application/json,.json"
+                        disabled={backupBusy}
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (!file) return;
+                          setBackupBusy(true);
+                          setBackupMessage(null);
+                          try {
+                            const text = await file.text();
+                            const parsed = JSON.parse(text) as ServerBackupPayload;
+                            const bearer = await resolvePortalBearer();
+                            const res = await restoreServerBackup(parsed, bearer);
+                            setBackupMessage(
+                              `Pemulihan berhasil (${res.restoredCollections.length} koleksi). Cadangan pra-restore: ${res.preRestoreSnapshot}`
+                            );
+                            showToast('Data server berhasil dipulihkan dari backup.');
+                          } catch (err) {
+                            const msg = err instanceof Error ? err.message : 'Gagal memulihkan backup.';
+                            setBackupMessage(msg);
+                            showToast(msg);
+                          } finally {
+                            setBackupBusy(false);
+                          }
+                        }}
+                      />
+                    </label>
+                  </div>
+                  {backupMessage && (
+                    <div className="p-2.5 rounded-lg bg-[#F7F6F2] border border-neutral-200 text-xs text-neutral-700">
+                      {backupMessage}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 

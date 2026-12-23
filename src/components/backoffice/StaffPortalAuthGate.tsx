@@ -478,6 +478,8 @@ export function StaffPortalAuthGate({
                         <option value="barista">Barista Lapangan</option>
                         <option value="kasir">Kasir / Frontliner</option>
                         <option value="runner">Runner / Kitchen</option>
+                        <option value="warehouse">Warehouse / Gudang</option>
+                        <option value="admin">Admin / Finance</option>
                         <option value="manager">Store Manager</option>
                       </select>
                     </div>

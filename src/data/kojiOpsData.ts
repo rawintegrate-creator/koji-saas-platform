@@ -1,7 +1,7 @@
 import { IMAGES, PRODUCTS, STORE_INFO } from './kojiData';
 import type { MembershipTier } from '../types/koji';
 
-export type StaffRole = 'owner' | 'manager' | 'barista' | 'kasir' | 'runner';
+export type StaffRole = 'owner' | 'manager' | 'admin' | 'warehouse' | 'barista' | 'kasir' | 'runner';
 
 export type OrderStatus = 'pending' | 'preparing' | 'ready' | 'completed' | 'cancelled';
 export type PaymentStatus =
@@ -265,6 +265,44 @@ export interface AdminUser {
   updatedAt?: unknown;
 }
 
+export type CleaningAreaId =
+  | 'bar'
+  | 'outdoor'
+  | 'indoor'
+  | 'kasir'
+  | 'toilet_mushola'
+  | 'kitchen';
+
+export type CleaningSession = 'masuk' | 'pulang';
+
+export interface CleaningAreaMeta {
+  id: CleaningAreaId;
+  label: string;
+  hint: string;
+  requiredOpening: boolean;
+  requiredClosing: boolean;
+}
+
+export const CLEANING_AREAS: CleaningAreaMeta[] = [
+  { id: 'bar', label: 'Bar Espresso', hint: 'Mesin, grinder, meja bar, sink & cup station', requiredOpening: true, requiredClosing: true },
+  { id: 'outdoor', label: 'Halaman & Outdoor', hint: 'Teras depan, taman, kursi & meja luar', requiredOpening: true, requiredClosing: true },
+  { id: 'indoor', label: 'Indoor & Meja Tamu', hint: 'Lantai, meja, kursi, kaca & area colokan', requiredOpening: false, requiredClosing: false },
+  { id: 'kasir', label: 'Area Kasir & POS', hint: 'Meja kasir, layar POS, printer & QR meja', requiredOpening: false, requiredClosing: false },
+  { id: 'toilet_mushola', label: 'Toilet & Mushola', hint: 'Kebersihan lantai, wastafel, sabun & tisu', requiredOpening: false, requiredClosing: false },
+  { id: 'kitchen', label: 'Kitchen / Prep', hint: 'Area racik, chiller, rak bahan & tempat sampah', requiredOpening: false, requiredClosing: false },
+];
+
+export interface AttendanceCleaningPhoto {
+  areaId: CleaningAreaId | string;
+  areaLabel: string;
+  session?: CleaningSession;
+  photoUrl: string;
+  note?: string;
+  capturedAt?: number;
+}
+
+export type VerificationStatus = 'pending' | 'verified' | 'redo';
+
 export interface AttendanceRecord {
   id: string;
   staffId?: string;
@@ -283,8 +321,77 @@ export interface AttendanceRecord {
   branchId?: string;
   note?: string;
   notes?: string;
+  handoverNote?: string;
   photoUrl?: string;
+  cleaningPhotos?: AttendanceCleaningPhoto[];
+  verificationStatus?: VerificationStatus;
+  verificationNote?: string;
+  verifiedBy?: string;
+  verifiedAt?: number;
   createdAt: unknown;
+}
+
+export type JobdeskShiftType = 'opening' | 'mid' | 'closing';
+
+export interface JobdeskTaskTemplate {
+  id: string;
+  role: StaffRole;
+  shiftType: JobdeskShiftType;
+  areaId: CleaningAreaId | string;
+  title: string;
+  requiresPhoto?: boolean;
+  required?: boolean;
+  active?: boolean;
+  sortOrder?: number;
+}
+
+export interface JobdeskSubmissionItem {
+  templateId: string;
+  title: string;
+  areaId: CleaningAreaId | string;
+  checked: boolean;
+  note?: string;
+  photoUrl?: string;
+}
+
+export interface JobdeskSubmission {
+  id: string;
+  dateKey: string;
+  shiftType: JobdeskShiftType;
+  targetRole: StaffRole | string;
+  staffUid: string;
+  staffName: string;
+  staffRole: StaffRole;
+  items: JobdeskSubmissionItem[];
+  checkedCount: number;
+  totalCount: number;
+  completionRate: number;
+  notes?: string;
+  verificationStatus?: VerificationStatus;
+  verificationNote?: string;
+  verifiedBy?: string;
+  verifiedAt?: number;
+  createdAt: number;
+}
+
+export type OutletIssueSeverity = 'low' | 'medium' | 'high';
+export type OutletIssueStatus = 'open' | 'in_progress' | 'resolved';
+
+export interface OutletIssue {
+  id: string;
+  title: string;
+  areaId: CleaningAreaId | string;
+  severity: OutletIssueSeverity;
+  description?: string;
+  photoUrl?: string;
+  status: OutletIssueStatus;
+  reportedBy: string;
+  reportedRole?: StaffRole;
+  resolutionNote?: string;
+  resolvedBy?: string;
+  resolvedAt?: number;
+  createdAt: number;
+  updatedAt: number;
 }
 
 export interface QrTable {
@@ -474,6 +581,10 @@ export interface KojiMember {
   lastPurchaseAt?: unknown;
   updatedAt?: unknown;
   notes?: string;
+  authMethod?: string;
+  googleVerified?: boolean;
+  hasPendingGoogleLink?: boolean;
+  pendingGoogleLinkEmail?: string;
 }
 
 export interface KojiRewardDefinition {

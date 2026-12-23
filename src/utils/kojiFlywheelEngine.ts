@@ -1,4 +1,4 @@
-import { doc, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore';
+import { doc, runTransaction, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore';
 import { db } from '../firebase';
 import {
   computeMemberTier,
@@ -341,116 +341,183 @@ export async function reversePaidOrderAtomic(params: {
   reason: string;
   restoreStock: boolean;
 }): Promise<{ reversedPoints: number; reversedVisitsCount: number }> {
-  const { order, member, redemptions, habitVisits, staffEmail, reason, restoreStock, recipes, warehouseItems } = params;
-  const batch = writeBatch(db);
+  const { order, products, member, redemptions, habitVisits, staffEmail, reason, restoreStock, recipes, warehouseItems } = params;
+  let reversedPoints = 0;
+  let reversedVisitsCount = 0;
 
-  batch.update(doc(db, 'orders', order.id), {
-    status: 'cancelled',
-    paymentStatus: 'refunded',
-    refundReason: reason.trim().slice(0, 240),
-    refundedBy: staffEmail.slice(0, 120),
-    refundedAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
+  await runTransaction(db, async (tx) => {
+    const orderRef = doc(db, 'orders', order.id);
+    const orderSnap = await tx.get(orderRef);
+    const liveOrder = orderSnap.exists() ? (orderSnap.data() as KojiOrder) : order;
+    if (liveOrder.paymentStatus === 'refunded') {
+      return;
+    }
 
-  if (restoreStock && order.inventoryDeducted) {
-    for (const item of order.items) {
-      const rec = recipes.find((r) => r.id === item.productId);
-      if (!rec) continue;
-      for (const ing of rec.ingredients) {
-        const wh = warehouseItems.find((w) => w.id === ing.warehouseItemId);
+    const whDeltas = new Map<string, number>();
+    if (restoreStock && liveOrder.inventoryDeducted) {
+      for (const item of liveOrder.items) {
+        const rec = recipes.find((r) => r.id === item.productId);
+        if (!rec) continue;
+        for (const ing of rec.ingredients) {
+          whDeltas.set(ing.warehouseItemId, (whDeltas.get(ing.warehouseItemId) || 0) + ing.qty * item.qty);
+        }
+      }
+    }
+
+    const liveWhMap = new Map<string, WarehouseItem>();
+    const liveProdMap = new Map<string, KojiProduct>();
+    if (restoreStock && liveOrder.inventoryDeducted) {
+      for (const whId of whDeltas.keys()) {
+        const whSnap = await tx.get(doc(db, 'warehouseItems', whId));
+        if (whSnap.exists()) {
+          liveWhMap.set(whId, whSnap.data() as WarehouseItem);
+        } else {
+          const fallback = warehouseItems.find((w) => w.id === whId);
+          if (fallback) liveWhMap.set(whId, fallback);
+        }
+      }
+      const uniqueProdIds = Array.from(new Set(liveOrder.items.map((i) => i.productId)));
+      for (const pid of uniqueProdIds) {
+        const prodSnap = await tx.get(doc(db, 'products', pid));
+        if (prodSnap.exists()) {
+          liveProdMap.set(pid, prodSnap.data() as KojiProduct);
+        } else {
+          const fallback = products.find((p) => p.id === pid);
+          if (fallback) liveProdMap.set(pid, fallback);
+        }
+      }
+    }
+
+    const targetMemberId = member?.id || liveOrder.memberId || '';
+    let liveMember: KojiMember | null = null;
+    if (targetMemberId && liveOrder.loyaltySettled && (liveOrder.earnedPoints || 0) > 0) {
+      const memSnap = await tx.get(doc(db, 'kojiPeople', targetMemberId));
+      if (memSnap.exists()) {
+        liveMember = { ...(memSnap.data() as KojiMember), id: targetMemberId };
+      } else if (member) {
+        liveMember = member;
+      }
+    }
+
+    // All reads complete — execute writes
+    tx.update(orderRef, {
+      status: 'cancelled',
+      paymentStatus: 'refunded',
+      refundReason: reason.trim().slice(0, 240),
+      refundedBy: staffEmail.slice(0, 120),
+      refundedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    if (restoreStock && liveOrder.inventoryDeducted) {
+      for (const [whId, delta] of whDeltas.entries()) {
+        const wh = liveWhMap.get(whId);
         if (!wh) continue;
-        const delta = ing.qty * item.qty;
-        const nextStock = (wh.currentStock || 0) + delta;
-        batch.update(doc(db, 'warehouseItems', wh.id), {
+        const prevStock = Number(wh.currentStock || 0);
+        const nextStock = prevStock + delta;
+        tx.update(doc(db, 'warehouseItems', whId), {
           currentStock: nextStock,
           updatedAt: serverTimestamp(),
         });
-        const logId = `inv-rev-${Date.now().toString(36)}-${wh.id.slice(0, 6)}`;
-        batch.set(doc(db, 'inventoryLogs', logId), {
+        const logId = `inv-rev-${Date.now().toString(36)}-${whId.slice(0, 6)}-${Math.random().toString(36).slice(2, 5)}`;
+        tx.set(doc(db, 'inventoryLogs', logId), {
           id: logId,
-          warehouseItemId: wh.id,
-          itemName: wh.name.slice(0, 80),
+          warehouseItemId: whId,
+          itemName: (wh.name || whId).slice(0, 80),
           type: 'order_restore',
           qtyDelta: delta,
-          previousStock: wh.currentStock,
+          previousStock: prevStock,
           newStock: nextStock,
           unit: wh.unit,
-          note: `Void order ${order.orderNumber}: ${reason}`.slice(0, 200),
-          orderId: order.id,
+          note: `Void order ${liveOrder.orderNumber}: ${reason}`.slice(0, 200),
+          orderId: liveOrder.id,
           staffEmail: staffEmail.slice(0, 120),
           createdAt: serverTimestamp(),
         });
       }
+
+      for (const item of liveOrder.items) {
+        const prod = liveProdMap.get(item.productId);
+        if (prod) {
+          tx.update(doc(db, 'products', item.productId), {
+            stock: Math.max(0, Number(prod.stock || 0)) + item.qty,
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
     }
-  }
 
-  let reversedPoints = 0;
-  if (member && order.loyaltySettled && (order.earnedPoints || 0) > 0) {
-    reversedPoints = order.earnedPoints || 0;
-    const nextPts = Math.max(0, (member.points || 0) - reversedPoints);
-    const nextLife = Math.max(0, (member.lifetimeTierPoints ?? member.points ?? 0) - reversedPoints);
-    batch.update(doc(db, 'kojiPeople', member.id), {
-      points: nextPts,
-      spendablePoints: nextPts,
-      lifetimeTierPoints: nextLife,
-      tier: computeMemberTier(nextLife),
-      updatedAt: serverTimestamp(),
-    });
-    const ldgId = `ldg-rev-${order.id}`.slice(0, 64);
-    batch.set(doc(db, 'pointLedger', ldgId), {
-      id: ldgId,
-      idempotencyKey: `rev-${order.id}`,
-      memberId: member.id,
-      userId: member.userId || member.id,
-      orderId: order.id,
-      orderNumber: order.orderNumber,
-      type: 'reversal',
-      pointsDelta: -reversedPoints,
-      lifetimeTierDelta: -reversedPoints,
-      reservedDelta: 0,
-      pendingDelta: 0,
-      note: `Reversal void ${order.orderNumber}: ${reason}`.slice(0, 240),
-      actorEmail: staffEmail.slice(0, 120),
-      createdAt: serverTimestamp(),
-    });
-  }
-
-  const orderVisits = habitVisits.filter(
-    (v) => v.orderId === order.id && v.status === 'qualified'
-  );
-  for (const v of orderVisits) {
-    batch.update(doc(db, 'habitVisits', v.id), {
-      status: 'reversed',
-      reversedAt: serverTimestamp(),
-    });
-  }
-
-  if (order.appliedVoucherId) {
-    const voucher = redemptions.find((r) => r.id === order.appliedVoucherId);
-    if (voucher) {
-      batch.update(doc(db, 'kojiRedemptions', voucher.id), {
-        status: 'available',
-        orderId: '',
-        orderNumber: '',
+    if (liveMember && liveOrder.loyaltySettled && (liveOrder.earnedPoints || 0) > 0) {
+      reversedPoints = liveOrder.earnedPoints || 0;
+      const nextPts = Math.max(0, (liveMember.points || 0) - reversedPoints);
+      const nextLife = Math.max(
+        0,
+        (liveMember.lifetimeTierPoints ?? liveMember.points ?? 0) - reversedPoints
+      );
+      tx.update(doc(db, 'kojiPeople', liveMember.id), {
+        points: nextPts,
+        spendablePoints: nextPts,
+        lifetimeTierPoints: nextLife,
+        tier: computeMemberTier(nextLife),
+        totalOrders: Math.max(0, (liveMember.totalOrders || 0) - 1),
+        totalSpent: Math.max(0, (liveMember.totalSpent || 0) - (liveOrder.total || 0)),
         updatedAt: serverTimestamp(),
       });
+      const ldgId = `ldg-rev-${liveOrder.id}`.slice(0, 64);
+      tx.set(doc(db, 'pointLedger', ldgId), {
+        id: ldgId,
+        idempotencyKey: `rev-${liveOrder.id}`,
+        memberId: liveMember.id,
+        userId: liveMember.userId || liveMember.id,
+        orderId: liveOrder.id,
+        orderNumber: liveOrder.orderNumber,
+        type: 'reversal',
+        pointsDelta: -reversedPoints,
+        lifetimeTierDelta: -reversedPoints,
+        reservedDelta: 0,
+        pendingDelta: 0,
+        note: `Reversal void ${liveOrder.orderNumber}: ${reason}`.slice(0, 240),
+        actorEmail: staffEmail.slice(0, 120),
+        createdAt: serverTimestamp(),
+      });
     }
-  }
 
-  const audId = `aud-void-${Date.now().toString(36)}`;
-  batch.set(doc(db, 'auditLogs', audId), {
-    id: audId,
-    action: 'order_refund_void',
-    severity: 'warning',
-    actorEmail: staffEmail.slice(0, 120),
-    targetId: order.id,
-    summary: `Void order ${order.orderNumber} (${reason.slice(0, 120)})`,
-    createdAt: serverTimestamp(),
+    const orderVisits = habitVisits.filter(
+      (v) => v.orderId === liveOrder.id && v.status === 'qualified'
+    );
+    reversedVisitsCount = orderVisits.length;
+    for (const v of orderVisits) {
+      tx.update(doc(db, 'habitVisits', v.id), {
+        status: 'reversed',
+        reversedAt: serverTimestamp(),
+      });
+    }
+
+    if (liveOrder.appliedVoucherId) {
+      const voucher = redemptions.find((r) => r.id === liveOrder.appliedVoucherId);
+      if (voucher) {
+        tx.update(doc(db, 'kojiRedemptions', voucher.id), {
+          status: 'available',
+          orderId: '',
+          orderNumber: '',
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
+
+    const audId = `aud-void-${Date.now().toString(36)}`;
+    tx.set(doc(db, 'auditLogs', audId), {
+      id: audId,
+      action: 'order_refund_void',
+      severity: 'warning',
+      actorEmail: staffEmail.slice(0, 120),
+      targetId: liveOrder.id,
+      summary: `Void order ${liveOrder.orderNumber} (${reason.slice(0, 120)})`,
+      createdAt: serverTimestamp(),
+    });
   });
 
-  await batch.commit();
-  return { reversedPoints, reversedVisitsCount: orderVisits.length };
+  return { reversedPoints, reversedVisitsCount };
 }
 
 export function computeGrowthDashboardMetrics(params: {

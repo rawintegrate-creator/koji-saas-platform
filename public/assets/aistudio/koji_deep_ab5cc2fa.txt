@@ -1,0 +1,795 @@
+﻿===1.AUTH===
+  );
+
+  // Admin PNG cutout upload endpoint
+  app.post('/api/products/process-png', async (req, res) => {
+    try {
+      const imageDataUrl = String(req.body?.imageDataUrl || '');
+      const rawSlug = String(req.body?.slug || 'menu').trim().toLowerCase();
+      const slug = rawSlug.replace(/[^a-z0-9-_]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'menu';
+      const tolerance = Math.max(0, Math.min(80, Number(req.body?.tolerance ?? 28)));
+      const refineExistingAlpha = Boolean(req.body?.refineExistingAlpha);
+
+      const match = imageDataUrl.match(/^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)$/);
+      if (!match) {
+        res.status(400).json({ error: 'Format data gambar harus PNG, JPG, atau WEBP base64.' });
+        return;
+      }
+
+      const rawBuffer = Buffer.from(match[2], 'base64');
+      if (rawBuffer.byteLength > 10 * 1024 * 1024) {
+        res.status(413).json({ error: 'Ukuran gambar maksimal 10 MB.' });
+        return;
+      }
+
+      const result = refineExistingAlpha
+        ? await (async () => {
+            const { data, info } = await sharp(rawBuffer)
+              .resize(1200, 1200, { fit: 'inside', withoutEnlargement: true })
+              .png({ compressionLevel: 9 })
+              .toBuffer({ resolveWithObject: true });
+            return { pngBuffer: data, width: info.width, height: info.height };
+          })()
+        : await removeBorderBackgroundRgba(rawBuffer, tolerance);
+
+      const fileName = `${slug}-${Date.now().toString(36)}.png`;
+      const targetPath = path.resolve(UPLOADS_DIR, 'products', fileName);
+      if (!targetPath.startsWith(UPLOADS_DIR + path.sep)) {
+        res.status(400).json({ error: 'Path upload tidak valid.' });
+        return;
+      }
+
+      await fs.writeFile(targetPath, result.pngBuffer);
+      res.json({
+        ok: true,
+        imageUrl: `/uploads/products/${fileName}`,
+        width: result.width,
+        height: result.height,
+        sizeBytes: result.pngBuffer.byteLength,
+      });
+    } catch {
+      res.status(500).json({ error: 'Gagal memproses PNG di server.' });
+    }
+  });
+
+  // Admin Wi-Fi QR image upload endpoint
+  app.post('/api/settings/wifi-qr', async (req, res) => {
+    try {
+      const imageDataUrl = String(req.body?.imageDataUrl || '');
+      const match = imageDataUrl.match(/^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)$/);
+      if (!match) {
+        res.status(400).json({ error: 'Format gambar QR harus PNG, JPG, atau WEBP.' });
+        return;
+      }
+
+      const rawBuffer = Buffer.from(match[2], 'base64');
+      if (rawBuffer.byteLength > 8 * 1024 * 1024) {
+        res.status(413).json({ error: 'Ukuran QR Wi-Fi maksimal 8 MB.' });
+        return;
+      }
+
+      const processed = await sharp(rawBuffer)
+        .rotate()
+        .resize(720, 720, { fit: 'contain', background: { r: 255, g: 255, b: 255, alpha: 1 } })
+        .png({ compressionLevel: 9 })
+        .toBuffer();
+
+      const fileName = `wifi-qr-${Date.now().toString(36)}.png`;
+      const targetPath = path.resolve(UPLOADS_DIR, 'wifi', fileName);
+      if (!targetPath.startsWith(UPLOADS_DIR + path.sep)) {
+        res.status(400).json({ error: 'Path upload tidak valid.' });
+        return;
+      }
+
+      await fs.writeFile(targetPath, processed);
+      res.json({ ok: true, imageUrl: `/uploads/wifi/${fileName}` });
+    } catch {
+      res.status(500).json({ error: 'Gagal menyimpan QR Wi-Fi di server.' });
+    }
+  });
+
+  // Admin static QRIS image upload endpoint (owner/manager only; QRIS statis ditampilkan ke customer)
+  app.post('/api/settings/qris-static', async (req, res) => {
+    const caller = await staffAuth.resolveAuthenticatedCaller(req);
+    if (!caller || (caller.role !== 'owner' && caller.role !== 'manager')) {
+      res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat mengunggah QRIS statis.' });
+      return;
+    }
+    if (!staffAuth.verifyCsrfForCookieMutation(req)) {
+      res.status(403).json({ error: 'Permintaan tidak valid.' });
+      return;
+    }
+    try {
+      const imageDataUrl = String(req.body?.imageDataUrl || '');
+      const match = imageDataUrl.match(/^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)$/);
+      if (!match) {
+        res.status(400).json({ error: 'Format gambar QRIS harus PNG, JPG, atau WEBP.' });
+        return;
+      }
+
+      const rawBuffer = Buffer.from(match[2], 'base64');
+      if (rawBuffer.byteLength > 8 * 1024 * 1024) {
+        res.status(413).json({ error: 'Ukuran gambar QRIS maksimal 8 MB.' });
+        return;
+      }
+
+      // QRIS asli tidak boleh di-crop/diskalakan agresif: simpan apa adanya (rotate saja),
+      // dibatasi 1200px sisi terpanjang agar ringan dimuat storefront.
+      const processed = await sharp(rawBuffer)
+        .rotate()
+        .resize(1200, 1200, { fit: 'inside', withoutEnlargement: true })
+        .png({ compressionLevel: 9 })
+        .toBuffer();
+
+      const fileName = `qris-static-${Date.now().toString(36)}.png`;
+      const targetPath = path.resolve(UPLOADS_DIR, 'qris', fileName);
+      if (!targetPath.startsWith(UPLOADS_DIR + path.sep)) {
+        res.status(400).json({ error: 'Path upload tidak valid.' });
+        return;
+      }
+
+      await fs.writeFile(targetPath, processed);
+      res.json({ ok: true, imageUrl: `/uploads/qris/${fileName}` });
+    } catch {
+      res.status(500).json({ error: 'Gagal menyimpan gambar QRIS di server.' });
+    }
+  });
+
+===MEMBER===
+  app.post('/api/members/register', async (req: Request, res: Response) => {
+    if (!verifyMemberCsrf(req)) {
+      res.status(403).json({ error: 'Permintaan tidak valid.' });
+      return;
+    }
+
+    const name = String(req.body?.name || '').trim().slice(0, 80);
+    const rawPhone = String(req.body?.phone || '').trim();
+    const phoneNormalized = normalizePhoneDigits(rawPhone);
+    const emailNormalized = normalizeEmail(req.body?.email);
+    const acceptedTerms = req.body?.acceptedTerms === true;
+    const marketingConsent = Boolean(req.body?.marketingConsent);
+    const rawAuthMethod = String(req.body?.authMethod || 'whatsapp').trim();
+    const authMethod: MemberAuthMethod =
+      rawAuthMethod === 'google' || rawAuthMethod === 'gmail' ? rawAuthMethod : 'whatsapp';
+    const firebaseUid =
+      typeof req.body?.firebaseUid === 'string' && req.body.firebaseUid.trim()
+        ? req.body.firebaseUid.trim().slice(0, 128)
+        : undefined;
+
+    if (!acceptedTerms) {
+      res.status(400).json({
+        error: 'Setujui Ketentuan Layanan dan Kebijakan Privasi untuk mengaktifkan akun member.',
+      });
+      return;
+    }
+    if (name.length < 2) {
+      res.status(400).json({ error: 'Masukkan nama panggilan atau nama lengkap minimal 2 karakter.' });
+      return;
+    }
+    if (phoneNormalized.length < 10 || phoneNormalized.length > 15) {
+      res.status(400).json({
+        error: 'Masukkan nomor WhatsApp yang valid (contoh: 081234567890).',
+      });
+      return;
+    }
+    if (emailNormalized && !isValidEmail(emailNormalized)) {
+      res.status(400).json({ error: 'Format alamat Gmail / email tidak valid.' });
+      return;
+    }
+
+    const members = await readMembers();
+    const now = Date.now();
+    const existingIdx = members.findIndex(
+      (m) =>
+        m.phoneNormalized === phoneNormalized ||
+        (Boolean(emailNormalized) && m.emailNormalized === emailNormalized)
+    );
+
+  // Member lookup login via Google/Gmail or WhatsApp
+  app.post('/api/members/login', async (req: Request, res: Response) => {
+    const rawIdentifier = String(
+      req.body?.identifier || req.body?.email || req.body?.phone || ''
+    ).trim();
+    const firebaseUid = String(req.body?.firebaseUid || '').trim();
+    const phoneNorm = normalizePhoneDigits(rawIdentifier);
+    const emailNorm = rawIdentifier.includes('@') ? normalizeEmail(rawIdentifier) : '';
+
+    if (!firebaseUid && !emailNorm && phoneNorm.length < 9) {
+      res.status(400).json({ error: 'Masukkan nomor WhatsApp atau alamat Gmail yang terdaftar.' });
+      return;
+    }
+
+    const members = await readMembers();
+    const matched = members.find(
+      (m) =>
+        (firebaseUid && m.firebaseUid === firebaseUid) ||
+        (emailNorm && m.emailNormalized === emailNorm) ||
+        (!emailNorm && phoneNorm.length >= 9 && m.phoneNormalized === phoneNorm)
+    );
+
+    if (!matched) {
+      res.status(404).json({
+        error: 'Akun belum terdaftar sebagai member Koji People. Yuk daftar 10 detik dan dapat +10 Poin!',
+        code: 'MEMBER_NOT_FOUND',
+      });
+      return;
+    }
+
+    const now = Date.now();
+    const token = signMemberToken({
+      sub: matched.id,
+      memberCode: matched.memberCode,
+      iat: now,
+      exp: now + MEMBER_TOKEN_TTL_MS,
+    });
+    setMemberSessionCookie(req, res, token);
+    res.json({ member: sanitizeMember(matched) });
+  });
+
+  // Restore current logged-in member from HttpOnly cookie
+===2.TABS===
+src/components/backoffice/BackOffice.tsx:300:const ORDER_STATUS_META: Record<OrderStatus, { label: string; badge: string }> = {
+src/components/backoffice/BackOffice.tsx:301:  pending: { label: 'Pending', badge: 'bg-amber-100 text-amber-900 border-amber-300' },
+src/components/backoffice/BackOffice.tsx:302:  preparing: { label: 'Preparing', badge: 'bg-sky-100 text-sky-900 border-sky-300' },
+src/components/backoffice/BackOffice.tsx:303:  ready: { label: 'Ready', badge: 'bg-emerald-100 text-emerald-900 border-emerald-300' },
+src/components/backoffice/BackOffice.tsx:304:  completed: { label: 'Completed', badge: 'bg-neutral-200 text-neutral-800 border-neutral-300' },
+src/components/backoffice/BackOffice.tsx:305:  cancelled: { label: 'Cancelled', badge: 'bg-red-100 text-red-900 border-red-300' },
+src/components/backoffice/BackOffice.tsx:308:const PAY_STATUS_META: Record<PaymentStatus, { label: string; cls: string }> = {
+src/components/backoffice/BackOffice.tsx:309:  unpaid: { label: 'Unpaid', cls: 'bg-amber-50 text-amber-900 border-amber-200' },
+src/components/backoffice/BackOffice.tsx:310:  waiting_payment: { label: 'Waiting Gateway', cls: 'bg-sky-50 text-sky-900 border-sky-200' },
+src/components/backoffice/BackOffice.tsx:312:    label: 'Verifikasi Kasir',
+src/components/backoffice/BackOffice.tsx:315:  paid: { label: 'Paid', cls: 'bg-emerald-50 text-emerald-900 border-emerald-200' },
+src/components/backoffice/BackOffice.tsx:316:  refunded: { label: 'Refunded', cls: 'bg-neutral-100 text-neutral-700 border-neutral-300' },
+src/components/backoffice/BackOffice.tsx:328:const NAV_GROUPS: { label: string; ids: AdminTab[] }[] = [
+src/components/backoffice/BackOffice.tsx:329:  { label: 'Layanan Hari Ini', ids: ['pos', 'orders', 'floor'] },
+src/components/backoffice/BackOffice.tsx:330:  { label: 'Bisnis & Katalog', ids: ['overview', 'products', 'members', 'knowledge'] },
+src/components/backoffice/BackOffice.tsx:331:  { label: 'Tim & Toko', ids: ['attendance'] },
+src/components/backoffice/BackOffice.tsx:1479:              label: tbl.label,
+src/components/backoffice/BackOffice.tsx:1696:      { dateKey: string; label: string; fullDate: string; revenue: number; orders: number }
+src/components/backoffice/BackOffice.tsx:1708:        label: d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' }),
+src/components/backoffice/BackOffice.tsx:2395:      options: [{ id: `opt-${Date.now().toString(36)}-1`, label: '', priceDelta: 0 }],
+src/components/backoffice/BackOffice.tsx:2426:        label: o.label.trim(),
+src/components/backoffice/BackOffice.tsx:2671:          label: newTableLabel,
+src/components/backoffice/BackOffice.tsx:2688:              label: newTableLabel,
+src/components/backoffice/BackOffice.tsx:2728:              label: tbl.label,
+src/components/backoffice/BackOffice.tsx:2783:              label: editingTable.label,
+src/components/backoffice/BackOffice.tsx:2995:        label: option?.label || requestType,
+src/components/backoffice/BackOffice.tsx:3615:    label: string;
+src/components/backoffice/BackOffice.tsx:3622:      label: 'Kasir',
+src/components/backoffice/BackOffice.tsx:3629:      label: 'Dapur & Bar',
+src/components/backoffice/BackOffice.tsx:3636:      label: 'Lantai & Meja',
+src/components/backoffice/BackOffice.tsx:3646:      label: 'Ringkasan',
+src/components/backoffice/BackOffice.tsx:3656:      label: 'Menu & Gudang',
+src/components/backoffice/BackOffice.tsx:3663:      label: 'Pelanggan & QR',
+src/components/backoffice/BackOffice.tsx:3670:      label: 'Tim & Toko',
+src/components/backoffice/BackOffice.tsx:3677:      label: 'Knowledge Base',
+src/components/backoffice/BackOffice.tsx:5046:                        label: 'Semua Menu',
+src/components/backoffice/BackOffice.tsx:5052:                        label: 'Tersedia Aktif',
+src/components/backoffice/BackOffice.tsx:5058:                        label: 'Stok Menipis (<15)',
+src/components/backoffice/BackOffice.tsx:5064:                        label: 'Habis / Nonaktif',
+src/components/backoffice/BackOffice.tsx:6117:                              setEditingTable({ ...editingTable, label: e.target.value })
+src/components/backoffice/BackOffice.tsx:7790:                          label: '',
+src/components/backoffice/BackOffice.tsx:7814:                            i === idx ? { ...o, label: e.target.value } : o
+src/components/app/BackOfficeView.tsx:83:type BackOfficeTab = 'branding' | 'photos' | 'home' | 'about' | 'storeInfo' | 'assets';
+src/components/app/BackOfficeView.tsx:92:const LOGO_VARIANTS: { id: KojiLogoVariant; label: string; desc: string }[] = [
+src/components/app/BackOfficeView.tsx:93:  { id: 'tri-color', label: 'Tri-Color Official', desc: 'Forest + Leaf + Vermilion' },
+src/components/app/BackOfficeView.tsx:94:  { id: 'amber', label: 'Koji Amber', desc: 'Hangat & Ikonik' },
+src/components/app/BackOfficeView.tsx:95:  { id: 'forest', label: 'Deep Forest', desc: 'Industrial Minimal' },
+src/components/app/BackOfficeView.tsx:96:  { id: 'vermilion', label: 'Vermilion Accent', desc: 'Playground Energetic' },
+src/components/app/BackOfficeView.tsx:97:  { id: 'amber-tile', label: 'Amber Tile', desc: 'Dark Framed App Tile' },
+src/components/app/BackOfficeView.tsx:98:  { id: 'cream', label: 'Warm Cream', desc: 'Light Monochrome' },
+src/components/app/BackOfficeView.tsx:101:const PHOTO_PRESETS: { label: string; url: string }[] = [
+src/components/app/BackOfficeView.tsx:102:  { label: 'Outdoor Garden', url: IMAGES.gardenOutdoor },
+src/components/app/BackOfficeView.tsx:103:  { label: 'Cover Everyday Brew', url: OFFICIAL_ASSETS.coverArtwork },
+src/components/app/BackOfficeView.tsx:104:  { label: 'Poster Menu 2026', url: OFFICIAL_ASSETS.menu2026 },
+src/components/app/BackOfficeView.tsx:105:  { label: 'Biji Kopi', url: IMAGES.roastedCoffeeBeans },
+src/components/app/BackOfficeView.tsx:106:  { label: 'Orochi Iced', url: IMAGES.orochiIced },
+src/components/app/BackOfficeView.tsx:107:  { label: 'Dawn Whisper', url: IMAGES.dawnWhisper },
+src/components/app/BackOfficeView.tsx:108:  { label: 'Matcha Miracle', url: IMAGES.matchaMiracle },
+src/components/app/BackOfficeView.tsx:109:  { label: 'Choco Berry', url: IMAGES.chocoBerry },
+src/components/app/BackOfficeView.tsx:110:  { label: 'Batu & Lumut', url: IMAGES.heroStoneBackground },
+src/components/app/BackOfficeView.tsx:111:  { label: 'Daun Tropis', url: IMAGES.botanicalLeaves },
+src/components/app/BackOfficeView.tsx:112:  { label: 'Kopag Card', url: OFFICIAL_ASSETS.kopagCover },
+src/components/app/BackOfficeView.tsx:113:  { label: 'Daylight Card', url: OFFICIAL_ASSETS.daylightCover },
+src/components/app/BackOfficeView.tsx:114:  { label: 'After Dark Card', url: OFFICIAL_ASSETS.afterdarkCover },
+src/components/app/BackOfficeView.tsx:119:  label: string;
+src/components/app/BackOfficeView.tsx:126:    label: 'Hero Utama (Home & Cerita Koji)',
+src/components/app/BackOfficeView.tsx:133:    label: 'Background Halaman Masuk / Daftar',
+src/components/app/BackOfficeView.tsx:140:    label: 'Ruang Indoor Koji Space',
+src/components/app/BackOfficeView.tsx:147:    label: 'Garden & Outdoor Space',
+src/components/app/BackOfficeView.tsx:154:    label: 'Banner Promo Katalog',
+src/components/app/BackOfficeView.tsx:161:    label: 'Banner Promo Bundle Hemat',
+src/components/app/BackOfficeView.tsx:168:    label: 'Banner Member & Header Menu Drawer',
+src/components/app/BackOfficeView.tsx:175:    label: 'Single Origin Beans Poster',
+src/components/app/BackOfficeView.tsx:182:    label: 'Daun Tropis & Visual Story',
+src/components/app/BackOfficeView.tsx:232:  label: string;
+src/components/app/BackOfficeView.tsx:277:  const [activeTab, setActiveTab] = useState<BackOfficeTab>('branding');
+src/components/app/BackOfficeView.tsx:889:  const tabs: { id: BackOfficeTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+src/components/app/BackOfficeView.tsx:890:    { id: 'branding', label: 'Logo & Ikon', icon: Sparkles },
+src/components/app/BackOfficeView.tsx:891:    { id: 'photos', label: 'Foto & Overlay', icon: ImageIcon },
+src/components/app/BackOfficeView.tsx:892:    { id: 'home', label: 'Mode Home', icon: Home },
+src/components/app/BackOfficeView.tsx:893:    { id: 'about', label: 'Cerita Koji', icon: BookOpen },
+src/components/app/BackOfficeView.tsx:894:    { id: 'storeInfo', label: 'Info & Kontak', icon: MapPin },
+src/components/app/BackOfficeView.tsx:895:    { id: 'assets', label: 'Asset Library Visual', icon: Layers },
+src/components/app/BackOfficeView.tsx:1039:          const active = activeTab === t.id;
+src/components/app/BackOfficeView.tsx:1059:      {activeTab === 'branding' && (
+src/components/app/BackOfficeView.tsx:1671:      {activeTab === 'photos' && (
+src/components/app/BackOfficeView.tsx:1863:      {activeTab === 'home' && (
+src/components/app/BackOfficeView.tsx:2197:      {activeTab === 'about' && (
+src/components/app/BackOfficeView.tsx:2594:      {activeTab === 'storeInfo' && (
+src/components/app/BackOfficeView.tsx:2642:      {activeTab === 'assets' && (
+===3.LOCALSTORAGE===
+src/context/KojiContext.tsx:363:      const cached = window.localStorage.getItem(SITE_CONFIG_STORAGE_KEY);
+src/context/KojiContext.tsx:434:      const saved = window.localStorage.getItem(TRACKED_ORDERS_STORAGE_KEY);
+src/context/KojiContext.tsx:447:        const saved = window.localStorage.getItem(TRACKED_ORDERS_STORAGE_KEY);
+src/context/KojiContext.tsx:513:      window.localStorage.setItem(TRACKED_ORDERS_STORAGE_KEY, JSON.stringify(orders.slice(0, 40)));
+src/context/KojiContext.tsx:542:        window.localStorage.setItem(SITE_CONFIG_STORAGE_KEY, JSON.stringify(merged));
+src/context/KojiContext.tsx:677:      window.localStorage.setItem(SITE_CONFIG_STORAGE_KEY, JSON.stringify(merged));
+src/context/KojiContext.tsx:724:      window.localStorage.removeItem(SITE_CONFIG_STORAGE_KEY);
+src/components/backoffice/BackOffice.tsx:420:      return window.localStorage.getItem('koji_sidebar_collapsed') === '1';
+src/components/backoffice/BackOffice.tsx:444:      window.localStorage.setItem('koji_sidebar_collapsed', sidebarCollapsed ? '1' : '0');
+src/components/backoffice/BackOffice.tsx:547:      return window.localStorage.getItem('koji_kds_dark') === '1';
+src/components/backoffice/BackOffice.tsx:2146:        window.localStorage.setItem('koji_kds_dark', next ? '1' : '0');
+src/components/backoffice/KdsOrdersBoard.tsx:131:    return Number(window.localStorage.getItem(`koji_kds_chat_read_${orderId}`) || '0');
+src/components/backoffice/KdsOrdersBoard.tsx:560:      return window.localStorage.getItem('koji_orders_view_mode') === 'table'
+src/components/backoffice/KdsOrdersBoard.tsx:585:      window.localStorage.setItem('koji_orders_view_mode', viewMode);
+src/components/backoffice/KdsOrderDrawer.tsx:126:      window.localStorage.setItem(`koji_kds_chat_read_${order.id}`, String(Date.now()));
+src/services/notificationService.ts:42:    return window.localStorage.getItem(`${MUTE_KEY_PREFIX}${scope}`) === '1';
+src/services/notificationService.ts:50:    window.localStorage.setItem(`${MUTE_KEY_PREFIX}${scope}`, muted ? '1' : '0');
+src/utils/qrGrowthService.ts:31:    let id = window.localStorage.getItem(key);
+src/utils/qrGrowthService.ts:34:      window.localStorage.setItem(key, id);
+===4.FIREBASE===
+src/firebase.ts:3:import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+src/firebase.ts:83:    await getDocFromServer(doc(db, 'test', 'connection'));
+src/components/app/BackOfficeView.tsx:2:import { getRedirectResult, onAuthStateChanged, signInWithPopup, signInWithRedirect, User } from 'firebase/auth';
+src/components/app/BackOfficeView.tsx:3:import { collection, doc, onSnapshot, orderBy, query } from 'firebase/firestore';
+src/components/app/BackOfficeView.tsx:340:      unsubAdminDoc = onSnapshot(
+src/components/app/BackOfficeView.tsx:427:      await signInWithPopup(auth, googleProvider);
+src/components/app/BackOfficeView.tsx:432:          await signInWithRedirect(auth, googleProvider);
+src/components/app/BackOfficeView.tsx:508:      const cred = await signInWithPopup(auth, googleProvider);
+src/components/app/BackOfficeView.tsx:519:          await signInWithRedirect(auth, googleProvider);
+src/components/app/BackOfficeView.tsx:559:    const unsubProds = onSnapshot(
+src/components/app/BackOfficeView.tsx:581:    const unsubTables = onSnapshot(
+src/components/app/BackOfficeView.tsx:603:    const unsubEntries = onSnapshot(
+src/components/app/BackOfficeView.tsx:622:    const unsubCfg = onSnapshot(
+src/components/backoffice/GrowthFlywheelTab.tsx:2:import { doc, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+src/components/backoffice/GrowthFlywheelTab.tsx:381:      await setDoc(doc(db, 'crmAutomations', rule.id), {
+src/components/backoffice/GrowthFlywheelTab.tsx:548:      await setDoc(doc(db, 'marketingCampaigns', camp.id), payload);
+src/components/backoffice/GrowthFlywheelTab.tsx:550:      await setDoc(doc(db, 'auditLogs', audId), {
+src/components/backoffice/AttendanceTab.tsx:2:import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
+src/components/backoffice/AttendanceTab.tsx:204:      await setDoc(doc(db, 'attendance', recId), {
+src/components/backoffice/PosConsole.tsx:27:import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
+src/components/backoffice/PosConsole.tsx:396:        await setDoc(doc(db, 'auditLogs', auditId), {
+src/components/backoffice/KdsOrdersBoard.tsx:15:import { collection, onSnapshot, orderBy, query } from 'firebase/firestore';
+src/components/backoffice/KdsOrdersBoard.tsx:633:      return onSnapshot(
+src/components/backoffice/KdsOrderDrawer.tsx:5:  onSnapshot,
+src/components/backoffice/KdsOrderDrawer.tsx:9:  setDoc,
+src/components/backoffice/KdsOrderDrawer.tsx:145:    const unsub = onSnapshot(
+src/components/backoffice/KdsOrderDrawer.tsx:214:      await setDoc(doc(db, 'orders', order.id, 'internalNotes', noteId), {
+src/components/backoffice/WarehouseRecipeTab.tsx:3:  deleteDoc,
+src/components/backoffice/WarehouseRecipeTab.tsx:6:  setDoc,
+src/components/backoffice/WarehouseRecipeTab.tsx:157:      await setDoc(doc(db, 'warehouseItems', cleanId), {
+src/components/backoffice/WarehouseRecipeTab.tsx:180:      await deleteDoc(doc(db, 'warehouseItems', id));
+src/components/backoffice/WarehouseRecipeTab.tsx:246:      await setDoc(doc(db, 'recipes', editingRecipeProduct.id), {
+src/components/backoffice/BackOffice.tsx:2:import { User, signInWithPopup, signOut } from 'firebase/auth';
+src/components/backoffice/BackOffice.tsx:5:  deleteDoc,
+src/components/backoffice/BackOffice.tsx:7:  onSnapshot,
+src/components/backoffice/BackOffice.tsx:11:  setDoc,
+src/components/backoffice/BackOffice.tsx:12:  updateDoc,
+src/components/backoffice/BackOffice.tsx:755:      await signInWithPopup(auth, googleProvider);
+src/components/backoffice/BackOffice.tsx:1030:    const unsubOrders = onSnapshot(
+src/components/backoffice/BackOffice.tsx:1048:    const unsubMembers = onSnapshot(
+src/components/backoffice/BackOffice.tsx:1063:    const unsubAdmins = onSnapshot(
+src/components/backoffice/BackOffice.tsx:1078:    const unsubRedemptions = onSnapshot(
+src/components/backoffice/BackOffice.tsx:1094:    const unsubWarehouse = onSnapshot(
+src/components/backoffice/BackOffice.tsx:1109:    const unsubRecipes = onSnapshot(
+src/components/backoffice/BackOffice.tsx:1125:    const unsubLogs = onSnapshot(
+src/components/backoffice/BackOffice.tsx:1141:    const unsubAttendance = onSnapshot(
+src/components/backoffice/BackOffice.tsx:1156:    const unsubGrowthCfg = onSnapshot(
+src/components/backoffice/BackOffice.tsx:1171:    const unsubCampaigns = onSnapshot(
+src/components/backoffice/BackOffice.tsx:1192:    const unsubBundles = onSnapshot(
+src/components/backoffice/BackOffice.tsx:1211:    const unsubMarketingCampaigns = onSnapshot(
+src/components/backoffice/BackOffice.tsx:1231:    const unsubHabitVisits = onSnapshot(
+src/components/backoffice/BackOffice.tsx:1247:    const unsubPointLedger = onSnapshot(
+src/components/backoffice/BackOffice.tsx:1263:    const unsubExceptions = onSnapshot(
+src/components/backoffice/BackOffice.tsx:1279:    const unsubFullCircle = onSnapshot(
+src/components/backoffice/BackOffice.tsx:1295:    const unsubReferrals = onSnapshot(
+src/components/backoffice/BackOffice.tsx:1310:    const unsubCrmAuto = onSnapshot(
+src/components/backoffice/BackOffice.tsx:1330:    const unsubCrmLogs = onSnapshot(
+src/components/backoffice/BackOffice.tsx:1346:    const unsubAuditLogs = onSnapshot(
+src/components/backoffice/BackOffice.tsx:1364:    const unsubServiceRequests = onSnapshot(
+src/components/backoffice/BackOffice.tsx:2278:      await deleteDoc(doc(db, 'orders', orderId));
+===FB_TOTAL===
+93
+===5.HEADER_GOOGLE===
+src/components/public/KojiFrontLanding.tsx:28:  lang: 'ID' | 'EN';
+src/components/public/KojiFrontLanding.tsx:29:  onToggleLang: () => void;
+src/components/public/KojiFrontLanding.tsx:71:const MAPS_URL =
+src/components/public/KojiFrontLanding.tsx:72:  'https://maps.google.com/?q=Perumahan+Griya+Shanta+Blok+K+No+360+Malang';
+src/components/public/KojiFrontLanding.tsx:80:  lang,
+src/components/public/KojiFrontLanding.tsx:81:  onToggleLang,
+src/components/public/KojiFrontLanding.tsx:389:  const isDarkUi = mood !== 'morning';
+src/components/public/KojiFrontLanding.tsx:393:      lang === 'ID'
+src/components/public/KojiFrontLanding.tsx:395:            kicker: 'Griya Shanta Blok K-360 ┬╖ Malang',
+src/components/public/KojiFrontLanding.tsx:398:            login: 'Masuk Member',
+src/components/public/KojiFrontLanding.tsx:400:            maps: 'Google Maps',
+src/components/public/KojiFrontLanding.tsx:412:            kicker: 'Griya Shanta Block K-360 ┬╖ Malang',
+src/components/public/KojiFrontLanding.tsx:415:            login: 'Member Sign In',
+src/components/public/KojiFrontLanding.tsx:417:            maps: 'Google Maps',
+src/components/public/KojiFrontLanding.tsx:428:    [lang]
+src/components/public/KojiFrontLanding.tsx:435:      className={`relative w-full max-w-full h-[100svh] max-h-[100svh] overflow-hidden overflow-x-clip select-none transition-colors duration-500 ${
+src/components/public/KojiFrontLanding.tsx:442:        className="absolute inset-0 w-full h-full z-0 touch-none"
+src/components/public/KojiFrontLanding.tsx:443:        aria-label="Dunia 3D interaktif rumah KOJI SPACE Griya Shanta Blok K-360 Malang"
+src/components/public/KojiFrontLanding.tsx:447:        <div className="absolute inset-0 z-10 flex items-center justify-center p-6 text-center bg-[#F5F2EA] text-[#132217]">
+src/components/public/KojiFrontLanding.tsx:465:        className={`pointer-events-none absolute inset-x-0 top-0 h-44 z-[1] transition-colors duration-500 ${
+src/components/public/KojiFrontLanding.tsx:466:          isDarkUi
+src/components/public/KojiFrontLanding.tsx:473:      <header className="relative z-10 w-full px-3 sm:px-6 pt-[max(12px,env(safe-area-inset-top))] pointer-events-none">
+src/components/public/KojiFrontLanding.tsx:476:            isDarkUi
+src/components/public/KojiFrontLanding.tsx:485:                isDarkUi ? 'bg-white/10 border-white/15' : 'bg-white border-[#132217]/10'
+src/components/public/KojiFrontLanding.tsx:490:                darkMode={isDarkUi}
+src/components/public/KojiFrontLanding.tsx:500:          {/* Right: single balanced cluster ΓÇö Maps + divider + language + CTA */}
+src/components/public/KojiFrontLanding.tsx:503:              href={MAPS_URL}
+src/components/public/KojiFrontLanding.tsx:507:                isDarkUi ? 'text-[#F5F2EA]/78' : 'text-[#132217]/75'
+src/components/public/KojiFrontLanding.tsx:511:              {copy.maps}
+src/components/public/KojiFrontLanding.tsx:516:                isDarkUi ? 'bg-white/22' : 'bg-[#132217]/18'
+src/components/public/KojiFrontLanding.tsx:521:              onClick={onToggleLang}
+src/components/public/KojiFrontLanding.tsx:524:                isDarkUi
+src/components/public/KojiFrontLanding.tsx:529:              {lang}
+src/components/public/KojiFrontLanding.tsx:535:                isDarkUi
+src/components/public/KojiFrontLanding.tsx:547:      <div className="pointer-events-none fixed left-4 sm:left-8 top-[72px] sm:top-[78px] z-10 max-w-[min(390px,calc(100vw-32px))]">
+src/components/public/KojiFrontLanding.tsx:550:            isDarkUi ? 'text-amber-200' : 'text-[#132217]/78'
+src/components/public/KojiFrontLanding.tsx:557:            isDarkUi ? 'text-[#F8F5EE]' : 'text-[#132217]'
+src/components/public/KojiFrontLanding.tsx:567:              isDarkUi
+src/components/public/KojiFrontLanding.tsx:577:              isDarkUi ? 'text-white/72' : 'text-[#132217]/68'
+src/components/public/KojiFrontLanding.tsx:588:          className={`fixed left-4 sm:left-8 bottom-[132px] sm:bottom-[92px] z-20 max-w-[280px] rounded-2xl border p-3.5 shadow-[0_14px_34px_rgba(0,0,0,0.22)] transition-colors ${
+src/components/public/KojiFrontLanding.tsx:589:            isDarkUi
+src/components/public/KojiFrontLanding.tsx:596:              {lang === 'ID' ? hotspotData.titleID : hotspotData.titleEN}
+src/components/public/KojiFrontLanding.tsx:608:            {lang === 'ID' ? hotspotData.descID : hotspotData.descEN}
+src/components/public/KojiFrontLanding.tsx:615:        className="fixed left-3 sm:left-1/2 sm:-translate-x-1/2 z-20 flex flex-col items-start sm:items-center gap-1.5 max-w-[calc(100vw-164px)] sm:max-w-[min(780px,calc(100vw-380px))]"
+src/components/public/KojiFrontLanding.tsx:623:            isDarkUi
+src/components/public/KojiFrontLanding.tsx:644:              isDarkUi
+src/components/public/KojiFrontLanding.tsx:669:                        : isDarkUi
+src/components/public/KojiFrontLanding.tsx:683:              className={`hidden sm:block h-4 w-px ${isDarkUi ? 'bg-white/15' : 'bg-[#132217]/12'}`}
+src/components/public/KojiFrontLanding.tsx:697:                        ? isDarkUi
+src/components/public/KojiFrontLanding.tsx:700:                        : isDarkUi
+src/components/public/KojiFrontLanding.tsx:705:                    {lang === 'ID' ? CAMERA_PRESETS[id].labelID : CAMERA_PRESETS[id].labelEN}
+src/components/public/KojiFrontLanding.tsx:713:              className={`hidden lg:block h-4 w-px ${isDarkUi ? 'bg-white/15' : 'bg-[#132217]/12'}`}
+src/components/public/KojiFrontLanding.tsx:739:                  : isDarkUi
+src/components/public/LandingView.tsx:66:        <div className="relative rounded-[24px] overflow-hidden border border-koji-border bg-black min-h-[280px] sm:min-h-[360px] flex items-end p-5 sm:p-8 lg:p-10">
+src/components/public/LandingView.tsx:71:            className="absolute inset-0 w-full h-full object-cover object-center"
+src/components/public/LandingView.tsx:73:          <div className="absolute inset-0" style={buildScrimStyle(siteConfig.theme)} />
+src/components/public/LandingView.tsx:75:            <div className="hidden sm:block absolute top-5 right-6 z-10">
+src/components/public/LandingView.tsx:79:          <div className="relative z-10 text-koji-cream max-w-2xl space-y-3">
+src/components/public/LandingView.tsx:108:                    Gabung Member My Koji
+src/components/public/LandingView.tsx:145:          <div className="lg:col-span-6 koji-card relative overflow-hidden p-4 sm:p-6 space-y-3.5">
+src/components/public/LandingView.tsx:146:            <BotanicalLeavesAccent className="w-28 h-28 absolute -right-4 -bottom-4 opacity-30 pointer-events-none" />
+src/components/public/LandingView.tsx:227:                      ? openGuestGate('Pemesanan & Menu Member')
+src/components/public/LandingView.tsx:247:                    <div className="aspect-square rounded-xl overflow-hidden bg-koji-canvas">
+src/components/public/LandingView.tsx:443:                Kopag, Daylight & <span className="font-serif italic font-medium text-koji-amber">After Dark</span>
+src/components/public/LandingView.tsx:460:              { title: 'Kopag Pass', sub: '07.00 ΓÇô 12.00', img: OFFICIAL_ASSETS.kopagCover, fit: 'contain' as const },
+src/components/public/LandingView.tsx:461:              { title: 'Daylight Pass', sub: '12.00 ΓÇô 17.00', img: OFFICIAL_ASSETS.daylightCover, fit: 'contain' as const },
+src/components/public/LandingView.tsx:462:              { title: 'After Dark Pass', sub: '17.00 ΓÇô 22.00', img: OFFICIAL_ASSETS.afterdarkCover, fit: 'contain' as const },
+src/components/public/LandingView.tsx:467:                className="rounded-2xl overflow-hidden bg-black border border-white/15 flex flex-col"
+src/components/public/LandingView.tsx:469:                <div className="aspect-[16/10] bg-[#0B1610] overflow-hidden">
+src/components/public/LandingView.tsx:487:        {siteConfig.about.showFooterContact && (
+src/components/public/LandingView.tsx:536:                  Google Maps
+===FIREBASE_TS===
+1:import { initializeApp } from 'firebase/app';
+2:import { GoogleAuthProvider, getAuth } from 'firebase/auth';
+3:import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+4:import firebaseConfig from './firebase-applet-config.json';
+6:export const BOOTSTRAP_ADMIN_EMAIL = 'adhibbagusnf009@gmail.com';
+7:export const OWNER_BOOTSTRAP_EMAILS = [
+12:export function isBootstrapOwnerEmail(email?: string | null): boolean {
+18:const app = initializeApp(firebaseConfig);
+19:export const auth = getAuth(app);
+20:export const googleProvider = new GoogleAuthProvider();
+23:export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+25:export enum OperationType {
+34:export interface FirestoreErrorInfo {
+53:export function handleFirestoreError(
+81:export async function testFirestoreConnection(): Promise<boolean> {
+===AUTH_MODAL===
+src/components/public/AuthView.tsx:2:import { getRedirectResult, signInWithPopup, signInWithRedirect } from 'firebase/auth';
+src/components/public/AuthView.tsx:19:import { auth, googleProvider } from '../../firebase';
+src/components/public/AuthView.tsx:20:import { loginMemberAccount, MemberApiError } from '../../services/memberService';
+src/components/public/AuthView.tsx:21:import { describeAuthFailure, isPopupDismissal, shouldFallbackToRedirect } from '../../utils/authFailure';
+src/components/public/AuthView.tsx:45:  const [googleBusy, setGoogleBusy] = useState(false);
+src/components/public/AuthView.tsx:46:  const [loginError, setLoginError] = useState<string | null>(null);
+src/components/public/AuthView.tsx:52:    authMethod: 'google' | 'gmail' | 'whatsapp';
+src/components/public/AuthView.tsx:55:  const finishGoogleSignIn = async (cred: { user: import('firebase/auth').User }) => {
+src/components/public/AuthView.tsx:71:    } catch (err) {
+src/components/public/AuthView.tsx:72:      if (err instanceof MemberApiError && err.status === 404) {
+src/components/public/AuthView.tsx:78:          authMethod: 'google',
+src/components/public/AuthView.tsx:81:          'Akun Google terhubung! Lengkapi nama & WhatsApp untuk klaim +10 Poin.',
+src/components/public/AuthView.tsx:90:  // Resume login setelah fallback full-page redirect dari Google kembali.
+src/components/public/AuthView.tsx:93:    getRedirectResult(auth)
+src/components/public/AuthView.tsx:95:        if (!cancelled && cred?.user) await finishGoogleSignIn(cred);
+src/components/public/AuthView.tsx:97:      .catch((err) => {
+src/components/public/AuthView.tsx:100:          setLoginError(describeAuthFailure(err));
+src/components/public/AuthView.tsx:109:  const handleGoogleSignIn = async () => {
+src/components/public/AuthView.tsx:110:    setGoogleBusy(true);
+src/components/public/AuthView.tsx:111:    setLoginError(null);
+src/components/public/AuthView.tsx:114:      const cred = await signInWithPopup(auth, googleProvider);
+src/components/public/AuthView.tsx:115:      await finishGoogleSignIn(cred);
+src/components/public/AuthView.tsx:116:    } catch (err) {
+src/components/public/AuthView.tsx:117:      if (isPopupDismissal(err)) {
+src/components/public/AuthView.tsx:118:        setGoogleBusy(false);
+src/components/public/AuthView.tsx:121:      if (shouldFallbackToRedirect(err)) {
+src/components/public/AuthView.tsx:123:          await signInWithRedirect(auth, googleProvider);
+src/components/public/AuthView.tsx:124:          return; // halaman penuh Google ΓÇö state dilanjutkan oleh getRedirectResult
+src/components/public/AuthView.tsx:125:        } catch (redirectErr) {
+src/components/public/AuthView.tsx:127:          setLoginError(describeAuthFailure(redirectErr));
+src/components/public/AuthView.tsx:128:          setGoogleBusy(false);
+src/components/public/AuthView.tsx:133:      setLoginError(describeAuthFailure(err));
+src/components/public/AuthView.tsx:135:      setGoogleBusy(false);
+src/components/public/AuthView.tsx:143:      setLoginError('Masukkan nomor WhatsApp atau Gmail terdaftar.');
+src/components/public/AuthView.tsx:147:    setLoginError(null);
+src/components/public/AuthView.tsx:161:    } catch (err) {
+src/components/public/AuthView.tsx:162:      if (err instanceof MemberApiError && err.status === 404) {
+src/components/public/AuthView.tsx:169:        setLoginError(err.message);
+src/components/public/AuthView.tsx:171:        setLoginError(err instanceof Error ? err.message : 'Gagal masuk. Coba lagi.');
+src/components/public/AuthView.tsx:325:                  setLoginError(null);
+src/components/public/AuthView.tsx:359:              {loginError && !loginModalOpen && (
+src/components/public/AuthView.tsx:361:                  <p className="text-[10.5px] leading-snug text-amber-950 m-0">{loginError}</p>
+src/components/public/AuthView.tsx:394:            {/* Divider + Google */}
+src/components/public/AuthView.tsx:405:              disabled={googleBusy}
+src/components/public/AuthView.tsx:406:              onClick={handleGoogleSignIn}
+src/components/public/AuthView.tsx:409:              {googleBusy ? (
+src/components/public/AuthView.tsx:417:                {lang === 'ID' ? 'Lanjutkan dengan Akun Google' : 'Continue with Google'}
+src/components/public/AuthView.tsx:501:                aria-label="Tutup popup masuk"
+src/components/public/AuthView.tsx:525:              {loginError && (
+src/components/public/AuthView.tsx:527:                  <p className="text-[11px] leading-snug text-amber-950 m-0">{loginError}</p>
+src/components/public/AuthView.tsx:554:                disabled={googleBusy}
+src/components/public/AuthView.tsx:555:                onClick={handleGoogleSignIn}
+src/components/public/AuthView.tsx:561:                <span>Masuk dengan Google</span>
+src/components/public/AuthView.tsx:610:                aria-label="Tutup popup benefit"
+src/components/public/MemberOnboardingModal.tsx:2:import { getRedirectResult, signInWithPopup, signInWithRedirect } from 'firebase/auth';
+src/components/public/MemberOnboardingModal.tsx:19:import { auth, googleProvider } from '../../firebase';
+src/components/public/MemberOnboardingModal.tsx:24:import { describeAuthFailure, isPopupDismissal, shouldFallbackToRedirect } from '../../utils/authFailure';
+src/components/public/MemberOnboardingModal.tsx:51:  const [authMethod, setAuthMethod] = useState<'google' | 'gmail' | 'whatsapp'>('whatsapp');
+src/components/public/MemberOnboardingModal.tsx:52:  const [googleConnected, setGoogleConnected] = useState(false);
+src/components/public/MemberOnboardingModal.tsx:54:  const [googleNotice, setGoogleNotice] = useState<string | null>(null);
+src/components/public/MemberOnboardingModal.tsx:55:  const [googleBusy, setGoogleBusy] = useState(false);
+src/components/public/MemberOnboardingModal.tsx:58:  const [formError, setFormError] = useState<string | null>(null);
+src/components/public/MemberOnboardingModal.tsx:74:    setGoogleConnected(Boolean(onboardingPrefill?.email && onboardingPrefill.authMethod === 'google'));
+src/components/public/MemberOnboardingModal.tsx:76:    setGoogleNotice(null);
+src/components/public/MemberOnboardingModal.tsx:77:    setFormError(null);
+src/components/public/MemberOnboardingModal.tsx:82:  // Resume hubung-Google setelah fallback full-page redirect kembali ke halaman.
+src/components/public/MemberOnboardingModal.tsx:85:    getRedirectResult(auth)
+src/components/public/MemberOnboardingModal.tsx:92:        setAuthMethod('google');
+src/components/public/MemberOnboardingModal.tsx:93:        setGoogleConnected(true);
+src/components/public/MemberOnboardingModal.tsx:96:      .catch((err) => {
+src/components/public/MemberOnboardingModal.tsx:97:        if (!cancelled) setGoogleNotice(describeAuthFailure(err));
+src/components/public/MemberOnboardingModal.tsx:129:  const handleConnectGoogle = async () => {
+src/components/public/MemberOnboardingModal.tsx:130:    setGoogleBusy(true);
+src/components/public/MemberOnboardingModal.tsx:131:    setGoogleNotice(null);
+src/components/public/MemberOnboardingModal.tsx:132:    setFormError(null);
+src/components/public/MemberOnboardingModal.tsx:134:      const cred = await signInWithPopup(auth, googleProvider);
+src/components/public/MemberOnboardingModal.tsx:139:      setAuthMethod('google');
+src/components/public/MemberOnboardingModal.tsx:140:      setGoogleConnected(true);
+src/components/public/MemberOnboardingModal.tsx:142:      showToast('Akun Google terhubung! Lengkapi nomor WhatsApp kamu.', 'success');
+src/components/public/MemberOnboardingModal.tsx:143:    } catch (err) {
+===6.STREAK_PASS===
+              className="hidden sm:inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-koji-canvas border border-koji-border hover:border-koji-green/40 text-xs font-semibold text-koji-green shrink-0"
+            >
+              Cerita Koji
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Weekly Study/Coffee Streak Card (Full width clean layout without Group Order) */}
+        {siteConfig.home.showWeeklyStreak && (
+          <div className="koji-card p-4 sm:p-5 pb-[calc(1rem+3.5rem)] sm:pb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-koji-cta/12 text-koji-cta text-[11px] font-bold">
+                  <Flame className="w-3 h-3 fill-koji-cta" />
+                  {ws.currentWeeks} Minggu Streak
+                </span>
+                <span className="text-xs font-semibold text-koji-green tabular-nums">
+                  {activeDaysCount}/{ws.targetDaysPerWeek} hari aktif minggu ini
+                </span>
+              </div>
+              <p className="font-display font-bold text-sm sm:text-base text-koji-green leading-snug">
+                {activeDaysCount >= ws.targetDaysPerWeek
+                  ? ws.bonusClaimedThisWeek
+                    ? 'Target minggu ini beres! Pertahankan ritme fokusmu.'
+                    : `Target tercapai! Bonus +${ws.rewardPoints} Poin siap diklaim.`
+                  : `Tinggal ${ws.targetDaysPerWeek - activeDaysCount} hari ngopi lagi buat dapetin +${ws.rewardPoints} Poin!`}
+              </p>
+              <div className="flex items-center gap-1.5 pt-0.5">
+                {STREAK_DAY_LABELS.map((day, idx) => {
+                  const done = ws.daysActiveThisWeek[idx];
+                  const isToday = idx === todayIdx;
+                  return (
+                    <div key={day} className="flex flex-col items-center gap-0.5 shrink-0">
+                      <div
+                        className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold transition-colors ${
+                          done
+                            ? 'bg-[#14261C] text-[#F7F6F2]'
+                            : isToday
+                            ? 'bg-[#F7F6F2] border-2 border-koji-cta text-koji-cta'
+                            : 'bg-koji-surface-warm text-koji-ink/45'
+                        }`}
+                      >
+                        {done ? <Check className="w-3 h-3" /> : day[0]}
+                      </div>
+                      <span className="text-[11px] text-koji-ink/55">{day}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex sm:flex-col gap-2 shrink-0">
+              {!checkedInToday ? (
+                <button
+                  type="button"
+                  onClick={checkInWeeklyStreak}
+                  className="px-4 py-2.5 rounded-full bg-koji-green hover:bg-koji-forest-deep text-white text-xs font-semibold whitespace-nowrap transition-colors"
+                >
+                  Check-in Hari Ini
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => navigate('loyalty')}
+                  className="px-4 py-2.5 rounded-full bg-koji-cta hover:bg-koji-cta-hover text-white text-xs font-semibold whitespace-nowrap transition-colors"
+                >
+                  Buka Streak &amp; Misi
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Active Order + Prominent Orange Order CTA Row */}
+        <div className="flex flex-col sm:flex-row items-stretch gap-2.5 lg:gap-4">
+          <div className="flex-1 bg-white rounded-2xl border border-koji-border shadow-xs px-4 sm:px-5 py-3 sm:py-3.5 flex items-center justify-between gap-2 min-w-0">
+            {activeOrder ? (
+              <>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Utensils className="w-5 h-5 text-koji-green shrink-0" />
+===LOYALTY===
+49:  const [fullCircleFlipped, setFullCircleFlipped] = useState(false);
+88:    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 lg:pt-7 pb-32 lg:pb-12 space-y-4 relative overflow-hidden">
+89:      <BotanicalLeavesAccent className="w-40 h-40 absolute -right-8 top-0 opacity-30 pointer-events-none" />
+147:      {/* 6 Segmented Tabs ΓÇö Clean zero-overflow grid on mobile, inline pill bar on desktop */}
+173:          <div className="rounded-[22px] p-5 sm:p-6 bg-koji-green border border-koji-leaf text-white shadow-sm relative overflow-hidden space-y-4">
+174:            <BotanicalLeavesAccent className="w-36 h-36 absolute -right-4 -bottom-6 opacity-20 pointer-events-none" />
+294:              const PassIcon = hp.theme === 'dark' ? Moon : hp.theme === 'daylight' ? Sun : Coffee;
+298:                : hp.coverImage || hp.image;
+307:                    className="relative w-full aspect-[16/10] rounded-2xl overflow-hidden shrink-0 bg-[#0B1610] group text-left"
+311:                      alt={`${hp.name} ${isStampSide ? 'Kartu Stamp' : 'Cover'}`}
+315:                    <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/25 pointer-events-none" />
+316:                    <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 text-white">
+317:                      <PassIcon className="w-3.5 h-3.5 text-koji-amber" />
+320:                    <span className="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-full bg-black/70 border border-white/25 backdrop-blur-xs text-[10px] font-semibold text-white inline-flex items-center gap-1">
+322:                      {isStampSide ? 'Lihat Cover' : 'Lihat Kartu Stamp'}
+416:                Lengkapi 3 Habit Pass (Kopag, Daylight, After Dark) untuk membuka kartu spesial KOJI Full Circle!
+429:                onClick={() => setFullCircleFlipped((prev) => !prev)}
+430:                className="relative w-full aspect-[16/10] rounded-2xl overflow-hidden bg-black border border-koji-forest/20 shadow-md group"
+433:                  src={fullCircleFlipped ? OFFICIAL_ASSETS.fullCircleBack : OFFICIAL_ASSETS.fullCircleFront}
+434:                  alt={fullCircleFlipped ? 'KOJI Full Circle Back' : 'KOJI Full Circle Front'}
+436:                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+438:                <span className="absolute bottom-2.5 right-2.5 px-3 py-1 rounded-full bg-black/75 border border-white/25 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 backdrop-blur-xs">
+440:                  {fullCircleFlipped ? 'Sisi Belakang ┬╖ Lihat Depan' : 'Sisi Depan ┬╖ Balik Kartu'}
+447:                Selesaikan seluruh 5 stempel di masing-masing Kopag, Daylight, dan After Dark Pass untuk membuka kartu Member Full Circle beserta Free Signature Menu & Merchandise Edition.
+===KOJIDATA===
+46:  logoMark: '/assets/aistudio/LOGO_a00b6c53.png',
+47:  coffeeBreakSticker: '/assets/aistudio/Coffee_break_34eee59c.png',
+48:  coverArtwork: '/assets/aistudio/COVER_07add596.png',
+49:  pillarCoffeeTalk: '/assets/aistudio/COFFEETALK_11392465.jpg',
+50:  pillarConnect: '/assets/aistudio/CONNECT_b1e274d8.jpg',
+51:  pillarFams: '/assets/aistudio/FAMS_e17e63b4.jpg',
+52:  pillarListen: '/assets/aistudio/LISTEN_0e6ccfcb.jpg',
+53:  kopagCover: '/assets/aistudio/11_6879dd30.png',
+54:  daylightCover: '/assets/aistudio/12_8f432439.png',
+55:  afterdarkCover: '/assets/aistudio/1_3f17817d_3f17817d.png',
+56:  fullCircleFront: '/assets/aistudio/FULL_CIRLCLE_ba1ca4bc.png',
+57:  fullCircleBack: '/assets/aistudio/FULL_CIRLCLE._a32f72e1.png',
+58:  menu2026: '/assets/aistudio/2_a413d8e2_a413d8e2.png',
+59:  brandTeamSheet: '/assets/aistudio/3_1e6f1f48_1e6f1f48.png',
+497:    id: 'dp-kopag',
+498:    name: 'Kopag Pass',
+507:    id: 'dp-daylight',
+508:    name: 'Daylight Pass',
+517:    id: 'dp-afterdark',
+620:    summary: 'Lengkapi stamp Kopag, Daylight, dan After Dark.',
+680:    id: 'kopag-pass',
+681:    name: 'Kopag Pass',
+682:    shortName: 'Kopag',
+688:    theme: 'kopag',
+689:    image: OFFICIAL_ASSETS.kopagCover,
+690:    coverImage: OFFICIAL_ASSETS.kopagCover,
+691:    stampCardImage: OFFICIAL_ASSETS.kopagCover,
+694:    id: 'daylight-pass',
+695:    name: 'Daylight Pass',
+696:    shortName: 'Daylight',
+702:    theme: 'daylight',
+703:    image: OFFICIAL_ASSETS.daylightCover,
+704:    coverImage: OFFICIAL_ASSETS.daylightCover,
+705:    stampCardImage: OFFICIAL_ASSETS.daylightCover,
+708:    id: 'afterdark-pass',
+717:    image: OFFICIAL_ASSETS.afterdarkCover,
+718:    coverImage: OFFICIAL_ASSETS.afterdarkCover,
+719:    stampCardImage: OFFICIAL_ASSETS.afterdarkCover,
+===LANDINGVIEW_REF===
+src/components/public/LandingView.tsx:35:export function LandingView() {
+src/App.tsx:14:import { LandingView } from './components/public/LandingView';
+src/App.tsx:153:          return <LandingView />;
+src/App.tsx:172:        return <LandingView />;
+===7.KNOWLEDGE===
+24:  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+195: * Katalog rasa/kategori buat pertanyaan bertipe "kopi paling fruity",
+197: * GEMINI_API_KEY ΓÇö dan hanya memakai data yang memang ada di menu.
+202:  categories: Array<'coffee' | 'signature' | 'manual-brew' | 'non-coffee' | 'food' | 'tea'>;
+207:const MENU_FLAVOR_CATALOG: MenuFlavorEntry[] = [
+225:    categories: ['non-coffee'],
+232:    categories: ['non-coffee'],
+233:    flavors: ['fruity', 'buah', 'berry', 'beri', 'manis', 'sweet', 'coklat', 'chocolate'],
+234:    note: 'dark chocolate + beri segar ΓÇö fruity, manis, twist cokelat pahit.',
+247:    flavors: ['fruity', 'floral', 'citrus', 'jeruk', 'bright', 'asam', 'segar'],
+248:    note: 'seduhan manual single origin ΓÇö profil fruity/floral/citrus bergantian beans yang dipakai.',
+260:    categories: ['non-coffee', 'tea'],
+261:    flavors: ['fruity', 'buah', 'fresh', 'segar', 'manis', 'sweet'],
+262:    note: 'teh + leci ΓÇö fruity, segar, manis alami.',
+266:const BEAN_FLAVOR_CATALOG: Array<{
+275:    flavors: ['fruity', 'buah', 'citrus', 'jeruk', 'sweet', 'manis', 'brown sugar', 'floral', 'bright', 'asam'],
+276:    note: 'notes sweet citrus, brown sugar, floral finish ΓÇö paling fruity & floral di koleksi kami.',
+292:function detectFlavorCatalogIntent(question: string): 'flavor' | 'category' | null {
+297:    /\b(fruity|floral|nutty|creamy|bold|syrupy|citrus|caramel|karamel|coklat|chocolate|berry|beri|manis|asam|segar|kuat)\b/.test(q) &&
+298:    /\b(kopi|coffee|beans|biji|menu|minuman|yang|paling|rekomend|recommend|enak)\b/.test(q);
+304:/** Jawaban lokal untuk pertanyaan flavor / kategori non-coffee ΓÇö spesifik, dari katalog menu asli. */
+305:function composeFlavorCatalogAnswer(question: string): string | null {
+306:  const intent = detectFlavorCatalogIntent(question);
+318:    const nonCoffee = MENU_FLAVOR_CATALOG.filter((e) => e.categories.includes('non-coffee'));
+321:      'Menu non-coffee di KOJI SPACE:'
+327:    'fruity', 'floral', 'nutty', 'creamy', 'bold', 'syrupy', 'citrus', 'caramel',
+331:  const asksBeans = /\b(beans|biji|single\s*origin|manual\s*brew|v60|seduhan|arabika|robusta)\b/.test(q);
+340:  if (asksBeans) {
+341:    const ranked = BEAN_FLAVOR_CATALOG.map((b) => ({ b, s: scoreEntry(b.flavors) }))
+344:    const picked = ranked.length > 0 ? ranked : BEAN_FLAVOR_CATALOG.map((b) => ({ b, s: 0 }));
+352:    const pool = MENU_FLAVOR_CATALOG.filter((e) =>
+381:const FALLBACK_CS_MESSAGE =
+404:  'kb-pub-non-coffee':
+405:    'Menu non-coffee di KOJI SPACE:\nΓÇó Matcha Miracle ΓÇö Rp 28.000 (ceremonial grade matcha Uji, creamy & segar)\nΓÇó Choco Berry ΓÇö Rp 27.000 (dark chocolate + beri segar, fruity & manis)\nΓÇó Iced Lychee Tea ΓÇö Rp 21.000 (teh leci, fruity & segar)\nSemua bisa custom level es & gula gratis.',
+426:  'kb-pub-menu-harga': ['Oat milk / less sugar?', 'Single origin beans?', 'Metode order?'],
+427:  'kb-pub-non-coffee': ['Menu & harga?', 'Oat milk / less sugar?', 'Paket hemat?'],
+428:  'kb-pub-addon-kustom': ['Menu & harga?', 'Single origin beans?', 'Cara daftar?'],
+429:  'kb-pub-single-origin-beans': ['Menu & harga?', 'Oat milk / less sugar?', 'Lokasi & jam buka?'],
+472:function buildFallbackResponse(question: string, scope: KnowledgeAccessLevel): {
+495:    answer: FALLBACK_CS_MESSAGE,
+551:  ['beans', 'biji', 'single', 'origin', 'arabika', 'robusta', 'arjuno', 'gayo', 'dampit', 'v60', 'manual', 'brew', 'pour', 'roast', 'elevation', 'mdpl', 'notes'],
+562:  // Flavor & kategori menu: bikin "kopi paling fruity", "non coffee ada apa aja", dst. bisa dipetakan.
+563:  ['fruity', 'frutis', 'buah', 'beri', 'berry', 'citrus', 'jeruk', 'floral', 'floral finish', 'bright', 'acidity', 'asam', 'segar', 'fresh', 'manis', 'sweet', 'caramel', 'karamel', 'coklat', 'chocolate', 'kakao', 'cocoa', 'nutty', 'almond', 'kacang', 'spice', 'rempah', 'creamy', 'krim', 'bold', 'kuat', 'syrupy', 'body', 'notes', 'tasting', 'rasa', 'flavor', 'flavour', 'profil', 'profile'],
+564:  ['non', 'noncoffee', 'non-coffee', 'nonkopi', 'non-kopi', 'bukan kopi', 'tanpa kopi', 'matcha', 'choco', 'lychee', 'lichi', 'teh', 'tea', 'minuman dingin', 'minuman manis', 'yang nggak ada kopi'],
+565:  ['manual brew', 'manualbrew', 'v60', 'pour over', 'pourover', 'seduh', 'biji', 'beans', 'single origin', 'arabika', 'robusta', 'kemasan', 'gotika'],
+594:      'Menu favorit di KOJI SPACE: Orochi Iced Coffee Rp 24.000 (double espresso bold + gula aren organik; rasa bold, manis, creamy), Dawn Whisper Rp 26.000 (espresso Arabika Malang; rasa creamy, caramel, nutty), Matcha Miracle Rp 28.000 (ceremonial grade matcha Uji; non-coffee, creamy & segar), Choco Berry Rp 27.000 (dark chocolate + beri segar; non-coffee, fruity & manis), KOJI Americano Rp 20.000 (espresso klasik, bold & bersih), V60 Single Origin Rp 28.000 (manual brew, profil fruity/floral/citrus), Iced Lychee Tea Rp 21.000 (non-coffee, teh leci fruity & segar), dan Chicken Katsu Bowl Rp 35.000 (makanan, gurih mengenyangkan). Tersedia juga Paket Hemat: Paket Bertiga 3 Cup Rp 66.000 (hemat 15%), Paket Satu Meja 5 Cup Rp 105.000 (hemat 19%), dan KOJI Mix Favorite 3 Cup Rp 69.000 (hemat 14%).',
+595:    tags: ['menu', 'harga', 'orochi', 'matcha', 'dawn whisper', 'choco berry', 'kopi', 'katsu', 'americano', 'v60', 'lychee tea', 'paket hemat', 'bundle', 'promo', 'produk', 'signature', 'minuman', 'makanan', 'non coffee', 'non-coffee', 'fruity', 'creamy', 'bold', 'manis', 'flavor', 'rasa'],
+603:    id: 'kb-pub-non-coffee',
+604:    title: 'Menu Non-Coffee (Bukan Kopi)',
+607:      'Menu non-coffee di KOJI SPACE: Matcha Miracle Rp 28.000 (ceremonial grade matcha Uji, creamy dan segar), Choco Berry Rp 27.000 (dark chocolate + beri segar, fruity dan manis), dan Iced Lychee Tea Rp 21.000 (teh leci, fruity dan segar). Semua minuman non-coffee bisa custom level es dan gula gratis, plus add-on oat milk / syrup bila mau.',
+608:    tags: ['non coffee', 'non-coffee', 'noncoffee', 'bukan kopi', 'tanpa kopi', 'matcha', 'matcha miracle', 'choco berry', 'lychee tea', 'teh', 'tea', 'minuman', 'menu', 'fruity', 'manis', 'segar', 'creamy'],
+620:      'Semua minuman kopi dan non-coffee bisa disesuaikan gratis untuk Level Es (Normal Ice, Less Ice, No Ice, atau Hot) dan Level Gula (Normal Sugar, Less Sugar, atau No Sugar). Tersedia juga Add-on berbayar: Extra Espresso Shot (+Rp 6.000), Ganti Oat Milk (+Rp 8.000), dan Syrup Aren / Vanilla (+Rp 5.000).',
+629:    id: 'kb-pub-single-origin-beans',
+630:    title: 'Koleksi Single-Origin Beans KOJI SPACE',
+633:      'Koleksi biji kopi Single-Origin (kemasan 200g / seduhan V60): (1) Arjuno, Jawa Timur ΓÇö Arabika, 1.450 mdpl, Medium roast, notes sweet citrus, brown sugar, floral finish ΓÇö paling fruity dan floral. (2) Gayo, Aceh ΓÇö Arabika, 1.500 mdpl, Medium-Dark roast, notes dark cocoa, spice, syrupy body ΓÇö bold dan manis gelap. (3) Dampit, Malang ΓÇö Robusta, 800 mdpl, Medium-Dark roast, notes roasted almond, caramel, bold crema ΓÇö nutty, creamy, kuat.',
+634:    tags: ['beans', 'biji kopi', 'single origin', 'arabika', 'robusta', 'arjuno', 'gayo', 'dampit', 'v60', 'manual brew', 'roast', 'fruity', 'floral', 'nutty', 'creamy', 'bold', 'citrus', 'caramel', 'chocolate', 'notes', 'tasting notes', 'flavor'],
+950:  // Pertanyaan bertipe flavor/kategori ("kopi paling fruity", "non coffee ada apa aja")
+951:  // dijawab spesifik dari katalog menu rasa ΓÇö bukan fallback generik.
+953:    const flavorAnswer = composeFlavorCatalogAnswer(question);
+969:          ['Menu & harga?', 'Single origin beans?', 'Paket hemat?'],
+1470:    const systemInstruction =
+1481:        system_instruction: systemInstruction,
+1585:    // ---- INTENT ROUTER (runs before static KB fallback) ----
+1587:    let answer = FALLBACK_CS_MESSAGE;
+1661:              const fb = buildFallbackResponse(params.question, params.scope);
+1676:          composeFlavorCatalogAnswer(params.question)
+1679:          const flavorAnswer = composeFlavorCatalogAnswer(params.question) as string;
+1683:            ['Menu & harga?', 'Single origin beans?', 'Paket hemat?'],
+1688:          const fb = buildFallbackResponse(params.question, params.scope);
+2289:      geminiConfigured: Boolean((process.env.GEMINI_API_KEY || '').trim()),
+===DONE===

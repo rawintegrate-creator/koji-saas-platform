@@ -5,6 +5,7 @@ import firebaseConfig from './firebase-applet-config.json';
 
 export const BOOTSTRAP_ADMIN_EMAIL = 'adhibbagusnf009@gmail.com';
 export const OWNER_BOOTSTRAP_EMAILS = [
+  'kojispace@gmail.com',
   'adhibbagusnf009@gmail.com',
   'cultureterate@gmail.com',
 ] as const;

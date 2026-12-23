@@ -1964,6 +1964,8 @@ export function RoleLegend({ role }: { role: StaffRole }) {
   const roleCopy: Record<StaffRole, string> = {
     owner: 'Semua event, termasuk finance dan audit.',
     manager: 'Operasional, performa, dan event kritis.',
+    admin: 'Keuangan, payroll, HR, dan administrasi pembelian.',
+    warehouse: 'Gudang pusat, stok bahan, supplier, dan PO.',
     kasir: 'Antrean order, pembayaran, dan permintaan layanan.',
     barista: 'Antrean bar dan permintaan layanan meja.',
     runner: 'Antrean antar dan permintaan layanan meja.',

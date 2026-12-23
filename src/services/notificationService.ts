@@ -1,6 +1,6 @@
 export type SoundPreset = 'none' | 'chime' | 'bell' | 'ping';
 export type NotificationPriority = 'low' | 'normal' | 'high' | 'urgent';
-export type NotificationTargetRole = 'owner' | 'manager' | 'kasir' | 'barista' | 'runner' | 'customer';
+export type NotificationTargetRole = 'owner' | 'manager' | 'admin' | 'warehouse' | 'kasir' | 'barista' | 'runner' | 'customer';
 
 export interface NotificationTemplate {
   eventKey: string;

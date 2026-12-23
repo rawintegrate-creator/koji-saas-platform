@@ -111,6 +111,7 @@ interface PosConsoleProps {
   referrals?: ReferralRecord[];
   useServerOps?: boolean;
   portalToken?: string | null;
+  canRefund?: boolean;
   onServerOrderMutated?: (order?: KojiOrder) => void;
   onToast: (msg: string) => void;
 }
@@ -136,6 +137,7 @@ export function PosConsole({
   referrals = [],
   useServerOps = false,
   portalToken = null,
+  canRefund = true,
   onServerOrderMutated,
   onToast,
 }: PosConsoleProps) {
@@ -788,12 +790,35 @@ export function PosConsole({
   const handleConfirmRefundVoid = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!refundOrder || refundBusy) return;
+    if (!canRefund) {
+      onToast('Hanya Owner atau Manager yang dapat memproses Refund / Void.');
+      return;
+    }
     if (refundReason.trim().length < 3) {
       onToast('Alasan Refund / Void wajib diisi.');
       return;
     }
     setRefundBusy(true);
     try {
+      if (useServerOps) {
+        const updated = await patchServerOpsOrder(
+          refundOrder.id,
+          {
+            status: 'cancelled',
+            paymentStatus: 'refunded',
+            cancelReason: refundReason.trim(),
+          },
+          portalToken || undefined
+        );
+        onServerOrderMutated?.(updated);
+        onToast(
+          `Order ${refundOrder.orderNumber} di-void/refund di server. Stok & poin member disinkronkan otomatis.`
+        );
+        setRefundOrder(null);
+        setRefundReason('');
+        return;
+      }
+
       const mem = refundOrder.memberId
         ? members.find((m) => m.id === refundOrder.memberId) || null
         : null;
@@ -1716,7 +1741,7 @@ export function PosConsole({
                         <ShieldAlert className="w-3 h-3" /> Lupa QR
                       </button>
                     )}
-                    {ord.paymentStatus !== 'refunded' && (
+                    {canRefund && ord.paymentStatus !== 'refunded' && (
                       <button
                         type="button"
                         onClick={() => {
@@ -1825,7 +1850,7 @@ export function PosConsole({
                       <ShieldAlert className="w-3 h-3" /> Exception Lupa QR
                     </button>
                   )}
-                  {ord.paymentStatus !== 'refunded' && (
+                  {canRefund && ord.paymentStatus !== 'refunded' && (
                     <button
                       type="button"
                       onClick={() => {

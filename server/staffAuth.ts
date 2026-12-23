@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { Express, Request, Response } from 'express';
 import { broadcastLiveEvent } from './liveHub';
 
-export type PortalStaffRole = 'owner' | 'manager' | 'barista' | 'kasir' | 'runner';
+export type PortalStaffRole = 'owner' | 'manager' | 'admin' | 'warehouse' | 'barista' | 'kasir' | 'runner';
 export type PortalApprovalStatus = 'pending' | 'approved' | 'rejected';
 
 export interface StaffAccountRecord {
@@ -69,6 +69,8 @@ const VALID_REQUEST_ROLES = new Set<PortalStaffRole>([
   'barista',
   'kasir',
   'runner',
+  'warehouse',
+  'admin',
   'manager',
 ]);
 
@@ -76,6 +78,8 @@ const VALID_ASSIGNABLE_ROLES = new Set<PortalStaffRole>([
   'barista',
   'kasir',
   'runner',
+  'warehouse',
+  'admin',
   'manager',
   'owner',
 ]);
@@ -237,9 +241,28 @@ function clearStaffSessionCookie(req: Request, res: Response): void {
 export function createStaffAuthModule(rootDir: string) {
   const STAFF_FILE = path.resolve(rootDir, 'data', 'staff-accounts.json');
   const REVOKED_FILE = path.resolve(rootDir, 'data', 'staff-revoked-tokens.json');
-  async function readRevoked(){try{const m=JSON.parse(await fs.readFile(REVOKED_FILE,'utf8'));const n=Date.now();return Object.fromEntries(Object.entries(m).filter(([,e])=>Number(e)>n));}catch{return {};}}
-  async function revokeTok(t:string,exp:number){const h=crypto.createHash('sha256').update(t).digest('hex');const m=await readRevoked();m[h]=exp;await fs.mkdir(path.dirname(REVOKED_FILE),{recursive:true});await fs.writeFile(REVOKED_FILE,JSON.stringify(m));}
-  async function isRevoked(t:string){const h=crypto.createHash('sha256').update(t).digest('hex');return Boolean((await readRevoked())[h]);}
+  async function readRevoked(): Promise<Record<string, number>> {
+    try {
+      const m = JSON.parse(await fs.readFile(REVOKED_FILE, 'utf8')) as Record<string, number>;
+      const n = Date.now();
+      return Object.fromEntries(Object.entries(m).filter(([, e]) => Number(e) > n));
+    } catch {
+      return {};
+    }
+  }
+  async function revokeTok(t: string, exp: number): Promise<void> {
+    const h = crypto.createHash('sha256').update(t).digest('hex');
+    const m = await readRevoked();
+    m[h] = exp;
+    await fs.mkdir(path.dirname(REVOKED_FILE), { recursive: true });
+    const tmp = `${REVOKED_FILE}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+    await fs.writeFile(tmp, JSON.stringify(m), 'utf8');
+    await fs.rename(tmp, REVOKED_FILE);
+  }
+  async function isRevoked(t: string): Promise<boolean> {
+    const h = crypto.createHash('sha256').update(t).digest('hex');
+    return Boolean((await readRevoked())[h]);
+  }
   const FIREBASE_CONFIG_FILE = path.resolve(rootDir, 'src', 'firebase-applet-config.json');
 
   let cachedFirebaseApiKey: string | null = null;
@@ -497,7 +520,6 @@ export function createStaffAuthModule(rootDir: string) {
     const requestedRoleRaw = String(req.body?.requestedRole || 'barista').trim() as PortalStaffRole;
     const requestedArea = String(req.body?.requestedArea || 'Bar Espresso').trim().slice(0, 60) || 'Bar Espresso';
     const authMethod = req.body?.authMethod === 'gmail' || email.endsWith('@gmail.com') ? 'gmail' : 'email';
-    const firebaseUid = typeof req.body?.firebaseUid === 'string' ? req.body.firebaseUid.trim().slice(0, 128) : undefined;
 
     if (name.length < 2) {
       res.status(400).json({ error: 'Nama lengkap minimal 2 karakter.' });
@@ -556,7 +578,6 @@ export function createStaffAuthModule(rootDir: string) {
       area: requestedArea,
       status: 'pending',
       active: false,
-      firebaseUid,
       createdAt: existing?.createdAt || now,
       updatedAt: now,
     };

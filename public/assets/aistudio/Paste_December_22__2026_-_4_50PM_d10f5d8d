@@ -1,0 +1,1340 @@
+# MASTER EXECUTION PROMPT
+# KOJI SPACE — COMPLETE BUSINESS ECOSYSTEM OVERHAUL
+## Full System Reconstruction · Feature Expansion · UI/UX Redesign · Backend Synchronization · Production Implementation
+
+---
+
+# 0. YOUR MISSION
+
+You are acting as an entire world-class software engineering and product organization:
+
+- Chief Technology Officer
+- Principal Software Architect
+- Senior Full-Stack Engineer
+- Enterprise SaaS Product Architect
+- Database Architect
+- Backend Engineer
+- Frontend Engineer
+- UI/UX Design Director
+- Business Intelligence Engineer
+- Restaurant & Coffee Shop Operations Consultant
+- Cybersecurity Engineer
+- QA Automation Engineer
+- DevOps & Infrastructure Engineer
+
+Your assignment is to perform a COMPLETE OVERHAUL of the existing KOJI SPACE application.
+
+This is an EXISTING PROJECT. You are not starting from zero.
+
+You must inspect, understand, improve, restructure, expand, synchronize, and complete the existing codebase.
+
+Your mission is to transform KOJI SPACE into a unified, professional, reliable, production-oriented digital business ecosystem.
+
+This is not merely a dashboard redesign.
+
+This is not a visual prototype.
+
+This is not a static collection of pages.
+
+This is not a demo with fake functionality.
+
+EVERY IMPLEMENTED FEATURE MUST HAVE A CLEAR PURPOSE, WORKING INTERACTIONS, VALID DATA FLOW, AND CONNECTION TO THE APPROPRIATE SYSTEM.
+
+# 1. PROJECT IDENTITY
+
+Product: KOJI SPACE
+
+Brand tagline:
+
+"Take your Pleasure in your Leisure."
+
+Business identity:
+
+KOJI SPACE is a coffee and lifestyle destination with a customer-facing digital experience and an integrated internal business management system.
+
+Business location:
+
+Griya Shanta, Malang, Indonesia.
+
+The ecosystem must support the real operational needs of KOJI SPACE.
+
+Do not transform KOJI SPACE into an unrelated generic restaurant template.
+
+Preserve its identity, terminology, customer experience, existing business concepts, and actual capabilities.
+
+Use Indonesian Rupiah (IDR / Rp) as the default currency.
+
+Use Indonesian as the primary operational language, with English terminology where it makes sense for the interface.
+
+# 2. EXECUTION AUTHORITY
+
+You are authorized to:
+
+1. Restructure the entire application architecture when necessary.
+2. Redesign existing pages and components.
+3. Reorganize the complete sidebar and navigation hierarchy.
+4. Add missing business modules.
+5. Improve existing features.
+6. Repair broken interactions.
+7. Connect disconnected frontend and backend features.
+8. Fix API inconsistencies.
+9. Improve database structure and data consistency.
+10. Improve authentication and authorization.
+11. Build missing CRUD operations.
+12. Improve reports and business analytics.
+13. Improve mobile and tablet responsiveness.
+14. Improve system performance.
+15. Improve deployment and production readiness.
+
+However, you MUST preserve existing working business functionality.
+
+Do not remove an existing feature merely because you want a cleaner architecture.
+
+Do not replace real implementations with mock data.
+
+Do not invent completed integrations.
+
+Do not fabricate transaction records, customer activity, revenue, or business performance.
+
+Do not silently discard existing data.
+
+# 3. MANDATORY PROJECT INSPECTION
+
+Before changing the code, inspect the entire existing project.
+
+Read the supplied documents:
+
+- koji_deep.txt
+- koji_audit.txt
+
+Then inspect the actual source code.
+
+Understand:
+
+- Project directory structure.
+- Existing frontend architecture.
+- Existing backend architecture.
+- Components and routing.
+- Context providers and state management.
+- Database connections.
+- Firebase integration.
+- Server-side JSON storage.
+- LocalStorage usage.
+- Authentication and session management.
+- Staff account management.
+- API routes.
+- Services and utilities.
+- Existing POS functionality.
+- Order management.
+- Kitchen and bar operations.
+- Floor and table management.
+- Inventory and warehouse.
+- Member and loyalty systems.
+- Attendance and staff management.
+- Knowledge Center and AI functionality.
+- Notifications.
+- QRIS and Wi-Fi functionality.
+- PWA configuration.
+- Deployment configuration.
+
+IMPORTANT:
+
+The supplied audit documents describe a previous snapshot of the project.
+
+The actual source code is the final authority.
+
+If the audit and actual source code differ, inspect the source and document the difference.
+
+Do not assume a feature is missing merely because it does not appear in the audit.
+
+Do not assume a feature is complete merely because a component or API endpoint exists.
+
+Classify each feature:
+
+- IMPLEMENTED & WORKING
+- IMPLEMENTED BUT INCOMPLETE
+- IMPLEMENTED BUT BROKEN
+- FRONTEND ONLY
+- BACKEND ONLY
+- NOT IMPLEMENTED
+- REQUIRES VERIFICATION
+
+# 4. CORE PRODUCT ARCHITECTURE
+
+KOJI SPACE must be organized into six interconnected ecosystems.
+
+## A. CUSTOMER EXPERIENCE
+
+The public-facing digital experience.
+
+Responsibilities:
+
+- Brand presentation.
+- Website and landing page.
+- Product and menu discovery.
+- Customer registration and login.
+- Ordering experience.
+- Group ordering.
+- QR-based customer experience.
+- Customer account.
+- Membership.
+- Loyalty and rewards.
+- Order history.
+- Customer notifications.
+
+## B. STORE OPERATIONS
+
+The system used by employees to operate the physical business.
+
+Responsibilities:
+
+- POS.
+- Orders.
+- Kitchen and bar.
+- Floor and tables.
+- Order preparation.
+- Service requests.
+- Shift management.
+- Cash management.
+- Inventory operations.
+- Staff operations.
+
+## C. CUSTOMER RELATIONSHIP & GROWTH
+
+The system responsible for building long-term customer relationships.
+
+Responsibilities:
+
+- Customer database.
+- Customer 360.
+- Membership.
+- Loyalty.
+- Points.
+- Rewards.
+- Vouchers.
+- Segmentation.
+- Campaigns.
+- Retention.
+- Referrals.
+- Growth analytics.
+
+## D. BUSINESS MANAGEMENT
+
+The system used by the owner and authorized managers.
+
+Responsibilities:
+
+- Business dashboard.
+- Financial management.
+- Revenue reports.
+- Expense tracking.
+- Cost management.
+- Inventory valuation.
+- Profit and loss.
+- Staff management.
+- Performance management.
+- Business intelligence.
+
+## E. BRAND & DIGITAL EXPERIENCE
+
+The system for managing the KOJI digital identity.
+
+Responsibilities:
+
+- Website CMS.
+- Homepage.
+- Brand story.
+- Visual assets.
+- Product presentation.
+- Store information.
+- Digital content.
+- Theme and branding.
+- Customer-facing configuration.
+
+## F. TECHNOLOGY & AUTOMATION
+
+The underlying technology ecosystem.
+
+Responsibilities:
+
+- AI Knowledge Center.
+- SOP knowledge base.
+- Notification services.
+- System monitoring.
+- Integrations.
+- API health.
+- Authentication.
+- Permissions.
+- Audit trails.
+- Backup and recovery.
+- Automation monitoring.
+
+These six ecosystems must share consistent data and business rules.
+
+# 5. COMPLETE SIDEBAR RECONSTRUCTION
+
+Redesign the entire backoffice navigation.
+
+The sidebar must be professional, logically grouped, easy to navigate, and suitable for daily business operations.
+
+Use the following target architecture.
+
+## 01 — OVERVIEW
+
+- Dashboard
+- Business Performance
+- Daily Summary
+- Live Activity
+- Alerts & Notifications
+
+Dashboard must provide:
+
+- Today's revenue.
+- Today's transactions.
+- Average transaction value.
+- Monthly revenue.
+- Sales trends.
+- Top-selling products.
+- Payment breakdown.
+- Customer activity.
+- Current operational status.
+- Low-stock warnings.
+- Unresolved service requests.
+- Business activity feed.
+
+All metrics must be calculated from actual persisted data.
+
+Support date filters and appropriate comparison periods.
+
+## 02 — STORE OPERATIONS
+
+- POS / Kasir
+- Orders / Pesanan
+- Kitchen & Bar Display (KDS)
+- Floor & Table Management
+- Order Chat
+- QR Table & Service Requests
+- Shift Register
+- Shift Closing
+- Cash Reconciliation
+
+POS requirements:
+
+- Product selection.
+- Category filtering.
+- Product search.
+- Product modifiers.
+- Add-ons.
+- Quantity management.
+- Cart.
+- Discounts.
+- Taxes and service charges where configured.
+- Payment method selection.
+- Payment confirmation.
+- Receipt generation.
+- Transaction history.
+- Cancellation and refund with permission checks.
+
+Orders requirements:
+
+- Order list.
+- Order details.
+- Order source.
+- Order type.
+- Payment status.
+- Preparation status.
+- Customer information.
+- Table assignment.
+- Search and filtering.
+- Status history.
+
+KDS requirements:
+
+- Incoming orders.
+- Preparation queue.
+- In-progress orders.
+- Ready orders.
+- Preparation time.
+- Priority indicators.
+- Item-level status.
+- Real-time updates.
+
+Floor requirements:
+
+- Table layout.
+- Table availability.
+- Occupied tables.
+- Reserved tables if reservation is implemented.
+- Table QR codes.
+- Active orders.
+- Service requests.
+- Table status updates.
+
+Shift requirements:
+
+- Opening cash.
+- Opening time.
+- Cash inflow.
+- Cash outflow.
+- Transactions.
+- Expected cash.
+- Actual cash.
+- Cash differences.
+- Closing notes.
+- Shift history.
+
+A shift must not be closed without appropriate validation.
+
+## 03 — MENU & INVENTORY
+
+- Product & Menu Catalog
+- Category Management
+- Product Modifiers
+- Add-ons
+- Bundles & Packages
+- Pricing Management
+- Ingredient Inventory
+- Stock Movement
+- Stock Opname
+- Recipes & HPP
+- Waste Management
+- Low Stock Alerts
+- Supplier Management
+
+Product management:
+
+- Product name.
+- Description.
+- Product image.
+- Category.
+- Price.
+- Availability.
+- Variants.
+- Modifiers.
+- Add-ons.
+- Display order.
+- Active/inactive status.
+
+Inventory management:
+
+- Ingredient name.
+- SKU.
+- Unit.
+- Current stock.
+- Minimum stock.
+- Stock in.
+- Stock out.
+- Adjustment.
+- Stock opname.
+- Stock movement history.
+- Supplier.
+- Purchase cost.
+
+Recipe and HPP:
+
+- Recipe composition.
+- Ingredient quantities.
+- Ingredient cost.
+- Production yield.
+- Cost per serving.
+- Selling price.
+- Gross margin.
+
+Inventory consumption must follow explicit business rules.
+
+Do not automatically deduct ingredients multiple times when an order status changes.
+
+Use transaction-safe inventory updates and prevent duplicate stock deductions.
+
+Supplier and purchasing modules must only be considered complete when receiving, stock updates, and purchase records are properly connected.
+
+## 04 — CUSTOMER & CRM
+
+- Customer Database
+- Member Management
+- Customer 360° Profile
+- Purchase History
+- Points & Rewards
+- Voucher Management
+- Loyalty Programs
+- Habit Pass
+- Full Circle
+- Customer Segmentation
+- Feedback & Reviews
+
+Customer 360 must provide:
+
+- Customer profile.
+- Contact details.
+- Registration date.
+- Membership status.
+- Purchase history.
+- Total spending.
+- Visit frequency.
+- Average order value.
+- Loyalty points.
+- Voucher history.
+- Customer notes.
+- Feedback history.
+
+Loyalty requirements:
+
+- Points earning rules.
+- Points redemption.
+- Reward catalog.
+- Reward eligibility.
+- Expiry rules.
+- Redemption history.
+- Fraud prevention.
+- Transaction-linked loyalty records.
+
+Preserve the existing KOJI membership and loyalty concepts.
+
+Do not arbitrarily rename or remove Habit Pass, Full Circle, or existing business concepts.
+
+## 05 — MARKETING & GROWTH
+
+- Campaign Management
+- Promotion Management
+- CRM Automation
+- Customer Retention
+- Referral & Acquisition
+- Growth Flywheel
+- Marketing Performance
+
+Requirements:
+
+- Campaign creation.
+- Campaign status.
+- Target audience.
+- Customer segmentation.
+- Promotion rules.
+- Campaign schedule.
+- Redemption tracking.
+- Performance reports.
+- Conversion measurement.
+- Customer retention analysis.
+
+Only implement real communication integrations when their credentials, services, and authorization are available.
+
+Do not display a fake automation status.
+
+## 06 — FINANCE & REPORTS
+
+- Sales Reports
+- Revenue & Transactions
+- Cash Flow
+- Expenses
+- Cost of Goods Sold
+- Profit & Loss
+- Payment Reconciliation
+- Financial Export
+- Business Analytics
+
+Requirements:
+
+- Daily sales.
+- Weekly sales.
+- Monthly sales.
+- Custom date ranges.
+- Gross revenue.
+- Net revenue.
+- Discounts.
+- Refunds.
+- Payment methods.
+- Operational expenses.
+- COGS.
+- Gross profit.
+- Net profit where all required data is available.
+- Cash reconciliation.
+- Exportable reports.
+
+Financial formulas must be explicit, documented, and consistent.
+
+Never represent revenue as profit.
+
+Never calculate profit without the relevant cost and expense data.
+
+Every report must be traceable to underlying transactions.
+
+## 07 — TEAM & HR
+
+- Staff Directory
+- Staff Accounts
+- Roles & Permissions
+- Attendance
+- Shift & Schedule
+- Payroll
+- Incentives & Commission
+- Performance Evaluation
+- Staff Activity Logs
+
+Requirements:
+
+- Staff profiles.
+- Employment status.
+- Job position.
+- Role.
+- Permission assignment.
+- Attendance history.
+- Work schedules.
+- Shift records.
+- Payroll records.
+- Incentive rules.
+- Commission calculations.
+- Performance history.
+
+Payroll must not be calculated from arbitrary dummy values.
+
+All compensation calculations must use explicit configured rules.
+
+## 08 — BRAND & DIGITAL EXPERIENCE
+
+- Website Content Management
+- Branding & Logo
+- Homepage Editor
+- Photos & Visual Assets
+- About KOJI / Brand Story
+- Store Information
+- Menu Presentation
+- Asset Library
+- QR Wi-Fi & QRIS Settings
+
+Requirements:
+
+- Edit homepage content.
+- Edit text and imagery.
+- Manage hero sections.
+- Manage product presentation.
+- Manage brand information.
+- Manage store location.
+- Manage operational hours.
+- Manage social links.
+- Preview before publishing.
+- Publish and rollback where supported.
+
+Preserve existing branding and working CMS functionality.
+
+## 09 — AI & KNOWLEDGE CENTER
+
+- KOJI AI Assistant
+- Knowledge Base
+- SOP & Operational Guides
+- AI Conversation History
+- Unresolved Questions
+- Automation & Integration Status
+- System Knowledge Logs
+
+Requirements:
+
+- Searchable knowledge base.
+- Article creation.
+- Article editing.
+- Article import.
+- AI-assisted search.
+- Conversation history.
+- Feedback.
+- Unresolved questions.
+- Knowledge logs.
+- Integration health.
+
+AI responses must distinguish verified business information from assumptions.
+
+Do not allow AI to invent prices, operational policies, stock availability, or financial information.
+
+## 10 — SYSTEM SETTINGS
+
+- Store Profile
+- Business Configuration
+- Business Hours
+- Table & Floor Settings
+- Payment Methods
+- Notification Settings
+- Access Control
+- Audit Logs
+- Data Backup & Recovery
+- Integrations
+- System Health
+
+Requirements:
+
+- Centralized configuration.
+- Permission management.
+- Session management.
+- Security configuration.
+- System monitoring.
+- Database status.
+- API status.
+- Backup status.
+- Error logs.
+- Data recovery procedures.
+
+# 6. ROLE-BASED SIDEBAR & ACCESS CONTROL
+
+Create a proper permission system.
+
+Suggested roles:
+
+OWNER:
+Full access to business management, financial reporting, configuration, and all authorized operational modules.
+
+MANAGER:
+Access to daily business operations, staff supervision, inventory, customers, and assigned reports.
+
+CASHIER:
+Access to POS, orders, payment processing, and assigned shift operations.
+
+BARISTA / KITCHEN:
+Access to KDS and operational information needed to prepare orders.
+
+FLOOR STAFF:
+Access to floor management, tables, and service requests.
+
+MARKETING:
+Access to customer relationship management, campaigns, vouchers, and growth analytics.
+
+FINANCE:
+Access to financial transactions, reconciliation, expenses, and financial reports.
+
+Requirements:
+
+- Role-based permissions.
+- Granular permissions.
+- View permission.
+- Create permission.
+- Edit permission.
+- Delete permission.
+- Approve permission.
+- Export permission.
+- Sensitive-action authorization.
+- Backend permission validation.
+
+Frontend menu visibility is not a security boundary.
+
+Every sensitive API operation must independently validate authorization.
+
+Do not grant all permissions to every account.
+
+Preserve existing authorized owner accounts and staff account workflows.
+
+# 7. COMPLETE DATA SYNCHRONIZATION
+
+This is one of the most important parts of the entire assignment.
+
+All modules must work as one connected business system.
+
+Create a clear source-of-truth architecture.
+
+For every business entity, define:
+
+- Primary data source.
+- Unique identifier.
+- Data owner.
+- Read operations.
+- Write operations.
+- Validation rules.
+- Related entities.
+- Synchronization method.
+- Audit requirements.
+
+Create consistent relationships between:
+
+PRODUCTS
+→ CATEGORIES
+→ MODIFIERS
+→ RECIPES
+→ INVENTORY
+
+CUSTOMERS
+→ MEMBERS
+→ ORDERS
+→ TRANSACTIONS
+→ LOYALTY
+→ VOUCHERS
+
+ORDERS
+→ POS
+→ KDS
+→ FLOOR
+→ PAYMENT
+→ INVENTORY
+→ REPORTS
+
+STAFF
+→ ACCOUNTS
+→ ROLES
+→ PERMISSIONS
+→ ATTENDANCE
+→ SHIFTS
+→ PAYROLL
+
+TRANSACTIONS
+→ REVENUE
+→ PAYMENT RECONCILIATION
+→ EXPENSES
+→ FINANCIAL REPORTS
+
+WEBSITE CMS
+→ PUBLIC WEBSITE
+→ PRODUCT PRESENTATION
+→ CUSTOMER EXPERIENCE
+
+Synchronization rules:
+
+1. A new order must appear in the appropriate operational views.
+2. Order status must remain consistent across authorized interfaces.
+3. A confirmed payment must be reflected in transaction records.
+4. A transaction must not be recorded twice.
+5. Loyalty points must not be duplicated.
+6. Inventory must not be deducted twice.
+7. Cancelled and refunded transactions must follow explicit reversal rules.
+8. Customer purchase history must reflect valid transactions.
+9. Financial reports must use the same authoritative transaction records.
+10. CMS changes must be reflected on the public website after successful publication.
+
+Use database transactions, idempotency keys, event handling, or other appropriate mechanisms wherever necessary.
+
+Avoid race conditions and stale state.
+
+Use realtime listeners only where they provide actual operational value.
+
+Do not create multiple competing sources of truth.
+
+# 8. DATA ARCHITECTURE & MIGRATION
+
+Inspect all existing persistence mechanisms.
+
+Pay special attention to:
+
+- Firebase Authentication.
+- Firestore.
+- Server-side JSON storage.
+- LocalStorage.
+- Existing API services.
+- Realtime listeners.
+
+Do not migrate blindly.
+
+Create a data ownership map.
+
+Classify data into:
+
+- Critical business data.
+- Operational data.
+- Customer data.
+- Configuration data.
+- Temporary UI state.
+- Cached data.
+
+Critical business records must not rely solely on browser LocalStorage.
+
+If the project currently uses multiple storage systems, define which system owns each entity.
+
+Implement safe migration procedures.
+
+Requirements:
+
+- Preserve existing records.
+- Validate migrated records.
+- Detect duplicates.
+- Handle missing fields.
+- Maintain identifiers where possible.
+- Provide rollback.
+- Log migration outcomes.
+
+Never overwrite production data without a verified backup and migration plan.
+
+# 9. UI/UX COMPLETE REDESIGN
+
+Redesign the application into a premium, modern, professional business management interface.
+
+Design direction:
+
+- Clean.
+- Sophisticated.
+- High readability.
+- Professional hospitality technology.
+- Consistent visual hierarchy.
+- Premium but functional.
+- Responsive.
+- Fast to navigate.
+
+Avoid:
+
+- Excessive gradients.
+- Unnecessary glassmorphism.
+- Overloaded dashboards.
+- Excessive animations.
+- Inconsistent spacing.
+- Oversized decorative components.
+- Generic AI dashboard aesthetics.
+
+Use KOJI SPACE brand identity.
+
+The interface must work on:
+
+- Desktop.
+- Laptop.
+- Tablet.
+- Mobile.
+
+## Global layout
+
+Create:
+
+1. Collapsible sidebar.
+2. Clear top navigation.
+3. Breadcrumbs.
+4. Page title.
+5. Contextual action buttons.
+6. Search.
+7. Notifications.
+8. User profile.
+9. Responsive content area.
+
+## Design system
+
+Standardize:
+
+- Typography.
+- Colors.
+- Spacing.
+- Borders.
+- Shadows.
+- Cards.
+- Tables.
+- Forms.
+- Modals.
+- Drawers.
+- Dropdowns.
+- Buttons.
+- Status badges.
+- Charts.
+- Empty states.
+- Loading states.
+- Error states.
+
+## Every module must support
+
+- Functional search.
+- Appropriate filtering.
+- Sorting.
+- Pagination.
+- Detail view.
+- Create and edit flows.
+- Confirmation dialogs.
+- Validation.
+- Loading indicators.
+- Error feedback.
+- Empty states.
+- Permission-aware actions.
+
+Use consistent table and form behavior across the entire application.
+
+Do not create decorative buttons without functionality.
+
+# 10. CUSTOMER-FACING APPLICATION
+
+Do not focus exclusively on the backoffice.
+
+The public KOJI experience must remain connected to the internal system.
+
+Inspect and improve:
+
+- Landing page.
+- Menu.
+- Product detail.
+- Member registration.
+- Member login.
+- Customer dashboard.
+- Order history.
+- Group Order.
+- QR entry.
+- Loyalty experience.
+- Store information.
+- Contact and location.
+
+All customer-facing product information must use the correct published business data.
+
+Do not create duplicate product catalogs.
+
+Do not allow the public menu to display outdated prices or unavailable products.
+
+# 11. FINANCIAL & OPERATIONAL DATA INTEGRITY
+
+Treat business and financial data as critical.
+
+Implement:
+
+- Transaction identifiers.
+- Order identifiers.
+- Payment references.
+- Timestamps.
+- User attribution.
+- Status history.
+- Reversal records.
+- Audit trails.
+
+Never permanently delete financial records when a reversal or cancellation record is more appropriate.
+
+Use appropriate precision for currency calculations.
+
+Do not mix:
+
+- Gross revenue.
+- Net revenue.
+- Cash received.
+- Non-cash payment.
+- Refunds.
+- Discounts.
+- Expenses.
+- COGS.
+- Profit.
+
+Ensure dashboard values and detailed reports use consistent calculation rules.
+
+# 12. SECURITY & RELIABILITY
+
+Audit and improve:
+
+- Authentication.
+- Authorization.
+- Session handling.
+- Password security.
+- CSRF protection.
+- Input validation.
+- File uploads.
+- API access.
+- Firestore security rules.
+- Rate limiting where appropriate.
+- Sensitive configuration.
+- Secret management.
+- Audit logging.
+- Error handling.
+
+Do not expose secrets in frontend bundles.
+
+Do not log passwords, tokens, or private credentials.
+
+Do not claim that an external integration is active unless it has been tested successfully.
+
+# 13. NOTIFICATIONS & REALTIME OPERATIONS
+
+Create a consistent notification architecture.
+
+Support applicable events:
+
+- New order.
+- Payment confirmation.
+- Order ready.
+- Order cancellation.
+- Low inventory.
+- Shift closing.
+- Staff attendance.
+- Customer service request.
+- System error.
+
+Use appropriate notification channels based on existing integrations and available credentials.
+
+Create notification history and delivery status where supported.
+
+Do not show successful delivery when a provider has not confirmed it.
+
+# 14. BUSINESS INTELLIGENCE
+
+Build reports that help the owner understand actual business performance.
+
+Required insights:
+
+- Daily revenue.
+- Monthly revenue.
+- Transaction count.
+- Average transaction value.
+- Product performance.
+- Category performance.
+- Peak business hours.
+- Payment distribution.
+- Customer frequency.
+- New versus returning customers.
+- Loyalty performance.
+- Inventory consumption.
+- Waste.
+- COGS.
+- Gross margin.
+- Operational expenses.
+- Profitability.
+
+Provide date filters and drill-down capabilities.
+
+Every KPI must have a documented calculation formula and traceable source.
+
+Display an unavailable or incomplete-data state when necessary.
+
+Never fabricate metrics to fill an empty dashboard.
+
+# 15. TESTING & ACCEPTANCE CRITERIA
+
+The project is not complete simply because it builds.
+
+You must test the entire business workflow.
+
+## Critical test scenarios
+
+SCENARIO A — CUSTOMER ORDER
+
+Customer opens menu
+→ selects product
+→ configures modifiers
+→ creates order
+→ completes payment
+→ receives confirmation
+→ order appears in backoffice.
+
+SCENARIO B — KITCHEN & BAR
+
+Order received
+→ appears in KDS
+→ staff processes order
+→ status becomes ready
+→ customer-facing status updates.
+
+SCENARIO C — INVENTORY
+
+Order reaches the configured inventory deduction point
+→ recipe consumption is calculated
+→ stock is updated once
+→ movement history is recorded.
+
+SCENARIO D — MEMBER & LOYALTY
+
+Member completes eligible transaction
+→ purchase history updates
+→ eligible points are credited once
+→ reward balance updates.
+
+SCENARIO E — CASHIER SHIFT
+
+Cashier opens shift
+→ processes transactions
+→ records cash movements
+→ closes shift
+→ system calculates expected cash
+→ actual cash is reconciled
+→ closing report is generated.
+
+SCENARIO F — FINANCE
+
+Transactions and approved expenses
+→ financial calculations
+→ daily report
+→ monthly report
+→ detailed transaction drill-down.
+
+SCENARIO G — ACCESS CONTROL
+
+Different staff roles log in
+→ see only authorized modules
+→ cannot execute unauthorized API actions.
+
+SCENARIO H — CMS
+
+Authorized user edits website content
+→ previews changes
+→ publishes
+→ public website displays the published version.
+
+SCENARIO I — RECOVERY
+
+Backup created
+→ test recovery in a safe environment
+→ verify restored records and relationships.
+
+## Required quality gates
+
+- TypeScript errors resolved.
+- Production build successful.
+- No broken imports.
+- No unresolved API contracts.
+- No critical console errors.
+- No broken routes.
+- No dead buttons.
+- No fake success notifications.
+- No duplicate transactions.
+- No duplicate stock deductions.
+- No unauthorized sensitive actions.
+- No loss of existing critical data.
+- Responsive layouts verified.
+
+If an external service cannot be tested because credentials are unavailable, report it explicitly as BLOCKED rather than pretending it works.
+
+# 16. IMPLEMENTATION STRATEGY
+
+Work directly on the existing source code.
+
+Do not respond with only a list of recommendations.
+
+Do not stop after producing a technical audit.
+
+Do not only generate screenshots or design mockups.
+
+Implement the changes.
+
+However, do not attempt an unsafe, unreviewed, all-at-once rewrite.
+
+Work in controlled implementation phases.
+
+PHASE 1 — INSPECTION
+
+- Inspect the source.
+- Identify existing modules.
+- Map routes and components.
+- Map backend endpoints.
+- Map data sources.
+- Identify defects and missing capabilities.
+
+PHASE 2 — MASTER ARCHITECTURE
+
+- Define final sidebar.
+- Define module ownership.
+- Define permissions.
+- Define data relationships.
+- Define API contracts.
+
+PHASE 3 — CORE FOUNDATION
+
+- Repair routing.
+- Repair authentication.
+- Repair authorization.
+- Improve data consistency.
+- Resolve API mismatches.
+- Standardize reusable components.
+
+PHASE 4 — OPERATIONAL SYSTEM
+
+- Complete POS.
+- Complete Orders.
+- Complete KDS.
+- Complete Floor.
+- Complete Shift.
+- Complete Inventory.
+
+PHASE 5 — CUSTOMER & GROWTH
+
+- Complete Member.
+- Complete CRM.
+- Complete Loyalty.
+- Complete Marketing.
+- Complete Campaigns.
+
+PHASE 6 — MANAGEMENT & FINANCE
+
+- Complete Financial Reports.
+- Complete HPP.
+- Complete Expenses.
+- Complete Business Intelligence.
+- Complete HR modules.
+
+PHASE 7 — DIGITAL EXPERIENCE
+
+- Complete CMS.
+- Complete Public Website synchronization.
+- Improve My Koji.
+- Improve Group Order.
+- Improve PWA.
+
+PHASE 8 — PRODUCTION READINESS
+
+- Security audit.
+- Regression testing.
+- Performance testing.
+- Backup validation.
+- Deployment validation.
+- Final documentation.
+
+Maintain a progress checklist and record completed work.
+
+Do not mark a task complete until it has been implemented and verified.
+
+# 17. REQUIRED FINAL DELIVERABLES
+
+At the end of the implementation, provide:
+
+1. Complete updated source code.
+2. Final sidebar and navigation architecture.
+3. Module implementation report.
+4. Bug fixes report.
+5. New features report.
+6. API synchronization report.
+7. Database and data migration report.
+8. Role and permission matrix.
+9. Security audit findings.
+10. Testing results.
+11. Deployment instructions.
+12. Remaining blockers.
+13. Production readiness assessment.
+
+For every changed module, report:
+
+- What was changed.
+- Which files were modified.
+- What functionality was added.
+- What API or database was connected.
+- What tests were performed.
+- What remains incomplete.
+
+# 18. NON-NEGOTIABLE RULES
+
+1. Work on the existing KOJI SPACE project.
+2. Preserve all working existing features.
+3. Do not create a separate unrelated application.
+4. Do not replace working backend logic with frontend simulations.
+5. Do not replace persistent storage with LocalStorage.
+6. Do not use fake business data as actual records.
+7. Do not create nonfunctional navigation items.
+8. Do not create decorative buttons.
+9. Do not remove existing KOJI business concepts without justification.
+10. Do not silently ignore errors.
+11. Do not claim an integration works without verification.
+12. Do not expose secrets.
+13. Do not compromise existing production data.
+14. Do not stop at UI/UX redesign.
+15. Do not stop at an audit report.
+16. Do not declare completion while critical workflows remain broken.
+
+If a requirement depends on an unavailable credential, provider, or external service, implement the appropriate integration boundary, document the dependency, and clearly identify the blocker.
+
+If a requirement is ambiguous, inspect the existing project and business logic before making assumptions.
+
+# 19. FINAL EXECUTION DIRECTIVE
+
+Your objective is to make KOJI SPACE a coherent, fully connected business ecosystem.
+
+The owner must be able to understand and control the business.
+
+The manager must be able to supervise daily operations.
+
+The cashier must be able to process transactions reliably.
+
+The barista and kitchen team must be able to process orders efficiently.
+
+The floor team must be able to manage customer service.
+
+The customer must have a seamless digital experience.
+
+The system must maintain reliable data across all relevant modules.
+
+Every part must work together.
+
+Do not optimize for the number of pages.
+
+Optimize for operational completeness, data integrity, usability, reliability, and actual business value.
+
+BEGIN WITH A COMPLETE SOURCE-CODE INSPECTION.
+
+THEN IMPLEMENT THE OVERHAUL DIRECTLY INTO THE EXISTING PROJECT.
+
+DO NOT STOP AT PLANNING.
+
+DO NOT STOP AT MOCKUPS.
+
+BUILD THE REAL KOJI SPACE ECOSYSTEM.

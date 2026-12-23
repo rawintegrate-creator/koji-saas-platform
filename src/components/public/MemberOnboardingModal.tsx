@@ -9,6 +9,7 @@ import {
   ChevronDown,
   Coffee,
   Gift,
+  Link2,
   Loader2,
   ShieldCheck,
   Sparkles,
@@ -18,7 +19,9 @@ import {
 import { useKoji } from '../../context/KojiContext';
 import { auth, googleProvider } from '../../firebase';
 import {
+  MemberApiError,
   registerMemberAccount,
+  requestLegacyAccountLink,
   type ServerMemberProfile,
 } from '../../services/memberService';
 import { describeAuthFailure, isPopupDismissal, shouldFallbackToRedirect } from '../../utils/authFailure';
@@ -47,21 +50,22 @@ export function MemberOnboardingModal() {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
-  const [firebaseUid, setFirebaseUid] = useState<string | undefined>(undefined);
-  const [authMethod, setAuthMethod] = useState<'google' | 'gmail' | 'whatsapp'>('whatsapp');
+  const [googleIdToken, setGoogleIdToken] = useState<string | null>(null);
   const [googleConnected, setGoogleConnected] = useState(false);
-  const [showManualEmail, setShowManualEmail] = useState(false);
   const [googleNotice, setGoogleNotice] = useState<string | null>(null);
   const [googleBusy, setGoogleBusy] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [legacyMemberCode, setLegacyMemberCode] = useState<string | null>(null);
+  const [linkSubmitted, setLinkSubmitted] = useState(false);
   const [createdMember, setCreatedMember] = useState<ServerMemberProfile | null>(null);
   const [bonusAwarded, setBonusAwarded] = useState(10);
 
   useEffect(() => {
     if (!onboardingOpen) return;
-    setStep('benefits');
+    const hasVerifiedGoogle = Boolean(onboardingPrefill?.googleVerified && onboardingPrefill?.googleIdToken);
+    setStep(hasVerifiedGoogle ? 'legal' : 'benefits');
     setLegalTab('terms');
     setShowFullLegal(false);
     setAcceptedTerms(false);
@@ -69,29 +73,29 @@ export function MemberOnboardingModal() {
     setName(onboardingPrefill?.name || '');
     setPhone(onboardingPrefill?.phone || '');
     setEmail(onboardingPrefill?.email || '');
-    setFirebaseUid(onboardingPrefill?.firebaseUid);
-    setAuthMethod(onboardingPrefill?.authMethod || 'whatsapp');
-    setGoogleConnected(Boolean(onboardingPrefill?.email && onboardingPrefill.authMethod === 'google'));
-    setShowManualEmail(Boolean(onboardingPrefill?.email && onboardingPrefill.authMethod === 'gmail'));
+    setGoogleIdToken(hasVerifiedGoogle ? onboardingPrefill?.googleIdToken || null : null);
+    setGoogleConnected(hasVerifiedGoogle);
     setGoogleNotice(null);
     setFormError(null);
+    setLegacyMemberCode(onboardingPrefill?.legacyMemberCode || null);
+    setLinkSubmitted(false);
     setCreatedMember(null);
     setBonusAwarded(10);
   }, [onboardingOpen, onboardingPrefill]);
 
-  // Resume hubung-Google setelah fallback full-page redirect kembali ke halaman.
+  // Resume Google connection after full-page redirect fallback.
   useEffect(() => {
     let cancelled = false;
     getRedirectResult(auth)
-      .then((cred) => {
+      .then(async (cred) => {
         if (cancelled || !cred?.user) return;
         const user = cred.user;
+        const token = await user.getIdToken(true);
+        if (cancelled) return;
         if (user.email) setEmail(user.email);
         if (user.displayName) setName((prev) => prev.trim() || user.displayName || prev);
-        setFirebaseUid(user.uid);
-        setAuthMethod('google');
+        setGoogleIdToken(token);
         setGoogleConnected(true);
-        setShowManualEmail(false);
       })
       .catch((err) => {
         if (!cancelled) setGoogleNotice(describeAuthFailure(err));
@@ -107,7 +111,7 @@ export function MemberOnboardingModal() {
     {
       icon: Star,
       title: 'Poin Koji Otomatis',
-      desc: '1 poin tiap kelipatan Rp 10.000 belanja lunas di semua kanal.',
+      desc: '1 poin tiap kelipatan Rp 5.000 belanja bersih lunas di semua kanal.',
     },
     {
       icon: Award,
@@ -130,16 +134,17 @@ export function MemberOnboardingModal() {
     setGoogleBusy(true);
     setGoogleNotice(null);
     setFormError(null);
+    setLegacyMemberCode(null);
+    setLinkSubmitted(false);
     try {
       const cred = await signInWithPopup(auth, googleProvider);
       const user = cred.user;
+      const token = await user.getIdToken(true);
       if (user.email) setEmail(user.email);
       if (user.displayName && !name.trim()) setName(user.displayName);
-      setFirebaseUid(user.uid);
-      setAuthMethod('google');
+      setGoogleIdToken(token);
       setGoogleConnected(true);
-      setShowManualEmail(false);
-      showToast('Akun Google terhubung! Lengkapi nomor WhatsApp kamu.', 'success');
+      showToast('Akun Google terverifikasi! Lengkapi profil untuk mengaktifkan kartu.', 'success');
     } catch (err) {
       if (isPopupDismissal(err)) {
         setGoogleBusy(false);
@@ -148,7 +153,7 @@ export function MemberOnboardingModal() {
       if (shouldFallbackToRedirect(err)) {
         try {
           await signInWithRedirect(auth, googleProvider);
-          return; // halaman penuh Google — dilanjutkan oleh getRedirectResult di bawah
+          return;
         } catch (redirectErr) {
           setGoogleNotice(describeAuthFailure(redirectErr));
           setGoogleBusy(false);
@@ -164,33 +169,34 @@ export function MemberOnboardingModal() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
+    setLegacyMemberCode(null);
+    setLinkSubmitted(false);
+
+    if (!googleConnected || !googleIdToken) {
+      setFormError('Autentikasi Akun Google wajib diselesaikan terlebih dahulu.');
+      return;
+    }
+
     const cleanName = name.trim();
     const cleanPhone = phone.trim();
-    const cleanEmail = email.trim();
-
     if (cleanName.length < 2) {
       setFormError('Masukkan nama panggilan atau nama lengkap minimal 2 karakter.');
       return;
     }
-    if (cleanPhone.replace(/\D+/g, '').length < 10) {
-      setFormError('Masukkan nomor WhatsApp yang aktif (contoh: 081234567890).');
-      return;
-    }
-    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setFormError('Format alamat Gmail belum tepat.');
+    if (cleanPhone && cleanPhone.replace(/\D+/g, '').length < 10) {
+      setFormError('Masukkan nomor WhatsApp yang valid (contoh: 081234567890).');
       return;
     }
 
     setSubmitting(true);
     try {
+      const freshToken = auth.currentUser ? await auth.currentUser.getIdToken(true) : googleIdToken;
       const result = await registerMemberAccount({
+        idToken: freshToken,
         name: cleanName,
-        phone: cleanPhone,
-        email: cleanEmail || undefined,
+        phone: cleanPhone || undefined,
         acceptedTerms: true,
         marketingConsent,
-        authMethod: googleConnected ? 'google' : cleanEmail ? 'gmail' : authMethod,
-        firebaseUid,
       });
       setCreatedMember(result.member);
       setBonusAwarded(result.bonusAwarded);
@@ -207,7 +213,26 @@ export function MemberOnboardingModal() {
       });
       setStep('welcome_card');
     } catch (err) {
+      if (err instanceof MemberApiError && err.status === 409 && err.code === 'ACCOUNT_LINK_REQUIRED') {
+        setLegacyMemberCode(err.memberCode || null);
+      }
       setFormError(err instanceof Error ? err.message : 'Gagal mendaftarkan akun. Coba lagi.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleRequestLegacyLink = async () => {
+    if (!legacyMemberCode || !googleIdToken) return;
+    setSubmitting(true);
+    try {
+      const freshToken = auth.currentUser ? await auth.currentUser.getIdToken(true) : googleIdToken;
+      const res = await requestLegacyAccountLink(legacyMemberCode, freshToken);
+      setLinkSubmitted(true);
+      setFormError(res.message);
+      showToast('Permintaan penautan Akun Google berhasil dikirim.', 'success');
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Gagal mengajukan penautan akun.');
     } finally {
       setSubmitting(false);
     }
@@ -246,7 +271,6 @@ export function MemberOnboardingModal() {
         }}
         className="relative z-10 w-full max-w-sm max-h-[82dvh] bg-white/82 text-[#14261C] rounded-[24px] shadow-[0_24px_60px_rgba(19,34,23,0.24)] border border-white/80 ring-1 ring-[#132217]/10 flex flex-col overflow-hidden"
       >
-        {/* Header with step indicator */}
         {step !== 'welcome_card' && (
           <div className="px-4 py-3 border-b border-[#132217]/8 bg-white/45 flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-2 min-w-0">
@@ -269,7 +293,7 @@ export function MemberOnboardingModal() {
                     ? 'Kenapa Gabung Koji People?'
                     : step === 'legal'
                     ? 'Ketentuan & Privasi'
-                    : 'Daftar Kilat 10 Detik'}
+                    : 'Aktifkan dengan Google'}
                 </h2>
               </div>
             </div>
@@ -285,7 +309,6 @@ export function MemberOnboardingModal() {
           </div>
         )}
 
-        {/* Slim progress track */}
         {step !== 'welcome_card' && (
           <div className="h-1 w-full bg-[#132217]/8 shrink-0">
             <div
@@ -295,11 +318,9 @@ export function MemberOnboardingModal() {
           </div>
         )}
 
-        {/* Scrollable Body */}
         <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3.5">
           {step === 'benefits' && (
             <div className="space-y-4">
-              {/* Welcome bonus banner */}
               <div className="relative overflow-hidden rounded-2xl bg-[#14261C] text-[#FAF8F4] p-4 sm:p-5">
                 <BotanicalLeavesAccent className="w-28 h-28 absolute -right-6 -bottom-6 opacity-20 pointer-events-none" />
                 <div className="relative z-10 flex items-center justify-between gap-4">
@@ -311,7 +332,7 @@ export function MemberOnboardingModal() {
                       +10 Poin Koji Langsung
                     </p>
                     <p className="text-xs text-[#E7E3D8] leading-relaxed">
-                      Gratis seumur hidup. Cukup Nama &amp; Nomor WhatsApp, tanpa password ribet.
+                      Securely access your KOJI SPACE membership using your Google Account.
                     </p>
                   </div>
                   <div className="w-12 h-12 rounded-2xl bg-[#EA580C] text-white flex items-center justify-center shrink-0">
@@ -320,7 +341,6 @@ export function MemberOnboardingModal() {
                 </div>
               </div>
 
-              {/* 4 Real Benefits */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {benefits.map((b) => {
                   const Icon = b.icon;
@@ -347,7 +367,7 @@ export function MemberOnboardingModal() {
 
               <div className="rounded-xl bg-[#EFEBE3] px-3.5 py-2.5 flex items-center gap-2.5 text-xs text-[#3A433D]">
                 <ShieldCheck className="w-4 h-4 text-[#14261C] shrink-0" />
-                <span>Voucher Rp 5.000 &amp; Voucher Beans Rp 15.000 menanti begitu poin terkumpul.</span>
+                <span>Setiap akun dilindungi verifikasi Google Account agar poin tetap aman.</span>
               </div>
             </div>
           )}
@@ -390,10 +410,10 @@ export function MemberOnboardingModal() {
                         <strong>Gratis &amp; Permanen:</strong> Akun {siteConfig.branding.memberAppName} tidak dipungut biaya keanggotaan apa pun.
                       </li>
                       <li>
-                        <strong>Poin &amp; Tier Jujur:</strong> 1 {siteConfig.branding.pointsCurrencyName} per kelipatan Rp 10.000 belanja lunas. Menukar voucher tidak pernah menurunkan tier.
+                        <strong>Akun Terverifikasi Google:</strong> Identitas member wajib terhubung ke Akun Google agar saldo poin dan voucher aman.
                       </li>
                       <li>
-                        <strong>Pembayaran Transparan:</strong> Transaksi QRIS sesuai nominal akhir yang tertera sebelum bayar.
+                        <strong>Poin &amp; Tier Jujur:</strong> 1 {siteConfig.branding.pointsCurrencyName} per kelipatan Rp 5.000 belanja bersih lunas.
                       </li>
                     </ul>
                   </>
@@ -404,13 +424,13 @@ export function MemberOnboardingModal() {
                     </p>
                     <ul className="space-y-2 list-disc pl-4">
                       <li>
-                        <strong>Data Minimal:</strong> Kami hanya menyimpan Nama, Nomor WhatsApp, dan Gmail (opsional) untuk kartu member &amp; riwayat poin.
+                        <strong>Data Minimal:</strong> Kami menyimpan identitas Google terverifikasi, Nama, dan Nomor WhatsApp (opsional untuk info pesanan).
                       </li>
                       <li>
-                        <strong>Tidak Dijual:</strong> Data kontakmu hanya dipakai untuk operasional pesanan &amp; benefit Koji People—tidak pernah dijual ke pihak ketiga.
+                        <strong>Tidak Dijual:</strong> Data kontakmu hanya dipakai untuk operasional pesanan &amp; benefit Koji People.
                       </li>
                       <li>
-                        <strong>Akses Lokasi Opsional:</strong> Lokasi GPS hanya diminta saat kamu menandai alamat pengantaran sendiri.
+                        <strong>Akses Lokasi Opsional:</strong> Lokasi GPS hanya diminta saat menandai alamat pengantaran.
                       </li>
                     </ul>
                   </>
@@ -464,31 +484,28 @@ export function MemberOnboardingModal() {
 
           {step === 'form' && (
             <form id="koji-member-signup-form" onSubmit={handleSubmit} className="space-y-4">
-              <p className="text-xs sm:text-sm text-[#4C554F] leading-relaxed">
-                Cukup <strong>Nama</strong> &amp; <strong>WhatsApp</strong> saja—tanpa bikin password atau tunggu OTP.
+              <p className="text-xs text-[#4C554F] leading-relaxed m-0">
+                Securely access your KOJI SPACE membership using your Google Account.
               </p>
 
-              {/* Google Quick Connect */}
+              {/* Step 1 inside form: Mandatory Google Authentication */}
               <div className="space-y-2">
-                {googleConnected ? (
+                {googleConnected && googleIdToken ? (
                   <div className="rounded-2xl bg-[#E7F2EB] border border-[#BFD8C7] px-4 py-3 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <CheckCircle2 className="w-5 h-5 text-[#1B5E38] shrink-0" />
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-[#14261C]">Akun Google Terhubung</p>
-                        <p className="text-xs text-[#315540] truncate">{email}</p>
+                        <p className="text-xs font-bold text-[#14261C] m-0">Akun Google Terverifikasi</p>
+                        <p className="text-xs text-[#315540] truncate m-0">{email}</p>
                       </div>
                     </div>
                     <button
                       type="button"
-                      onClick={() => {
-                        setGoogleConnected(false);
-                        setFirebaseUid(undefined);
-                        setShowManualEmail(true);
-                      }}
-                      className="text-xs font-semibold text-[#1B5E38] hover:underline shrink-0"
+                      onClick={handleConnectGoogle}
+                      disabled={googleBusy}
+                      className="text-xs font-semibold text-[#1B5E38] hover:underline shrink-0 cursor-pointer"
                     >
-                      Ubah
+                      Ganti
                     </button>
                   </div>
                 ) : (
@@ -496,89 +513,77 @@ export function MemberOnboardingModal() {
                     type="button"
                     onClick={handleConnectGoogle}
                     disabled={googleBusy}
-                    className="w-full min-h-[48px] px-4 rounded-2xl bg-white hover:bg-[#F7F5F0] border border-[#D7D0C4] text-[#14261C] text-sm font-semibold flex items-center justify-center gap-2.5 transition-colors disabled:opacity-65"
+                    className="w-full min-h-[48px] px-4 rounded-full bg-[#14261C] hover:bg-[#1E3B2B] text-[#F7F6F2] text-xs font-display font-bold tracking-wide flex items-center justify-center gap-2.5 transition-colors cursor-pointer disabled:opacity-65"
                   >
                     {googleBusy ? (
                       <Loader2 className="w-4 h-4 animate-spin shrink-0" />
                     ) : (
-                      <span className="w-5 h-5 rounded-full bg-white border border-[#DADCE0] flex items-center justify-center text-[11px] font-extrabold text-[#DC2626] shrink-0">
+                      <span className="w-5 h-5 rounded-full bg-white flex items-center justify-center text-[11px] font-extrabold text-[#DC2626] shrink-0">
                         G
                       </span>
                     )}
-                    <span className="whitespace-nowrap">Hubungkan Akun Google</span>
+                    <span className="whitespace-nowrap">CONTINUE WITH GOOGLE</span>
                   </button>
                 )}
 
                 {googleNotice && (
-                  <p className="text-xs text-[#9A3412] bg-[#FFF4ED] border border-[#F8D4BD] rounded-xl px-3 py-2 leading-relaxed">
+                  <p className="text-xs text-[#9A3412] bg-[#FFF4ED] border border-[#F8D4BD] rounded-xl px-3 py-2 leading-relaxed m-0">
                     {googleNotice}
                   </p>
                 )}
               </div>
 
-              <div className="space-y-3">
-                <div>
-                  <label htmlFor="member-signup-name" className="block text-xs font-bold text-[#14261C] mb-1.5">
-                    Nama Panggilan / Lengkap <span className="text-[#C2410C]">*</span>
-                  </label>
-                  <input
-                    id="member-signup-name"
-                    type="text"
-                    required
-                    maxLength={80}
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Contoh: Raka Pratama"
-                    className="w-full min-h-[48px] px-4 rounded-2xl bg-white border border-[#D7D0C4] text-sm text-[#14261C] placeholder:text-[#8E9690] focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C]"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="member-signup-phone" className="block text-xs font-bold text-[#14261C] mb-1.5">
-                    Nomor WhatsApp <span className="text-[#C2410C]">*</span>
-                  </label>
-                  <input
-                    id="member-signup-phone"
-                    type="tel"
-                    inputMode="tel"
-                    required
-                    maxLength={24}
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="0812 3456 7890"
-                    className="w-full min-h-[48px] px-4 rounded-2xl bg-white border border-[#D7D0C4] text-sm text-[#14261C] placeholder:text-[#8E9690] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C]"
-                  />
-                </div>
-
-                {!googleConnected && (showManualEmail ? (
+              {/* Step 2 inside form: Profile & Phone collection ONLY AFTER Google auth */}
+              {googleConnected && googleIdToken && (
+                <div className="space-y-3 pt-1">
                   <div>
-                    <label htmlFor="member-signup-email" className="block text-xs font-bold text-[#14261C] mb-1.5">
-                      Alamat Gmail (Opsional)
+                    <label htmlFor="member-signup-name" className="block text-xs font-bold text-[#14261C] mb-1.5">
+                      Nama Panggilan / Lengkap <span className="text-[#C2410C]">*</span>
                     </label>
                     <input
-                      id="member-signup-email"
-                      type="email"
-                      maxLength={120}
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="namakamu@gmail.com"
-                      className="w-full min-h-[48px] px-4 rounded-2xl bg-white border border-[#D7D0C4] text-sm text-[#14261C] placeholder:text-[#8E9690] focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C]"
+                      id="member-signup-name"
+                      type="text"
+                      required
+                      maxLength={80}
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Contoh: Raka Pratama"
+                      className="w-full min-h-[46px] px-4 rounded-2xl bg-white border border-[#D7D0C4] text-sm text-[#14261C] placeholder:text-[#8E9690] focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C]"
                     />
                   </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setShowManualEmail(true)}
-                    className="text-xs font-semibold text-[#515953] hover:text-[#14261C] underline"
-                  >
-                    + Tambah alamat Gmail secara manual (opsional)
-                  </button>
-                ))}
-              </div>
+
+                  <div>
+                    <label htmlFor="member-signup-phone" className="block text-xs font-bold text-[#14261C] mb-1.5">
+                      Nomor WhatsApp <span className="text-[#787F7A] font-normal">(opsional, untuk info pesanan)</span>
+                    </label>
+                    <input
+                      id="member-signup-phone"
+                      type="tel"
+                      inputMode="tel"
+                      maxLength={24}
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="0812 3456 7890"
+                      className="w-full min-h-[46px] px-4 rounded-2xl bg-white border border-[#D7D0C4] text-sm text-[#14261C] placeholder:text-[#8E9690] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C]"
+                    />
+                  </div>
+                </div>
+              )}
 
               {formError && (
-                <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3.5 py-2.5 text-xs font-medium text-[#B91C1C]">
-                  {formError}
+                <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3.5 py-2.5 space-y-2">
+                  <p className="text-xs font-medium text-[#B91C1C] m-0">{formError}</p>
+                  {legacyMemberCode && !linkSubmitted && (
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={handleRequestLegacyLink}
+                      className="w-full h-9 rounded-full bg-[#14261C] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Link2 className="w-3.5 h-3.5" />
+                      <span>Ajukan Penautan Akun {legacyMemberCode}</span>
+                    </button>
+                  )}
                 </div>
               )}
             </form>
@@ -591,9 +596,7 @@ export function MemberOnboardingModal() {
                   <Check className="w-6 h-6" />
                 </div>
                 <h2 className="font-display font-extrabold text-2xl text-[#14261C] [text-wrap:balance]">
-                  {bonusAwarded > 0
-                    ? `Kartu My Koji Kamu Aktif!`
-                    : `Selamat Datang Kembali!`}
+                  {bonusAwarded > 0 ? `Kartu My Koji Kamu Aktif!` : `Selamat Datang Kembali!`}
                 </h2>
                 <p className="text-xs sm:text-sm text-[#4C554F]">
                   {bonusAwarded > 0
@@ -602,7 +605,6 @@ export function MemberOnboardingModal() {
                 </p>
               </div>
 
-              {/* My Koji Pass · Seed Member Card */}
               <div className="relative overflow-hidden rounded-[24px] bg-[#14261C] text-[#FAF8F4] p-5 text-left shadow-xl">
                 <BotanicalLeavesAccent className="w-36 h-36 absolute -right-8 -bottom-10 opacity-20 pointer-events-none" />
                 <div className="relative z-10 flex items-center justify-between gap-2 pb-4 border-b border-white/15">
@@ -654,7 +656,7 @@ export function MemberOnboardingModal() {
                 <button
                   type="button"
                   onClick={() => handleFinish('catalog')}
-                  className="w-full min-h-[50px] rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white font-display font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#EA580C]/25 transition-colors"
+                  className="w-full min-h-[50px] rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white font-display font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#EA580C]/25 transition-colors cursor-pointer"
                 >
                   <span>Mulai Pesan Kopi</span>
                   <ArrowRight className="w-4 h-4" />
@@ -662,7 +664,7 @@ export function MemberOnboardingModal() {
                 <button
                   type="button"
                   onClick={() => handleFinish('home')}
-                  className="w-full min-h-[44px] rounded-full text-xs font-semibold text-[#4C554F] hover:text-[#14261C] transition-colors"
+                  className="w-full min-h-[44px] rounded-full text-xs font-semibold text-[#4C554F] hover:text-[#14261C] transition-colors cursor-pointer"
                 >
                   Ke Beranda Dulu
                 </button>
@@ -671,7 +673,6 @@ export function MemberOnboardingModal() {
           )}
         </div>
 
-        {/* Sticky Footer CTA */}
         {step !== 'welcome_card' && (
           <div className="px-4 py-3 border-t border-[#132217]/8 bg-white/55 shrink-0">
             {step === 'benefits' && (
@@ -691,7 +692,7 @@ export function MemberOnboardingModal() {
                 onClick={() => setStep('form')}
                 className="w-full h-10 rounded-full bg-[#EA580C] hover:bg-[#C2410C] disabled:bg-[#D5CEC2] disabled:text-[#787F7A] text-white font-display font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
-                <span>Setuju &amp; Isi Data</span>
+                <span>Setuju &amp; Lanjutkan dengan Google</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             )}
@@ -699,8 +700,8 @@ export function MemberOnboardingModal() {
               <button
                 type="submit"
                 form="koji-member-signup-form"
-                disabled={submitting}
-                className="w-full h-10 rounded-full bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-65 text-white font-display font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-[#EA580C]/20 transition-colors cursor-pointer"
+                disabled={submitting || !googleConnected || !googleIdToken}
+                className="w-full h-10 rounded-full bg-[#EA580C] hover:bg-[#C2410C] disabled:bg-[#D5CEC2] disabled:text-[#787F7A] text-white font-display font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-[#EA580C]/20 transition-colors cursor-pointer"
               >
                 {submitting ? (
                   <>

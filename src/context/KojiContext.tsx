@@ -58,9 +58,12 @@ import {
   mapOpsStatusToStorefront,
   mapStorefrontOrderToOps,
 } from '../utils/orderStatusSync';
+import { signOut } from 'firebase/auth';
+import { auth } from '../firebase';
 import {
   logoutMemberSession,
   restoreMemberSession,
+  updateOwnMemberProfile,
   type ServerMemberProfile,
 } from '../services/memberService';
 
@@ -81,8 +84,9 @@ export interface OnboardingPrefill {
   name?: string;
   phone?: string;
   email?: string;
-  firebaseUid?: string;
-  authMethod?: 'google' | 'gmail' | 'whatsapp';
+  googleIdToken?: string;
+  googleVerified?: boolean;
+  legacyMemberCode?: string;
 }
 
 interface ToastState {
@@ -97,6 +101,7 @@ interface ActiveQrisPayment {
   qrPayload: string;
   status: PaymentStatus;
   expiresAt: number;
+  paymentRef?: string;
 }
 
 const GUEST_ALLOWED_ROUTES: AppRoute[] = ['auth', 'home', 'landing', 'wifi'];
@@ -577,7 +582,12 @@ export function KojiProvider({ children }: { children: React.ReactNode }) {
 
   const syncMemberFromServer = useCallback(async (redirectIfAuth = false) => {
     const serverMember: ServerMemberProfile | null = await restoreMemberSession();
-    if (!serverMember) return;
+    if (!serverMember) {
+      setCustomer((prev) =>
+        prev.isAuthenticated ? { ...prev, isAuthenticated: false, isGuest: false } : prev
+      );
+      return;
+    }
     setCustomer((prev) => ({
       ...prev,
       isAuthenticated: true,
@@ -837,6 +847,7 @@ export function KojiProvider({ children }: { children: React.ReactNode }) {
 
   const logout = () => {
     void logoutMemberSession();
+    void signOut(auth).catch(() => undefined);
     setCustomer((prev) => ({
       ...prev,
       isAuthenticated: false,
@@ -855,6 +866,12 @@ export function KojiProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     setCustomer((prev) => ({ ...prev, ...patch }));
+    if (customer.memberId && (patch.name !== undefined || patch.phone !== undefined)) {
+      void updateOwnMemberProfile(customer.memberId, {
+        ...(patch.name !== undefined ? { name: patch.name } : {}),
+        ...(patch.phone !== undefined ? { phone: patch.phone } : {}),
+      }).catch(() => undefined);
+    }
     showToast('Profil berhasil diperbarui');
   };
 
@@ -1212,7 +1229,15 @@ export function KojiProvider({ children }: { children: React.ReactNode }) {
       queueNumber: newOrder.queueNumber,
       voucherUsed: newOrder.voucherUsed,
       createdAt: newOrder.createdAt,
-    }).catch(() => undefined);
+    })
+      .then((res) => {
+        if (res.order.paymentRef) {
+          setActiveQrisPayment((prev) =>
+            prev && prev.orderId === newOrderId ? { ...prev, paymentRef: res.order.paymentRef } : prev
+          );
+        }
+      })
+      .catch(() => undefined);
 
     navigate('qris_payment');
   };
@@ -1224,7 +1249,7 @@ export function KojiProvider({ children }: { children: React.ReactNode }) {
    */
   const confirmQrisPaid = () => {
     if (!activeQrisPayment) return;
-    const { orderId } = activeQrisPayment;
+    const { orderId, paymentRef } = activeQrisPayment;
     setActiveQrisPayment((prev) =>
       prev ? { ...prev, status: 'AwaitingVerification' } : prev
     );
@@ -1234,7 +1259,7 @@ export function KojiProvider({ children }: { children: React.ReactNode }) {
       )
     );
     void patchServerOpsOrder(orderId, {
-      paymentRef: `QRIS-${orderId}`,
+      paymentRef: paymentRef || `QRIS-${orderId}`,
       paymentStatus: 'pending_verification',
     }).catch(() => undefined);
     showToast('Pembayaran dikirim ke kasir untuk diverifikasi. Mohon menunggu sebentar.', 'info');
@@ -1242,11 +1267,19 @@ export function KojiProvider({ children }: { children: React.ReactNode }) {
 
   const verifyQrisPayment = (outcome: 'Paid' | 'Failed' | 'Expired') => {
     if (!activeQrisPayment) return;
-    const { orderId, amount } = activeQrisPayment;
+    const { orderId, amount, paymentRef } = activeQrisPayment;
+    const existingOrder = orders.find((o) => o.id === orderId);
+    if (outcome === 'Paid' && (activeQrisPayment.status === 'Paid' || existingOrder?.paymentStatus === 'Paid')) {
+      showToast('Pembayaran pesanan ini sudah tercatat lunas.', 'info');
+      return;
+    }
     setActiveQrisPayment((prev) => (prev ? { ...prev, status: outcome } : null));
 
     if (outcome === 'Paid') {
-      const earnedPoints = Math.floor(amount / 10000);
+      const eligibleNet = existingOrder
+        ? Math.max(0, existingOrder.subtotal - existingOrder.discount)
+        : Math.max(0, amount);
+      const earnedPoints = Math.floor(eligibleNet / 5000);
       setOrders((prev) =>
         prev.map((o) =>
           o.id === orderId
@@ -1321,7 +1354,7 @@ export function KojiProvider({ children }: { children: React.ReactNode }) {
 
       clearCart();
       void patchServerOpsOrder(orderId, {
-        paymentRef: `QRIS-${orderId}`,
+        paymentRef: paymentRef || `QRIS-${orderId}`,
         paymentStatus: 'paid',
         status: 'preparing',
         earnedPoints,
@@ -1334,7 +1367,7 @@ export function KojiProvider({ children }: { children: React.ReactNode }) {
         prev.map((o) => (o.id === orderId ? { ...o, paymentStatus: 'Failed' } : o))
       );
       void patchServerOpsOrder(orderId, {
-        paymentRef: `QRIS-${orderId}`,
+        paymentRef: paymentRef || `QRIS-${orderId}`,
         paymentStatus: 'unpaid',
       }).catch(() => undefined);
       showToast('Verifikasi pembayaran gagal. Silakan coba ulang.', 'error');
@@ -1343,7 +1376,7 @@ export function KojiProvider({ children }: { children: React.ReactNode }) {
         prev.map((o) => (o.id === orderId ? { ...o, paymentStatus: 'Expired', status: 'Cancelled' } : o))
       );
       void patchServerOpsOrder(orderId, {
-        paymentRef: `QRIS-${orderId}`,
+        paymentRef: paymentRef || `QRIS-${orderId}`,
         paymentStatus: 'unpaid',
         status: 'cancelled',
       }).catch(() => undefined);
