@@ -220,6 +220,28 @@ export function registerIdentityRoutes(
   ensureIdentityTables(saasDb);
   const { db } = saasDb;
 
+  // Public zero-PII tenant branding lookup for dedicated per-tenant login pages (/t/:slug/login)
+  app.get('/api/public/tenant-auth/:slug', (req: Request, res: Response) => {
+    const slug = String(req.params.slug || '').trim().toLowerCase();
+    const tenant = db
+      .prepare(`SELECT id, slug, name, brand_color, logo_url, website_type, status FROM tenants WHERE slug = ? AND status != 'archived'`)
+      .get(slug) as Record<string, unknown> | undefined;
+    if (!tenant) {
+      res.status(404).json({ error: 'Workspace bisnis tidak ditemukan.' });
+      return;
+    }
+    res.json({
+      tenant: {
+        id: String(tenant.id),
+        slug: String(tenant.slug),
+        name: String(tenant.name),
+        brandColor: String(tenant.brand_color || '#1A3A24'),
+        logoUrl: String(tenant.logo_url || ''),
+        websiteType: String(tenant.website_type || 'standard_builder'),
+      },
+    });
+  });
+
   // List invitations for active tenant
   app.get('/api/saas/invitations', async (req: Request, res: Response) => {
     const access = await ctx.resolveTenantAccess(req, res, { permission: 'members:read' });
@@ -381,7 +403,17 @@ export function registerIdentityRoutes(
       });
     });
 
-    res.json({ ok: true, tenantId, email, role });
+    const tenantInfo = db.prepare(`SELECT slug, name FROM tenants WHERE id = ?`).get(tenantId) as
+      | { slug?: string; name?: string }
+      | undefined;
+    res.json({
+      ok: true,
+      tenantId,
+      tenantSlug: tenantInfo?.slug || '',
+      tenantName: tenantInfo?.name || '',
+      email,
+      role,
+    });
   });
 
   // Password Reset Request & Confirm (hashed single-use token)

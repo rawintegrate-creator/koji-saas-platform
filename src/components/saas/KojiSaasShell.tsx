@@ -153,6 +153,21 @@ export function KojiSaasShell({
       });
       const res = await client.getContext();
       setContext(res);
+      const preferredSlug =
+        typeof window !== 'undefined' && !overrideTenantId
+          ? sessionStorage.getItem('koji_preferred_tenant_slug')
+          : null;
+      const preferredTenant = preferredSlug
+        ? res.memberships?.find((m) => m.tenantSlug.toLowerCase() === preferredSlug.toLowerCase())
+        : null;
+      if (preferredTenant && preferredTenant.tenantId !== res.activeTenant?.id) {
+        sessionStorage.removeItem('koji_preferred_tenant_slug');
+        await refreshContext(preferredTenant.tenantId);
+        return;
+      }
+      if (preferredSlug && typeof window !== 'undefined') {
+        sessionStorage.removeItem('koji_preferred_tenant_slug');
+      }
       if (res.activeTenant) {
         setActiveTenantId(res.activeTenant.id);
         client

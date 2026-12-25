@@ -65,6 +65,19 @@ function resolveTvSlugFromUrl(pathname?: string): string | null {
   return m ? m[1].toLowerCase() : null;
 }
 
+function resolveTenantLoginSlugFromUrl(pathname?: string): string | null {
+  if (typeof window === 'undefined') return null;
+  const p = pathname ?? window.location.pathname;
+  const m = p.match(/^\/t\/([a-z0-9-]+)\/(login|backoffice|back-office|admin|app)\/?$/i);
+  return m ? m[1].toLowerCase() : null;
+}
+
+function isInvitePath(pathname?: string): boolean {
+  if (typeof window === 'undefined') return false;
+  const p = pathname ?? window.location.pathname;
+  return /^\/invite\/?$/i.test(p);
+}
+
 function GuestGateModal() {
   const { guestGateFeature, closeGuestGate, openOnboarding, logout } = useKoji();
   if (!guestGateFeature) return null;
@@ -165,13 +178,26 @@ function KojiRouter() {
     return <TenantTvDisplay slug={tvSlug} />;
   }
 
+  // Dedicated per-tenant login/backoffice URL (/t/:slug/login or /t/:slug/backoffice) or /invite?token=...
+  const tenantLoginSlug = resolveTenantLoginSlugFromUrl(pathname);
+  const onInvitePage = isInvitePath(pathname);
+
+  useEffect(() => {
+    if (tenantLoginSlug && typeof window !== 'undefined') {
+      sessionStorage.setItem('koji_preferred_tenant_slug', tenantLoginSlug);
+    }
+  }, [tenantLoginSlug]);
+
   // Multi-tenant public storefront route: /t/:slug or /?tenant=:slug
   // KOJI SPACE ('koji-space') keeps its dedicated 3D flagship experience at /t/koji-space.
   // Root '/' now renders the RAW DIGITAL TECH — KOJI SaaS Platform Landing Page.
   const urlTenantSlug = resolveTenantSlugFromUrl(pathname);
   const isFlagshipPath = urlTenantSlug === 'koji-space' || forceFlagship3d;
   const pathnameLower = pathname.toLowerCase();
-  const isBackofficePath = /^\/(backoffice|back-office|super-admin|admin|login|app)\/?$/.test(pathnameLower);
+  const isBackofficePath =
+    Boolean(tenantLoginSlug) ||
+    onInvitePage ||
+    /^\/(backoffice|back-office|super-admin|admin|login|app)\/?$/.test(pathnameLower);
 
   useEffect(() => {
     if (isBackofficePath && route !== 'back_office') {

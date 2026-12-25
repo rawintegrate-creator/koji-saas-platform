@@ -120,6 +120,12 @@ export function createSaasApiClient(opts: {
     getMembers: () => request<{ members: any[] }>('/api/saas/members'),
     addMember: (body: { email: string; name?: string; role: string; branchScope: 'all' | 'restricted'; branchIds?: string[] }) =>
       request('/api/saas/members', { method: 'POST', body: JSON.stringify(body) }),
+    getInvitations: () => request<{ invitations: any[] }>('/api/saas/invitations'),
+    createInvitation: (body: { email: string; name?: string; role: string; branchScope: 'all' | 'restricted'; branchIds?: string[] }) =>
+      request<{ id: string; email: string; role: string; expiresAt: number; inviteTokenOnce: string }>('/api/saas/invitations', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
     getAuditLogs: () => request<{ logs: any[] }>('/api/saas/audit-logs'),
     getBilling: () => request<any>('/api/saas/billing'),
     getDomains: () => request<{ domains: any[] }>('/api/saas/domains'),

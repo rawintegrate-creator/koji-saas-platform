@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { signOut, User } from 'firebase/auth';
 import {
-  Briefcase,
+  ArrowRight,
+  Building2,
   CheckCircle2,
+  CircleAlert,
   Clock,
   Eye,
   EyeOff,
@@ -11,12 +13,10 @@ import {
   Lock,
   LogOut,
   Mail,
-  Phone,
-  ShieldAlert,
+  ShieldCheck,
   Store,
-  UserPlus,
+  TicketCheck,
 } from 'lucide-react';
-import { IMAGES } from '../../data/kojiData';
 import type { StaffRole } from '../../data/kojiOpsData';
 import { auth } from '../../firebase';
 import type { PortalStaffAccount } from '../../services/staffPortalAuthService';
@@ -53,8 +53,18 @@ interface StaffPortalAuthGateProps {
   prefilledLoginEmail?: string;
 }
 
+function detectTenantSlugInPath(): string | null {
+  if (typeof window === 'undefined') return null;
+  const m = window.location.pathname.match(/^\/t\/([a-z0-9-]+)\/(login|backoffice|back-office|admin|app)\/?$/i);
+  return m ? m[1].toLowerCase() : null;
+}
+
+function detectInviteTokenInUrl(): string {
+  if (typeof window === 'undefined') return '';
+  return new URLSearchParams(window.location.search).get('token')?.trim() || '';
+}
+
 export function StaffPortalAuthGate({
-  heroPhoto,
   opsUser,
   portalAuthMode,
   setPortalAuthMode,
@@ -67,32 +77,37 @@ export function StaffPortalAuthGate({
   onBackToStorefront,
   onGoogleSignIn,
   onEmailLogin,
-  onRegisterRequest,
-  onPrefillFromGoogle,
   onClaimOwner,
   prefilledLoginEmail = '',
 }: StaffPortalAuthGateProps) {
+  const tenantSlugFromUrl = detectTenantSlugInPath();
+  const initialInviteToken = detectInviteTokenInUrl();
+
+  const [tenantBrand, setTenantBrand] = useState<{ name: string; slug: string; brandColor: string } | null>(null);
   const [loginEmail, setLoginEmail] = useState(prefilledLoginEmail);
   const [loginPassword, setLoginPassword] = useState('');
   const [showLoginPassword, setShowLoginPassword] = useState(false);
 
-  const [regName, setRegName] = useState('');
-  const [regPhone, setRegPhone] = useState('');
-  const [regEmail, setRegEmail] = useState('');
-  const [regPassword, setRegPassword] = useState('');
-  const [regConfirmPassword, setRegConfirmPassword] = useState('');
-  const [showRegPassword, setShowRegPassword] = useState(false);
-  const [regRole, setRegRole] = useState<Exclude<StaffRole, 'owner'>>('barista');
-  const [regArea, setRegArea] = useState('Bar Espresso');
-  const [regAuthMethod, setRegAuthMethod] = useState<'email' | 'gmail'>('email');
-  const [regFirebaseUid, setRegFirebaseUid] = useState<string | undefined>(undefined);
-  const [regSuccessStaff, setRegSuccessStaff] = useState<PortalStaffAccount | null>(null);
+  // Tenant-Scoped Staff Invitation Accept state
+  const [inviteToken, setInviteToken] = useState(initialInviteToken);
+  const [inviteName, setInviteName] = useState('');
+  const [invitePassword, setInvitePassword] = useState('');
+  const [inviteConfirm, setInviteConfirm] = useState('');
+  const [inviteSubmitting, setInviteSubmitting] = useState(false);
+  const [inviteSuccess, setInviteSuccess] = useState<{ email: string; tenantName: string; role: string } | null>(null);
 
+  // Owner first-run activation state
   const [claimEmail, setClaimEmail] = useState(prefilledLoginEmail);
-  const [claimName, setClaimName] = useState('Tenant Owner');
+  const [claimName, setClaimName] = useState('Platform / Tenant Owner');
   const [claimPassword, setClaimPassword] = useState('');
   const [claimConfirmPassword, setClaimConfirmPassword] = useState('');
   const [showClaimPassword, setShowClaimPassword] = useState(false);
+
+  useEffect(() => {
+    if (initialInviteToken || (typeof window !== 'undefined' && /^\/invite\/?$/i.test(window.location.pathname))) {
+      setPortalAuthMode('register');
+    }
+  }, [initialInviteToken]);
 
   useEffect(() => {
     if (prefilledLoginEmail) {
@@ -101,63 +116,74 @@ export function StaffPortalAuthGate({
     }
   }, [prefilledLoginEmail]);
 
+  useEffect(() => {
+    if (!tenantSlugFromUrl) {
+      setTenantBrand(null);
+      return;
+    }
+    fetch(`/api/public/tenant-auth/${encodeURIComponent(tenantSlugFromUrl)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (j?.tenant) setTenantBrand(j.tenant);
+      })
+      .catch(() => undefined);
+  }, [tenantSlugFromUrl]);
+
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const targetEmail = loginEmail.trim();
-    if (targetEmail) {
-      setClaimEmail(targetEmail.toLowerCase());
-    }
+    if (targetEmail) setClaimEmail(targetEmail.toLowerCase());
     await onEmailLogin(targetEmail, loginPassword);
     setLoginPassword('');
   };
 
-  const handleRegisterSubmit = async (e: React.FormEvent) => {
+  const handleAcceptInvite = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
-    setAuthPendingNotice(null);
-    if (regPassword.length < 8) {
-      setAuthError('Password minimal 8 karakter agar akun tim aman.');
+    if (!inviteToken.trim()) {
+      setAuthError('Masukkan token undangan dari Owner / HR tenant Anda.');
       return;
     }
-    if (regPassword !== regConfirmPassword) {
-      setAuthError('Konfirmasi password belum cocok.');
+    if (invitePassword.length < 8) {
+      setAuthError('Password minimal 8 karakter.');
       return;
     }
-    const staff = await onRegisterRequest({
-      name: regName.trim(),
-      phone: regPhone.trim(),
-      email: regEmail.trim(),
-      password: regPassword,
-      requestedRole: regRole,
-      requestedArea: regArea.trim() || 'Bar Espresso',
-      authMethod:
-        regAuthMethod === 'gmail' || regEmail.trim().toLowerCase().endsWith('@gmail.com')
-          ? 'gmail'
-          : 'email',
-      firebaseUid: regFirebaseUid,
-    });
-    if (staff) {
-      setRegSuccessStaff(staff);
-      setRegPassword('');
-      setRegConfirmPassword('');
+    if (invitePassword !== inviteConfirm) {
+      setAuthError('Konfirmasi password tidak cocok.');
+      return;
     }
-  };
-
-  const handleGooglePrefill = async () => {
-    const info = await onPrefillFromGoogle();
-    if (info) {
-      if (info.email) {
-        setRegEmail(info.email);
-        setRegAuthMethod('gmail');
+    setInviteSubmitting(true);
+    try {
+      const res = await fetch('/api/saas/invitations/accept', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token: inviteToken.trim(),
+          name: inviteName.trim(),
+          password: invitePassword,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setAuthError(data.error || 'Token undangan tidak valid atau sudah kadaluarsa.');
+        return;
       }
-      if (info.name && !regName.trim()) {
-        setRegName(info.name);
+      setInviteSuccess({
+        email: data.email || '',
+        tenantName: data.tenantName || 'Workspace Tenant',
+        role: data.role || 'staff',
+      });
+      if (data.tenantSlug && typeof window !== 'undefined') {
+        sessionStorage.setItem('koji_preferred_tenant_slug', data.tenantSlug);
       }
-      if (info.uid) {
-        setRegFirebaseUid(info.uid);
+      // Immediately sign in the newly activated staff member into their assigned tenant
+      if (data.email) {
+        await onEmailLogin(String(data.email), invitePassword);
       }
-    } else {
-      setRegAuthMethod('gmail');
+    } catch {
+      setAuthError('Gagal memproses undangan staf.');
+    } finally {
+      setInviteSubmitting(false);
     }
   };
 
@@ -165,11 +191,11 @@ export function StaffPortalAuthGate({
     e.preventDefault();
     setAuthError(null);
     if (claimPassword.length < 8) {
-      setAuthError('Password Owner minimal 8 karakter.');
+      setAuthError('Password minimal 8 karakter.');
       return;
     }
     if (claimPassword !== claimConfirmPassword) {
-      setAuthError('Konfirmasi password Owner tidak cocok.');
+      setAuthError('Konfirmasi password tidak cocok.');
       return;
     }
     await onClaimOwner({
@@ -181,12 +207,15 @@ export function StaffPortalAuthGate({
     setClaimConfirmPassword('');
   };
 
-  const resolvedHero = heroPhoto || IMAGES.gardenOutdoor;
+  const brandTitle = tenantBrand ? `${tenantBrand.name} — Workspace` : 'KOJI SaaS ERP';
+  const brandSub = tenantBrand
+    ? `Portal Login Khusus Tenant /t/${tenantBrand.slug} · Powered by KOJI SaaS`
+    : 'RAW DIGITAL TECH · Multi-Tenant F&B & Hospitality Operating System';
 
   return (
     <div className="koji-saas-root min-h-[100dvh] w-full overflow-x-hidden text-[#1B281D] flex flex-col justify-center p-3 sm:p-6 lg:p-10">
       <div className="koji-saas-card w-full max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 overflow-hidden text-[#1B281D]">
-        {/* Left / Top Brand Hero */}
+        {/* Left Brand & Multi-Tenant Architecture Panel */}
         <div className="lg:col-span-5 relative bg-gradient-to-br from-[#162C1E] via-[#243E2C] to-[#596B42] text-white p-6 sm:p-8 flex flex-col justify-between gap-6 overflow-hidden">
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(166,179,146,0.28),transparent_48%)]" />
 
@@ -198,12 +227,10 @@ export function StaffPortalAuthGate({
                   colors={['#FFFFFF', '#A6B392', '#F3F5F0', '#DCE0DC']}
                 />
                 <div className="min-w-0">
-                  <div className="text-lg sm:text-xl font-extrabold leading-none tracking-tight">
-                    KOJI SaaS Workspace
+                  <div className="text-lg sm:text-xl font-extrabold leading-none tracking-tight truncate">
+                    {brandTitle}
                   </div>
-                  <div className="text-[11px] font-medium text-[#DCE0DC] mt-1">
-                    RAW DIGITAL TECH · Super Admin &amp; Tenant Back Office
-                  </div>
+                  <div className="text-[11px] font-medium text-[#DCE0DC] mt-1">{brandSub}</div>
                 </div>
               </div>
               <button
@@ -218,13 +245,17 @@ export function StaffPortalAuthGate({
 
             <div className="space-y-2.5 pt-1">
               <p className="text-[11px] font-bold uppercase tracking-widest text-[#A6B392] m-0">
-                Multi-Tenant Operating System
+                {tenantBrand ? `Tenant Workspace · ${tenantBrand.slug}` : 'Multi-Tenant SaaS Routing'}
               </p>
               <h1 className="font-display font-extrabold text-2xl sm:text-3xl leading-tight text-white m-0">
-                Satu Workspace untuk Seluruh Operasional F&amp;B Anda.
+                {tenantBrand
+                  ? `Masuk ke Back Office ${tenantBrand.name}.`
+                  : 'Satu Login Aman, Langsung Masuk ke Bisnis Anda.'}
               </h1>
               <p className="text-xs sm:text-sm text-white/80 leading-relaxed m-0">
-                Masuk sebagai Platform Super Admin, Tenant Owner, Manager, atau Staf Outlet untuk mengelola POS, KDS, Inventory, Finance, Website, TV Display &amp; RAW SONIC.
+                {tenantBrand
+                  ? `Gunakan akun Owner, Manager, atau Staf yang terdaftar di ${tenantBrand.name}. Semua data transaksi, stok, dan keuangan terisolasi penuh.`
+                  : 'Server otomatis mengenali akun Anda — Super Admin masuk ke Platform Control Plane, Owner & Staf masuk ke workspace tenant dan cabang masing-masing.'}
               </p>
             </div>
           </div>
@@ -232,24 +263,24 @@ export function StaffPortalAuthGate({
           <div className="relative z-10 space-y-4 pt-4 border-t border-white/12">
             <div className="space-y-2.5 text-xs text-white/85">
               <div className="flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-[#A6B392] shrink-0 mt-0.5" />
+                <Building2 className="w-4 h-4 text-[#A6B392] shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-semibold text-white">POS, KDS, Inventory &amp; Finance</span>
-                  <span className="text-white/70"> · Isolasi data per tenant &amp; cabang</span>
+                  <span className="font-semibold text-white">URL Login Per Tenant</span>
+                  <span className="text-white/70"> · Setiap bisnis punya `/t/:slug/login` sendiri</span>
                 </div>
               </div>
               <div className="flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-[#A6B392] shrink-0 mt-0.5" />
+                <ShieldCheck className="w-4 h-4 text-[#A6B392] shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-semibold text-white">HR Shifts, Payroll &amp; Role Matrix</span>
-                  <span className="text-white/70"> · Absensi otomatis ke penggajian tim</span>
+                  <span className="font-semibold text-white">Undangan Staf Terisolasi</span>
+                  <span className="text-white/70"> · Karyawan hanya bisa masuk lewat Invite Token dari Owner/HR bisnisnya</span>
                 </div>
               </div>
               <div className="flex items-start gap-2.5">
                 <Clock className="w-4 h-4 text-[#A6B392] shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-semibold text-white">Sesi Aman &amp; TOTP MFA</span>
-                  <span className="text-white/70"> · Cookie HttpOnly &amp; audit trail</span>
+                  <span className="font-semibold text-white">POS, KDS, ERP, Payroll, TV &amp; RAW SONIC</span>
+                  <span className="text-white/70"> · Multi-cabang &amp; role permissions</span>
                 </div>
               </div>
             </div>
@@ -259,7 +290,8 @@ export function StaffPortalAuthGate({
                 href="/signup"
                 className="inline-flex items-center gap-1.5 text-xs font-bold px-4 py-2.5 rounded-full bg-white text-[#1A3A24] hover:bg-[#F3F5F0] transition-colors"
               >
-                Daftar Bisnis Baru →
+                Daftar Bisnis Baru (Tenant)
+                <ArrowRight className="w-3.5 h-3.5" />
               </a>
               <button
                 type="button"
@@ -267,16 +299,16 @@ export function StaffPortalAuthGate({
                 className="hidden lg:inline-flex items-center gap-2 text-xs font-semibold px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-[#F7F6F2] border border-white/15 cursor-pointer transition-colors"
               >
                 <Store className="w-3.5 h-3.5" />
-                Beranda KOJI SaaS
+                Beranda
               </button>
             </div>
           </div>
         </div>
 
-        {/* Right Auth & Team Request Workspace */}
-        <div className="lg:col-span-7 p-5 sm:p-8 lg:p-10 space-y-5 bg-white/70 backdrop-blur-xl">
+        {/* Right Auth Panel */}
+        <div className="lg:col-span-7 p-5 sm:p-8 lg:p-10 space-y-5 bg-white/75 backdrop-blur-xl">
           {!opsUser && (
-            <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#14261C]/8 rounded-xl">
+            <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#1A3A24]/8 rounded-2xl">
               <button
                 type="button"
                 onClick={() => {
@@ -284,14 +316,14 @@ export function StaffPortalAuthGate({
                   setAuthError(null);
                   setAuthPendingNotice(null);
                 }}
-                className={`py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer inline-flex items-center justify-center gap-2 ${
+                className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-colors cursor-pointer inline-flex items-center justify-center gap-2 ${
                   portalAuthMode === 'login' || portalAuthMode === 'claim-owner'
-                    ? 'bg-[#14261C] text-[#F7F6F2] shadow-sm'
-                    : 'text-[#14261C]/75 hover:text-[#14261C]'
+                    ? 'bg-[#1A3A24] text-white shadow-sm'
+                    : 'text-[#2E3F30] hover:text-[#1A3A24]'
                 }`}
               >
                 <Lock className="w-3.5 h-3.5" />
-                Masuk Tim
+                Masuk Workspace
               </button>
               <button
                 type="button"
@@ -299,55 +331,43 @@ export function StaffPortalAuthGate({
                   setPortalAuthMode('register');
                   setAuthError(null);
                   setAuthPendingNotice(null);
-                  setRegSuccessStaff(null);
+                  setInviteSuccess(null);
                 }}
-                className={`py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer inline-flex items-center justify-center gap-2 ${
+                className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-colors cursor-pointer inline-flex items-center justify-center gap-2 ${
                   portalAuthMode === 'register'
                     ? 'bg-[#1A3A24] text-white shadow-sm'
-                    : 'text-[#14261C]/75 hover:text-[#14261C]'
+                    : 'text-[#2E3F30] hover:text-[#1A3A24]'
                 }`}
               >
-                <UserPlus className="w-3.5 h-3.5" />
-                Daftar Tim Baru
+                <TicketCheck className="w-3.5 h-3.5" />
+                Terima Undangan Staf
               </button>
             </div>
           )}
 
           {opsUser ? (
             <div className="space-y-4">
-              <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs space-y-2">
+              <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 text-xs space-y-2">
                 <div className="font-bold flex items-center gap-1.5 text-sm">
-                  <ShieldAlert className="w-4 h-4 text-[#596B42]" />
-                  Akun Google Belum Aktif di Tim Internal
+                  <CircleAlert className="w-4 h-4 text-amber-700" />
+                  Akun Google Belum Terhubung ke Tenant Mana Pun
                 </div>
                 <p className="m-0 leading-relaxed">
-                  Akun <span className="font-mono font-semibold">{opsUser.email}</span> (UID:{' '}
-                  <span className="font-mono">{opsUser.uid}</span>) belum aktif di direktori tim tenant ini.
-                </p>
-                <p className="m-0 opacity-85">
-                  Ajukan akses sebagai tim baru di bawah ini agar dapat disetujui (approve) oleh Owner / Manager.
+                  Akun <span className="font-mono font-semibold">{opsUser.email}</span> belum terdaftar di workspace bisnis mana pun.
+                  Minta link undangan dari Owner / HR bisnis Anda, atau daftarkan bisnis baru Anda sendiri.
                 </p>
               </div>
-              <div className="flex flex-col sm:flex-row gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRegEmail(opsUser.email || '');
-                    setRegName(opsUser.displayName || '');
-                    setRegAuthMethod('gmail');
-                    setRegFirebaseUid(opsUser.uid);
-                    setPortalAuthMode('register');
-                    void signOut(auth);
-                  }}
-                  className="flex-1 py-3 px-4 rounded-full bg-[#1A3A24] hover:bg-[#274C32] text-white font-semibold text-xs cursor-pointer inline-flex items-center justify-center gap-1.5"
+              <div className="flex flex-wrap gap-2.5">
+                <a
+                  href="/signup"
+                  className="koji-saas-btn-primary px-5 py-2.5 text-xs inline-flex items-center gap-1.5"
                 >
-                  <UserPlus className="w-3.5 h-3.5" />
-                  Ajukan Akses dengan Gmail Ini
-                </button>
+                  Daftar Bisnis Baru →
+                </a>
                 <button
                   type="button"
                   onClick={() => void signOut(auth)}
-                  className="py-3 px-4 rounded-full border border-[#14261C]/25 bg-white font-semibold text-xs hover:bg-[#14261C]/5 cursor-pointer inline-flex items-center justify-center gap-1.5"
+                  className="koji-saas-btn-secondary px-4 py-2.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   Keluar Akun Google
@@ -355,461 +375,295 @@ export function StaffPortalAuthGate({
               </div>
             </div>
           ) : portalAuthMode === 'register' ? (
-            regSuccessStaff ? (
-              <div className="p-5 sm:p-6 rounded-2xl bg-white border border-[#14261C]/12 space-y-4">
-                <div className="w-11 h-11 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center">
-                  <CheckCircle2 className="w-6 h-6" />
-                </div>
-                <div className="space-y-1">
-                  <h2 className="font-display font-bold text-lg text-[#14261C] m-0">
-                    Permintaan Gabung Tim Terkirim!
-                  </h2>
-                  <p className="text-xs sm:text-sm text-[#14261C]/75 m-0 leading-relaxed">
-                    Data kamu sudah masuk ke antrean <strong>Approval Owner / Manager</strong>. Setelah disetujui, kamu bisa langsung login memakai email dan password yang baru didaftarkan.
+            /* TAB 2: TENANT-SCOPED STAFF INVITATION ACCEPT */
+            <div className="space-y-4">
+              <div>
+                <h2 className="font-display font-extrabold text-xl text-[#16281B] m-0">
+                  Aktivasi Undangan Staf Tenant
+                </h2>
+                <p className="text-xs text-[#5A6A5C] m-0 mt-1 leading-relaxed">
+                  Karyawan / kasir / manager bergabung secara aman menggunakan <strong>Invite Token</strong> dari menu <em>Team &amp; Settings</em> milik Owner bisnis masing-masing.
+                </p>
+              </div>
+
+              {inviteSuccess ? (
+                <div className="p-5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 space-y-2">
+                  <div className="flex items-center gap-2 font-bold text-sm">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-700" />
+                    Akun Staf Aktif di {inviteSuccess.tenantName}!
+                  </div>
+                  <p className="text-xs m-0">
+                    Email <strong>{inviteSuccess.email}</strong> (role: <strong>{inviteSuccess.role}</strong>) sedang dialihkan ke Back Office...
                   </p>
                 </div>
-                <div className="p-3.5 rounded-xl bg-[#F7F6F2] border border-[#14261C]/10 text-xs space-y-1.5">
-                  <div className="flex justify-between gap-2">
-                    <span className="text-[#14261C]/60">Nama</span>
-                    <span className="font-semibold text-[#14261C]">{regSuccessStaff.name}</span>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <span className="text-[#14261C]/60">Email / Gmail</span>
-                    <span className="font-mono text-[#14261C]">{regSuccessStaff.email}</span>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <span className="text-[#14261C]/60">Nomor HP</span>
-                    <span className="font-mono text-[#14261C]">{regSuccessStaff.phone}</span>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <span className="text-[#14261C]/60">Role &amp; Area</span>
-                    <span className="font-semibold text-[#14261C] capitalize">
-                      {regSuccessStaff.requestedRole} · {regSuccessStaff.area}
-                    </span>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <span className="text-[#14261C]/60">Status</span>
-                    <span className="font-semibold text-[#596B42]">Menunggu Approval</span>
-                  </div>
-                </div>
-                <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLoginEmail(regSuccessStaff.email);
-                      setRegSuccessStaff(null);
-                      setPortalAuthMode('login');
-                    }}
-                    className="flex-1 py-3 px-4 rounded-full bg-[#14261C] hover:bg-[#233D2B] text-[#F7F6F2] font-semibold text-xs sm:text-sm cursor-pointer"
-                  >
-                    Ke Halaman Masuk
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRegName('');
-                      setRegPhone('');
-                      setRegEmail('');
-                      setRegSuccessStaff(null);
-                    }}
-                    className="py-3 px-4 rounded-full border border-[#14261C]/20 bg-white text-xs sm:text-sm font-semibold cursor-pointer"
-                  >
-                    Daftarkan Anggota Lain
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <form onSubmit={handleRegisterSubmit} className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+              ) : (
+                <form onSubmit={handleAcceptInvite} className="space-y-3.5">
                   <div>
-                    <h2 className="font-display font-bold text-lg text-[#14261C] m-0">
-                      Form Pengajuan Tim Baru
-                    </h2>
-                    <p className="text-xs text-[#14261C]/65 m-0 mt-0.5">
-                      Isi data diri dan Gmail/email aktif untuk diajukan ke Owner.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleGooglePrefill()}
-                    className="px-3 py-1.5 rounded-full bg-white border border-[#14261C]/20 hover:border-[#14261C]/40 text-xs font-semibold text-[#14261C] inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Mail className="w-3.5 h-3.5 text-[#596B42]" />
-                    Pakai Gmail Google
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-[#14261C] mb-1">
-                      Nama Lengkap *
+                    <label className="block text-xs font-bold text-[#16281B] mb-1">
+                      Token Undangan (dari Owner / HR) *
                     </label>
                     <input
-                      type="text"
                       required
-                      minLength={2}
-                      maxLength={80}
-                      value={regName}
-                      onChange={(e) => setRegName(e.target.value)}
-                      placeholder="Contoh: Bima Pratama"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#14261C]/15 focus:outline-none focus:border-[#14261C] text-sm"
+                      className="koji-saas-input font-mono text-xs"
+                      placeholder="inv_xxxxxxxxxxxxxxxxxxxxxxxx"
+                      value={inviteToken}
+                      onChange={(e) => setInviteToken(e.target.value)}
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#14261C] mb-1">
-                      Nomor HP / WhatsApp *
+                    <label className="block text-xs font-bold text-[#16281B] mb-1">
+                      Nama Lengkap Anda
                     </label>
-                    <div className="relative">
-                      <Phone className="w-4 h-4 text-[#14261C]/40 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      className="koji-saas-input text-xs"
+                      placeholder="Contoh: Bima Pratama"
+                      value={inviteName}
+                      onChange={(e) => setInviteName(e.target.value)}
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-[#16281B] mb-1">
+                        Buat Password (min. 8 karakter) *
+                      </label>
                       <input
-                        type="tel"
                         required
-                        value={regPhone}
-                        onChange={(e) => setRegPhone(e.target.value)}
-                        placeholder="081234567890"
-                        className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-white border border-[#14261C]/15 focus:outline-none focus:border-[#14261C] text-sm font-mono"
+                        type="password"
+                        minLength={8}
+                        className="koji-saas-input text-xs"
+                        placeholder="••••••••"
+                        value={invitePassword}
+                        onChange={(e) => setInvitePassword(e.target.value)}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-[#16281B] mb-1">
+                        Ulangi Password *
+                      </label>
+                      <input
+                        required
+                        type="password"
+                        minLength={8}
+                        className="koji-saas-input text-xs"
+                        placeholder="••••••••"
+                        value={inviteConfirm}
+                        onChange={(e) => setInviteConfirm(e.target.value)}
                       />
                     </div>
                   </div>
-                </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-[#14261C] mb-1">
-                      Posisi / Role Diajukan *
-                    </label>
-                    <div className="relative">
-                      <Briefcase className="w-4 h-4 text-[#14261C]/40 absolute left-3 top-1/2 -translate-y-1/2" />
-                      <select
-                        value={regRole}
-                        onChange={(e) => setRegRole(e.target.value as Exclude<StaffRole, 'owner'>)}
-                        className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-white border border-[#14261C]/15 focus:outline-none focus:border-[#14261C] text-sm font-medium"
-                      >
-                        <option value="barista">Barista Lapangan</option>
-                        <option value="kasir">Kasir / Frontliner</option>
-                        <option value="runner">Runner / Kitchen</option>
-                        <option value="warehouse">Warehouse / Gudang</option>
-                        <option value="admin">Admin / Finance</option>
-                        <option value="manager">Store Manager</option>
-                      </select>
+                  {authError && (
+                    <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+                      <CircleAlert className="w-4 h-4 shrink-0" />
+                      <span>{authError}</span>
                     </div>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[#14261C] mb-1">
-                      Area Kerja
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={60}
-                      value={regArea}
-                      onChange={(e) => setRegArea(e.target.value)}
-                      placeholder="Bar Espresso / Kasir Depan"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#14261C]/15 focus:outline-none focus:border-[#14261C] text-sm"
-                    />
-                  </div>
-                </div>
+                  )}
 
+                  <button
+                    type="submit"
+                    disabled={inviteSubmitting || authSubmitting}
+                    className="koji-saas-btn-primary w-full py-3 text-sm inline-flex items-center justify-center gap-2"
+                  >
+                    {inviteSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <TicketCheck className="w-4 h-4" />}
+                    Aktifkan Akun &amp; Masuk ke Tenant
+                  </button>
+                </form>
+              )}
+
+              <div className="p-3.5 rounded-2xl bg-[#EEF2EC]/80 border border-[#DCE0DC] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                <span className="text-[#2E3F30]">
+                  <strong>Pemilik bisnis baru?</strong> Daftarkan restoran, kafe, atau hotel Anda sendiri:
+                </span>
+                <a
+                  href="/signup"
+                  className="font-bold text-[#1A3A24] underline hover:text-[#596B42] shrink-0"
+                >
+                  Buat Tenant Baru →
+                </a>
+              </div>
+            </div>
+          ) : portalAuthMode === 'claim-owner' ? (
+            /* FIRST-RUN PLATFORM / OWNER PASSWORD ACTIVATION */
+            <form onSubmit={handleOwnerClaimSubmit} className="space-y-4">
+              <div>
+                <h2 className="font-display font-extrabold text-xl text-[#16281B] m-0">
+                  Aktivasi Password Owner / Super Admin
+                </h2>
+                <p className="text-xs text-[#5A6A5C] m-0 mt-1">
+                  Hanya untuk instalasi awal bila <code className="font-mono">OWNER_PORTAL_PASSWORD</code> belum diset di server.
+                </p>
+              </div>
+              <div className="space-y-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#14261C] mb-1">
-                    Alamat Gmail / Email *
-                  </label>
-                  <div className="relative">
-                    <Mail className="w-4 h-4 text-[#14261C]/40 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="email"
-                      required
-                      maxLength={120}
-                      value={regEmail}
-                      onChange={(e) => {
-                        setRegEmail(e.target.value);
-                        if (e.target.value.toLowerCase().endsWith('@gmail.com')) {
-                          setRegAuthMethod('gmail');
-                        }
-                      }}
-                      placeholder="nama@gmail.com"
-                      className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-white border border-[#14261C]/15 focus:outline-none focus:border-[#14261C] text-sm"
-                    />
-                  </div>
+                  <label className="block text-xs font-bold text-[#16281B] mb-1">Email Terdaftar *</label>
+                  <input
+                    required
+                    type="email"
+                    className="koji-saas-input text-sm"
+                    value={claimEmail}
+                    onChange={(e) => setClaimEmail(e.target.value)}
+                  />
                 </div>
-
+                <div>
+                  <label className="block text-xs font-bold text-[#16281B] mb-1">Nama Tampilan</label>
+                  <input
+                    required
+                    className="koji-saas-input text-sm"
+                    value={claimName}
+                    onChange={(e) => setClaimName(e.target.value)}
+                  />
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-[#14261C] mb-1">
-                      Password (min. 8 karakter) *
-                    </label>
+                    <label className="block text-xs font-bold text-[#16281B] mb-1">Password Baru *</label>
                     <div className="relative">
                       <input
-                        type={showRegPassword ? 'text' : 'password'}
                         required
+                        type={showClaimPassword ? 'text' : 'password'}
                         minLength={8}
-                        maxLength={128}
-                        value={regPassword}
-                        onChange={(e) => setRegPassword(e.target.value)}
-                        placeholder="Minimal 8 karakter"
-                        className="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-white border border-[#14261C]/15 focus:outline-none focus:border-[#14261C] text-sm"
+                        className="koji-saas-input pr-10 text-sm"
+                        value={claimPassword}
+                        onChange={(e) => setClaimPassword(e.target.value)}
                       />
                       <button
                         type="button"
-                        onClick={() => setShowRegPassword((v) => !v)}
-                        aria-label={showRegPassword ? 'Sembunyikan password' : 'Lihat password'}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#14261C]/50 hover:text-[#14261C] cursor-pointer"
+                        onClick={() => setShowClaimPassword((v) => !v)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5A6A5C]"
                       >
-                        {showRegPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        {showClaimPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#14261C] mb-1">
-                      Ulangi Password *
-                    </label>
+                    <label className="block text-xs font-bold text-[#16281B] mb-1">Konfirmasi Password *</label>
                     <input
-                      type={showRegPassword ? 'text' : 'password'}
                       required
+                      type={showClaimPassword ? 'text' : 'password'}
                       minLength={8}
-                      maxLength={128}
-                      value={regConfirmPassword}
-                      onChange={(e) => setRegConfirmPassword(e.target.value)}
-                      placeholder="Ketik ulang password"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#14261C]/15 focus:outline-none focus:border-[#14261C] text-sm"
+                      className="koji-saas-input text-sm"
+                      value={claimConfirmPassword}
+                      onChange={(e) => setClaimConfirmPassword(e.target.value)}
                     />
                   </div>
                 </div>
+              </div>
 
-                {authError && (
-                  <p className="text-xs leading-relaxed text-red-800 bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5 m-0">
-                    {authError}
-                  </p>
-                )}
+              {authError && (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">{authError}</div>
+              )}
 
-                <button
-                  type="submit"
-                  disabled={authSubmitting}
-                  className="w-full py-3 px-4 rounded-full bg-[#1A3A24] hover:bg-[#274C32] disabled:opacity-60 text-white font-bold text-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-2 shadow-md shadow-[#1A3A24]/20"
-                >
-                  {authSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-4 h-4" />}
-                  {authSubmitting ? 'Mengirim Pengajuan...' : 'Kirim Request Gabung Tim'}
+              <div className="flex flex-wrap gap-2">
+                <button type="submit" disabled={authSubmitting} className="koji-saas-btn-primary flex-1 py-3 text-sm">
+                  {authSubmitting ? 'Menyimpan...' : 'Simpan Password & Masuk'}
                 </button>
-              </form>
-            )
-          ) : portalAuthMode === 'claim-owner' ? (
-            <form onSubmit={handleOwnerClaimSubmit} className="space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <h2 className="font-display font-bold text-lg text-[#14261C] m-0">
-                    Aktivasi Password Owner Pertama Kali
-                  </h2>
-                  <p className="text-xs text-[#14261C]/65 m-0 mt-0.5">
-                    Atur password portal untuk email Owner resmi agar bisa login cepat tanpa popup Google.
-                  </p>
-                </div>
                 <button
                   type="button"
                   onClick={() => {
                     setPortalAuthMode('login');
                     setAuthError(null);
                   }}
-                  className="text-xs font-semibold text-[#14261C]/70 hover:text-[#14261C] underline cursor-pointer shrink-0"
+                  className="koji-saas-btn-secondary px-4 py-3 text-xs"
                 >
                   Kembali
                 </button>
               </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#14261C] mb-1">
-                  Email Owner Terdaftar *
-                </label>
-                <input type="email" name="email" autoComplete="email" inputMode="email" required maxLength={120} value={claimEmail} onChange={(e)=>setClaimEmail(e.target.value)} placeholder="rawintegrate@gmail.com" className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#14261C]/15 focus:outline-none focus:border-[#14261C] text-sm font-mono" />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#14261C] mb-1">
-                  Nama Tampilan Owner
-                </label>
-                <input
-                  type="text"
-                  maxLength={80}
-                  value={claimName}
-                  onChange={(e) => setClaimName(e.target.value)}
-                  placeholder="Owner Koji Space"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#14261C]/15 text-sm"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-[#14261C] mb-1">
-                    Password Baru (min. 8 karakter) *
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showClaimPassword ? 'text' : 'password'}
-                      required
-                      minLength={8}
-                      maxLength={128}
-                      value={claimPassword}
-                      onChange={(e) => setClaimPassword(e.target.value)}
-                      placeholder="Buat password Owner"
-                      className="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-white border border-[#14261C]/15 focus:outline-none focus:border-[#14261C] text-sm"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowClaimPassword((v) => !v)}
-                      aria-label={showClaimPassword ? 'Sembunyikan password' : 'Lihat password'}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#14261C]/50 hover:text-[#14261C] cursor-pointer"
-                    >
-                      {showClaimPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#14261C] mb-1">
-                    Ulangi Password *
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showClaimPassword ? 'text' : 'password'}
-                      required
-                      minLength={8}
-                      maxLength={128}
-                      value={claimConfirmPassword}
-                      onChange={(e) => setClaimConfirmPassword(e.target.value)}
-                      placeholder="Konfirmasi password"
-                      className={`w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-white border focus:outline-none text-sm ${
-                        claimConfirmPassword && claimConfirmPassword !== claimPassword
-                          ? 'border-red-400 focus:border-red-500'
-                          : 'border-[#14261C]/15 focus:border-[#14261C]'
-                      }`}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowClaimPassword((v) => !v)}
-                      aria-label={showClaimPassword ? 'Sembunyikan password' : 'Lihat password'}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#14261C]/50 hover:text-[#14261C] cursor-pointer"
-                    >
-                      {showClaimPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-              </div>
-              {claimConfirmPassword && claimConfirmPassword !== claimPassword && (
-                <p className="text-[11px] font-medium text-red-700 m-0 -mt-2">
-                  Password belum sama ({claimPassword.length} vs {claimConfirmPassword.length} karakter).
-                </p>
-              )}
-
-              {authError && (
-                <p className="text-xs leading-relaxed text-red-800 bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5 m-0">
-                  {authError}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                disabled={authSubmitting}
-                className="w-full py-3 px-4 rounded-full bg-[#14261C] hover:bg-[#233D2B] disabled:opacity-60 text-[#F7F6F2] font-bold text-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
-              >
-                <KeyRound className="w-4 h-4" />
-                {authSubmitting ? 'Mengaktivasi...' : 'Simpan Password Owner & Masuk'}
-              </button>
             </form>
           ) : (
-            <div className="space-y-4">
+            /* TAB 1: UNIVERSAL / PER-TENANT WORKSPACE LOGIN */
+            <form onSubmit={handleLoginSubmit} className="space-y-4">
               <div>
-                <h2 className="font-display font-bold text-lg sm:text-xl text-[#14261C] m-0">
-                  Masuk ke Ruang Kerja Tim
+                <h2 className="font-display font-extrabold text-xl text-[#16281B] m-0">
+                  {tenantBrand ? `Masuk ke ${tenantBrand.name}` : 'Masuk ke Workspace KOJI SaaS'}
                 </h2>
-                <p className="text-xs text-[#14261C]/65 m-0 mt-0.5">
-                  Gunakan email / Gmail &amp; password akun staf yang sudah disetujui Owner.
+                <p className="text-xs text-[#5A6A5C] m-0 mt-1">
+                  Gunakan email &amp; password Super Admin, Tenant Owner, atau Staf yang telah diundang.
                 </p>
               </div>
 
-              <form onSubmit={handleLoginSubmit} className="space-y-3.5">
+              {authPendingNotice && (
+                <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2">
+                  <Clock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="font-bold">Menunggu Aktivasi</div>
+                    <p className="m-0 mt-0.5">{authPendingNotice.message}</p>
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#14261C] mb-1">
-                    Email / Gmail
-                  </label>
+                  <label className="block text-xs font-bold text-[#16281B] mb-1">Email</label>
                   <div className="relative">
-                    <Mail className="w-4 h-4 text-[#14261C]/40 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Mail className="w-4 h-4 text-[#5A6A5C] absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
-                      type="email"
                       required
+                      type="email"
                       autoComplete="email"
+                      className="koji-saas-input pl-10 text-sm"
+                      placeholder="owner@bisnisanda.com"
                       value={loginEmail}
                       onChange={(e) => setLoginEmail(e.target.value)}
-                      placeholder="tim@gmail.com"
-                      className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-white border border-[#14261C]/15 focus:outline-none focus:border-[#14261C] text-sm"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#14261C] mb-1">
-                    Password
-                  </label>
+                  <label className="block text-xs font-bold text-[#16281B] mb-1">Password</label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-[#14261C]/40 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Lock className="w-4 h-4 text-[#5A6A5C] absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
-                      type={showLoginPassword ? 'text' : 'password'}
                       required
+                      type={showLoginPassword ? 'text' : 'password'}
                       autoComplete="current-password"
+                      className="koji-saas-input pl-10 pr-10 text-sm"
+                      placeholder="Masukkan password Anda"
                       value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
-                      placeholder="Masukkan password Anda"
-                      className="w-full pl-9 pr-10 py-2.5 rounded-xl bg-white border border-[#14261C]/15 focus:outline-none focus:border-[#14261C] text-sm"
                     />
                     <button
                       type="button"
                       onClick={() => setShowLoginPassword((v) => !v)}
-                      aria-label={showLoginPassword ? 'Sembunyikan password' : 'Lihat password'}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#14261C]/50 hover:text-[#14261C] cursor-pointer"
+                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#5A6A5C]"
+                      aria-label="Toggle password visibility"
                     >
                       {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
                 </div>
+              </div>
 
-                {authPendingNotice && (
-                  <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs space-y-1">
-                    <div className="font-bold flex items-center gap-1.5">
-                      <Clock className="w-4 h-4 text-[#596B42]" />
-                      Menunggu Persetujuan Owner / Manager
-                    </div>
-                    <p className="m-0 leading-relaxed">{authPendingNotice.message}</p>
-                  </div>
-                )}
+              {authError && (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+                  <CircleAlert className="w-4 h-4 shrink-0" />
+                  <span>{authError}</span>
+                </div>
+              )}
 
-                {authError && (
-                  <p className="text-xs leading-relaxed text-red-800 bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5 m-0">
-                    {authError}
-                  </p>
-                )}
+              <button
+                type="submit"
+                disabled={authSubmitting}
+                className="koji-saas-btn-primary w-full py-3 text-sm inline-flex items-center justify-center gap-2"
+              >
+                {authSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />}
+                {tenantBrand ? `Masuk ke ${tenantBrand.name}` : 'Masuk ke Back Office'}
+              </button>
 
-                <button
-                  type="submit"
-                  disabled={authSubmitting}
-                  className="w-full py-3 px-4 rounded-full bg-[#14261C] hover:bg-[#233D2B] disabled:opacity-60 text-[#F7F6F2] font-bold text-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
-                >
-                  {authSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                  {authSubmitting ? 'Memverifikasi...' : 'Masuk ke Portal Tim'}
-                </button>
-              </form>
-
-              <div className="relative py-1 flex items-center gap-3">
-                <div className="flex-1 h-px bg-[#14261C]/12" />
-                <span className="text-[11px] font-medium text-[#14261C]/50">atau</span>
-                <div className="flex-1 h-px bg-[#14261C]/12" />
+              <div className="relative flex items-center py-1">
+                <div className="flex-grow border-t border-[#DCE0DC]" />
+                <span className="px-3 text-[11px] font-medium text-[#5A6A5C]">atau</span>
+                <div className="flex-grow border-t border-[#DCE0DC]" />
               </div>
 
               <button
                 type="button"
                 onClick={onGoogleSignIn}
-                className="w-full py-2.5 px-4 rounded-full bg-white hover:bg-neutral-50 text-[#14261C] border border-[#14261C]/20 font-semibold text-xs sm:text-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
+                className="koji-saas-btn-secondary w-full py-2.5 text-xs inline-flex items-center justify-center gap-2"
               >
                 <Mail className="w-4 h-4 text-[#596B42]" />
-                Masuk Cepat dengan Google (Staff / Owner)
+                Masuk dengan Google (SSO)
               </button>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#14261C]/10 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs">
                 {hasUnclaimedOwner ? (
                   <button
                     type="button"
@@ -817,27 +671,19 @@ export function StaffPortalAuthGate({
                       setPortalAuthMode('claim-owner');
                       setAuthError(null);
                     }}
-                    className="font-semibold text-[#14261C] hover:text-[#596B42] underline cursor-pointer inline-flex items-center gap-1"
+                    className="font-semibold text-[#1A3A24] hover:text-[#596B42] underline cursor-pointer inline-flex items-center gap-1"
                   >
                     <KeyRound className="w-3.5 h-3.5" />
                     Aktivasi Password Owner Pertama Kali
                   </button>
                 ) : (
-                  <span className="text-[#14261C]/60">Anggota tim baru?</span>
+                  <span className="text-[#5A6A5C]">Belum punya workspace?</span>
                 )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPortalAuthMode('register');
-                    setAuthError(null);
-                    setAuthPendingNotice(null);
-                  }}
-                  className="font-bold text-[#596B42] hover:underline cursor-pointer"
-                >
-                  Ajukan Akses Tim &rarr;
-                </button>
+                <a href="/signup" className="font-bold text-[#1A3A24] hover:underline">
+                  Daftar Bisnis Baru →
+                </a>
               </div>
-            </div>
+            </form>
           )}
         </div>
       </div>

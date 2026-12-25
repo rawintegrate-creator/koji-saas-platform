@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Building2, CheckCircle2, CircleAlert, CreditCard, Globe, KeyRound, Lock, RefreshCw, ShieldCheck, Users } from 'lucide-react';
+import { Building2, CheckCircle2, CircleAlert, Copy, CreditCard, Globe, KeyRound, Link2, Lock, RefreshCw, ShieldCheck, TicketCheck, Users } from 'lucide-react';
 import QRCode from 'qrcode';
 import { formatIdrCompact, type SaasApiClient } from '../../services/saasApi';
 
@@ -66,10 +66,20 @@ export function SubscriptionBillingPanel({ api, tenantSlug }: { api: SaasApiClie
 export function SettingsSecurityPanel({ api, tenantSlug }: { api: SaasApiClient; tenantSlug: string }) {
   const [branches, setBranches] = useState<any[]>([]);
   const [members, setMembers] = useState<any[]>([]);
+  const [invitations, setInvitations] = useState<any[]>([]);
   const [domains, setDomains] = useState<any[]>([]);
   const [logs, setLogs] = useState<any[]>([]);
   const [branchForm, setBranchForm] = useState({ name: '', code: '', address: '' });
-  const [memberForm, setMemberForm] = useState({ email: '', role: 'kasir', branchScope: 'all' as 'all' | 'restricted' });
+  const [inviteForm, setInviteForm] = useState({
+    email: '',
+    name: '',
+    role: 'kasir',
+    branchScope: 'all' as 'all' | 'restricted',
+    branchIds: [] as string[],
+  });
+  const [generatedInviteLink, setGeneratedInviteLink] = useState<string | null>(null);
+  const [copyNotice, setCopyNotice] = useState<string | null>(null);
+  const [inviteErr, setInviteErr] = useState<string | null>(null);
   const [domainHost, setDomainHost] = useState('');
   const [mfaStatus, setMfaStatus] = useState<{ enabled: boolean; verifiedAt: number | null; recoveryCodesRemaining: number } | null>(null);
   const [mfaEnrollData, setMfaEnrollData] = useState<{ secret: string; otpauthUri: string; qrDataUrl: string; recoveryCodesOnce: string[] } | null>(null);
@@ -77,16 +87,20 @@ export function SettingsSecurityPanel({ api, tenantSlug }: { api: SaasApiClient;
   const [mfaMessage, setMfaMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [rotatedCodes, setRotatedCodes] = useState<string[] | null>(null);
 
+  const tenantLoginUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/t/${tenantSlug}/login`;
+
   const load = async () => {
-    const [b, m, d, l, mfa] = await Promise.all([
+    const [b, m, inv, d, l, mfa] = await Promise.all([
       api.getBranches(),
       api.getMembers(),
+      api.getInvitations().catch(() => ({ invitations: [] })),
       api.getDomains(),
       api.getAuditLogs(),
       api.mfaStatus().catch(() => null),
     ]);
     setBranches(b.branches || []);
     setMembers(m.members || []);
+    setInvitations(inv.invitations || []);
     setDomains(d.domains || []);
     setLogs(l.logs || []);
     if (mfa) setMfaStatus(mfa);
@@ -175,22 +189,175 @@ export function SettingsSecurityPanel({ api, tenantSlug }: { api: SaasApiClient;
         </div>
 
         <div className="koji-saas-card p-4 space-y-3">
-          <div className="flex items-center gap-2"><Users className="w-4 h-4 text-[#596B42]" /><h2 className="text-sm font-semibold">Team Memberships ({members.length})</h2></div>
-          <form onSubmit={async (e) => { e.preventDefault(); await api.addMember(memberForm); setMemberForm({ email: '', role: 'kasir', branchScope: 'all' }); await load(); }} className="flex gap-2 flex-wrap">
-            <input required type="email" className="koji-saas-input text-xs flex-1 min-w-[160px]" placeholder="staff@brand.com" value={memberForm.email} onChange={(e) => setMemberForm({ ...memberForm, email: e.target.value })} />
-            <select className="koji-saas-input text-xs w-28" value={memberForm.role} onChange={(e) => setMemberForm({ ...memberForm, role: e.target.value })}>
-              <option value="manager">Manager</option><option value="admin">Admin</option><option value="kasir">Kasir</option><option value="barista">Barista</option><option value="support">Support</option>
-            </select>
-            <button type="submit" className="koji-saas-btn-primary px-3 text-xs">Invite</button>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Users className="w-4 h-4 text-[#596B42]" />
+              <h2 className="text-sm font-semibold">Team &amp; Staff Invitations ({members.length})</h2>
+            </div>
+          </div>
+
+          {/* Dedicated Per-Tenant Branded Login URL */}
+          <div className="p-3 rounded-2xl bg-[#EEF2EC]/90 border border-white flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#596B42] inline-flex items-center gap-1">
+                <Link2 className="w-3 h-3" /> Link Login Khusus Tenant Anda
+              </div>
+              <div className="font-mono text-xs font-bold text-[#16281B] truncate">{tenantLoginUrl}</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard?.writeText(tenantLoginUrl);
+                setCopyNotice('Link login khusus tenant disalin!');
+              }}
+              className="koji-saas-btn-secondary px-3 py-1.5 text-[11px] inline-flex items-center gap-1 shrink-0"
+            >
+              <Copy className="w-3 h-3" /> Copy Login URL
+            </button>
+          </div>
+
+          {copyNotice && (
+            <div className="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl">
+              {copyNotice}
+            </div>
+          )}
+          {inviteErr && (
+            <div className="text-[11px] text-red-700 bg-red-50 border border-red-200 px-3 py-1.5 rounded-xl">
+              {inviteErr}
+            </div>
+          )}
+
+          {/* Create Single-Use Tenant-Scoped Staff Invite */}
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setInviteErr(null);
+              setGeneratedInviteLink(null);
+              try {
+                const res = await api.createInvitation(inviteForm);
+                const link = `${window.location.origin}/invite?token=${encodeURIComponent(res.inviteTokenOnce)}`;
+                setGeneratedInviteLink(link);
+                setInviteForm({ email: '', name: '', role: 'kasir', branchScope: 'all', branchIds: [] });
+                await load();
+              } catch (err) {
+                setInviteErr(err instanceof Error ? err.message : 'Gagal membuat undangan staf.');
+              }
+            }}
+            className="space-y-2 p-3 rounded-2xl bg-white/65 border border-white"
+          >
+            <div className="text-xs font-bold text-[#16281B] inline-flex items-center gap-1.5">
+              <TicketCheck className="w-3.5 h-3.5 text-[#596B42]" />
+              Undang Staf Baru ke Tenant Ini (Token Sekali Pakai)
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input
+                required
+                type="email"
+                className="koji-saas-input text-xs"
+                placeholder="email.staf@brand.com"
+                value={inviteForm.email}
+                onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })}
+              />
+              <input
+                className="koji-saas-input text-xs"
+                placeholder="Nama staf (opsional)"
+                value={inviteForm.name}
+                onChange={(e) => setInviteForm({ ...inviteForm, name: e.target.value })}
+              />
+              <select
+                className="koji-saas-input text-xs"
+                value={inviteForm.role}
+                onChange={(e) => setInviteForm({ ...inviteForm, role: e.target.value })}
+              >
+                <option value="manager">Manager</option>
+                <option value="admin">Admin</option>
+                <option value="kasir">Kasir / POS</option>
+                <option value="barista">Barista / Kitchen</option>
+                <option value="finance">Finance / Accounting</option>
+                <option value="hr">HR &amp; Payroll</option>
+                <option value="support">Customer Support</option>
+              </select>
+              <select
+                className="koji-saas-input text-xs"
+                value={inviteForm.branchScope}
+                onChange={(e) => setInviteForm({ ...inviteForm, branchScope: e.target.value as 'all' | 'restricted' })}
+              >
+                <option value="all">Akses Semua Cabang</option>
+                <option value="restricted">Batasi Cabang Tertentu</option>
+              </select>
+            </div>
+            {inviteForm.branchScope === 'restricted' && branches.length > 0 && (
+              <div className="flex flex-wrap gap-2 pt-1">
+                {branches.map((b) => {
+                  const checked = inviteForm.branchIds.includes(b.id);
+                  return (
+                    <label key={b.id} className="inline-flex items-center gap-1.5 text-[11px] bg-white px-2.5 py-1 rounded-full border border-[#DCE0DC]">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setInviteForm((prev) => ({
+                            ...prev,
+                            branchIds: checked ? prev.branchIds.filter((x) => x !== b.id) : [...prev.branchIds, b.id],
+                          }))
+                        }
+                      />
+                      <span>{b.name}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+            <button type="submit" className="koji-saas-btn-primary px-4 py-2 text-xs">
+              Buat Link Undangan Staf
+            </button>
           </form>
+
+          {generatedInviteLink && (
+            <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-1.5">
+              <div className="text-[11px] font-bold text-emerald-900">
+                Link Undangan Siap Kirim (berlaku 72 jam, 1x pakai):
+              </div>
+              <div className="flex items-center gap-2">
+                <input readOnly className="koji-saas-input text-[11px] font-mono flex-1" value={generatedInviteLink} />
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(generatedInviteLink);
+                    setCopyNotice('Link undangan staf disalin! Kirim ke WhatsApp/Email karyawan.');
+                  }}
+                  className="koji-saas-btn-primary px-3 py-1.5 text-[11px] shrink-0"
+                >
+                  Copy
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="space-y-1.5 text-xs">
             {members.map((m) => (
-              <div key={m.id} className="p-2.5 rounded-lg border border-zinc-200 flex justify-between items-center">
-                <span className="font-medium text-zinc-900">{m.user_email}</span>
-                <span className="koji-saas-badge bg-zinc-100 text-zinc-700">{m.role} · {m.branch_scope}</span>
+              <div key={m.id} className="p-2.5 rounded-xl bg-white/70 border border-white flex justify-between items-center">
+                <span className="font-medium text-[#16281B]">{m.user_email}</span>
+                <span className="koji-saas-badge bg-[#EEF2EC] text-[#2E3F30]">{m.role} · {m.branch_scope}</span>
               </div>
             ))}
           </div>
+
+          {invitations.length > 0 && (
+            <div className="pt-2 border-t border-[#DCE0DC] space-y-1">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-[#5A6A5C]">
+                Riwayat Undangan ({invitations.length})
+              </div>
+              {invitations.slice(0, 5).map((inv) => (
+                <div key={inv.id} className="flex items-center justify-between text-[11px] text-[#2E3F30] py-1">
+                  <span className="truncate">{inv.email} ({inv.role})</span>
+                  <span className={`koji-saas-badge text-[10px] ${inv.accepted_at ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}`}>
+                    {inv.accepted_at ? 'Diterima' : 'Menunggu'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
