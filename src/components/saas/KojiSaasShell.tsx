@@ -184,10 +184,18 @@ export function KojiSaasShell({
         <button
           type="button"
           onClick={() => setCollapsed((v) => !v)}
-          className="hidden lg:flex p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-100"
+          className="hidden md:flex p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-100"
           aria-label="Toggle sidebar"
         >
           {collapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileNavOpen(false)}
+          className="md:hidden p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-100"
+          aria-label="Close sidebar"
+        >
+          <X className="w-4 h-4" />
         </button>
       </div>
 
@@ -248,15 +256,15 @@ export function KojiSaasShell({
 
   return (
     <div className="koji-saas-root min-h-[100dvh] flex">
-      {/* Desktop Sidebar */}
-      <aside className={`hidden lg:flex flex-col bg-white border-r border-zinc-200 shrink-0 transition-all ${collapsed ? 'w-[64px]' : 'w-[244px]'}`}>
+      {/* Desktop & Tablet Sidebar */}
+      <aside className={`hidden md:flex flex-col bg-white border-r border-zinc-200 shrink-0 transition-all ${collapsed ? 'w-[64px]' : 'w-[232px]'}`}>
         {sidebarContent}
       </aside>
 
       {/* Mobile Drawer */}
       {mobileNavOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div className="fixed inset-0 bg-zinc-900/40" onClick={() => setMobileNavOpen(false)} />
+        <div className="fixed inset-0 z-50 md:hidden flex">
+          <div className="fixed inset-0 bg-zinc-900/40 backdrop-blur-[1px]" onClick={() => setMobileNavOpen(false)} />
           <aside className="relative z-10 w-[260px] max-w-[85vw] bg-white h-full shadow-xl border-r border-zinc-200">
             {sidebarContent}
           </aside>
@@ -268,7 +276,7 @@ export function KojiSaasShell({
         {/* Topbar */}
         <header className="h-14 bg-white border-b border-zinc-200 px-3 sm:px-6 flex items-center justify-between gap-3 sticky top-0 z-20">
           <div className="flex items-center gap-2.5 min-w-0">
-            <button type="button" onClick={() => setMobileNavOpen(true)} className="lg:hidden p-1.5 rounded-lg hover:bg-zinc-100">
+            <button type="button" onClick={() => setMobileNavOpen(true)} className="md:hidden p-1.5 rounded-lg hover:bg-zinc-100" aria-label="Open menu">
               <Menu className="w-5 h-5 text-zinc-700" />
             </button>
             <div className="hidden sm:flex items-center gap-1.5 text-xs text-zinc-500">
