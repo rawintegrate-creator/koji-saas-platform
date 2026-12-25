@@ -12,6 +12,8 @@ import { registerIdentityRoutes } from './identityStore';
 import { registerPaymentGatewayRoutes } from './paymentGateway';
 import { registerReferenceAdaptationRoutes } from './referenceAdaptations';
 import { registerTransactionHubRoutes } from './transactionHub';
+import { registerTotpMfaRoutes } from './totpMfa';
+import { createS3StorageAdapter, resolveS3ConfigFromEnv } from './s3StorageAdapter';
 import { createLocalFsAdapter, registerTenantStorageRoutes } from './tenantStorage';
 import path from 'node:path';
 import { registerSuperAdminRoutes } from './saasSuperAdminRoutes';
@@ -26,6 +28,7 @@ import type { ResolvedStaffCaller } from './staffAuth';
 export interface MountedSaasPlatform {
   saasDb: SaasDb;
   legacyTenantDb: LegacyTenantDbHandle;
+  storageProvider: 's3' | 'local_fs';
   resolveStreamScope: (req: Request) => Promise<{ tenantId: string | null; isPlatform: boolean }>;
 }
 
@@ -88,12 +91,12 @@ export function mountSaasPlatform(
   registerPaymentGatewayRoutes(app, saasDb, ctx);
   registerReferenceAdaptationRoutes(app, saasDb, ctx);
   registerTransactionHubRoutes(app, saasDb, ctx);
-  registerTenantStorageRoutes(
-    app,
-    saasDb,
-    ctx,
-    createLocalFsAdapter(process.env.TENANT_STORAGE_DIR || path.resolve(rootDir, 'storage'))
-  );
+  registerTotpMfaRoutes(app, saasDb, ctx);
+  const s3Cfg = resolveS3ConfigFromEnv();
+  const storageAdapter = s3Cfg
+    ? createS3StorageAdapter(s3Cfg)
+    : createLocalFsAdapter(process.env.TENANT_STORAGE_DIR || path.resolve(rootDir, 'storage'));
+  registerTenantStorageRoutes(app, saasDb, ctx, storageAdapter);
 
   // Super Admin Legacy Data Migration & Rollback APIs
   app.get('/api/super-admin/migrations', async (req: Request, res: Response) => {
@@ -147,5 +150,5 @@ export function mountSaasPlatform(
     };
   };
 
-  return { saasDb, legacyTenantDb, resolveStreamScope };
+  return { saasDb, legacyTenantDb, storageProvider: storageAdapter.name, resolveStreamScope };
 }

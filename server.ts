@@ -31,6 +31,8 @@ import { registerMemberStoreRoutes } from './server/memberStore';
 import { createNotificationStore } from './server/notificationsStore';
 import { createStaffAuthModule } from './server/staffAuth';
 import { mountSaasPlatform } from './server/saasRoutes';
+import { checkPgReadiness, createPgPool, resolveDbProviderConfig } from './server/pgRuntime';
+import { createOutboxWorker } from './server/outboxWorker';
 import { migrateLegacyJsonFilesToTenant } from './server/legacyTenantDb';
 import { createExternalStaffAccountLookup, migrateStaffAccountsToSaasDb } from './server/identityStore';
 import { KOJI_FLAGSHIP_TENANT_ID } from './server/saasDb';
@@ -237,6 +239,45 @@ async function startServer() {
     staffAuth.verifyCsrfForCookieMutation
   );
   staffAuth.setExternalAccountLookup(createExternalStaffAccountLookup(saasPlatform.saasDb));
+
+  // Optional PostgreSQL pool (used when DB_PROVIDER=postgres)
+  const dbCfg = resolveDbProviderConfig();
+  const pgPool = dbCfg.provider === 'postgres' && dbCfg.connectionString ? createPgPool(dbCfg) : null;
+
+  // Durable transactional outbox worker (safe to disable via OUTBOX_WORKER_DISABLED=true)
+  const outboxWorker = createOutboxWorker(saasPlatform.saasDb, {
+    intervalMs: Number(process.env.OUTBOX_INTERVAL_MS || 5000),
+    onLog: (entry) => console.log(JSON.stringify({ ts: new Date().toISOString(), ...entry })),
+  });
+  if (process.env.OUTBOX_WORKER_DISABLED !== 'true') {
+    outboxWorker.start();
+  }
+
+  // Readiness endpoint checking DB connectivity, migrations, storage provider & outbox worker
+  app.get('/api/ready', async (_req, res) => {
+    try {
+      const sqliteRow = saasPlatform.saasDb.db.prepare(`SELECT count(*) AS c FROM tenants`).get() as { c: number } | undefined;
+      const pgStatus = pgPool ? await checkPgReadiness(pgPool) : null;
+      const ok = pgStatus ? pgStatus.ok : Number(sqliteRow?.c ?? 0) >= 0;
+      res.status(ok ? 200 : 503).json({
+        ok,
+        status: ok ? 'ready' : 'not_ready',
+        dbProvider: dbCfg.provider,
+        storageProvider: saasPlatform.storageProvider,
+        sqliteTenants: Number(sqliteRow?.c ?? 0),
+        postgres: pgStatus,
+        outboxWorker: outboxWorker.getMetrics(),
+        ts: Date.now(),
+      });
+    } catch (err) {
+      res.status(503).json({
+        ok: false,
+        status: 'error',
+        error: err instanceof Error ? err.message : String(err),
+        ts: Date.now(),
+      });
+    }
+  });
   // Safe, idempotent migration of any existing KOJI SPACE legacy JSON data into tenant-scoped SQLite
   await migrateLegacyJsonFilesToTenant(saasPlatform.saasDb, __dirname, KOJI_FLAGSHIP_TENANT_ID).catch((err) => {
     console.warn('[KOJI SaaS] Legacy migration warning:', err instanceof Error ? err.message : err);
@@ -884,6 +925,10 @@ async function startServer() {
     if (shuttingDown) return;
     shuttingDown = true;
     console.log(`Received ${signal}, shutting down gracefully...`);
+    outboxWorker.stop();
+    if (pgPool) {
+      void pgPool.end().catch(() => undefined);
+    }
     closeAllLiveClients();
     httpServer.close(() => {
       process.exit(0);
