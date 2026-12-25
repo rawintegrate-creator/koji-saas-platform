@@ -4068,9 +4068,9 @@ export function BackOffice({
     suppliers: 'Supplier & PO',
     procurement: 'Supplier & PO',
     cashbook: 'Cashbook',
-    members: 'Koji People',
-    growth: 'Koji People · Loyalty',
-    channels: 'Koji People · QR Meja',
+    members: 'Pelanggan (CRM)',
+    growth: 'CRM · Loyalty',
+    channels: 'CRM · QR Meja',
     automation: 'Pengaturan · Automation',
     knowledge: 'Knowledge Base',
     settings: 'Pengaturan',
@@ -4194,7 +4194,7 @@ export function BackOffice({
     },
     {
       id: 'members',
-      label: 'Koji People',
+      label: 'Pelanggan (CRM)',
       icon: <Users className="w-4 h-4" />,
       count: pendingExceptionsCount > 0 ? pendingExceptionsCount : undefined,
       roles: ['owner', 'manager'],
@@ -4238,14 +4238,14 @@ export function BackOffice({
   );
 
   return (
-    <div className="cc-root h-[100dvh] w-full overflow-hidden bg-[#F7F6F2] text-[#14261C] flex flex-col md:flex-row">
+    <div className="cc-root h-[100dvh] w-full overflow-hidden bg-[#F3F5F0] text-[#252A25] flex flex-col md:flex-row">
       {/* ================= MOBILE DRAWER BACKDROP ================= */}
       {!focusMode && mobileNavOpen && (
         <button
           type="button"
           aria-label="Tutup menu"
           onClick={() => setMobileNavOpen(false)}
-          className="fixed inset-0 z-40 bg-[#14261C]/50 backdrop-blur-[2px] md:hidden cursor-default"
+          className="fixed inset-0 z-40 bg-[#26382B]/40 backdrop-blur-[2px] md:hidden cursor-default"
         />
       )}
 
@@ -4253,35 +4253,35 @@ export function BackOffice({
       {!focusMode && (
       <aside
         ref={asideRef}
-        aria-label="Navigasi Back Office"
+        aria-label="Navigasi Operations ERP"
         className={[
-          'bg-[#14261C] text-[#F7F6F2] flex flex-col',
-          'fixed inset-y-0 left-0 z-50 w-[264px] shadow-2xl',
+          'bg-[#F8F9F6] text-[#252A25] flex flex-col',
+          'fixed inset-y-0 left-0 z-50 w-[256px] shadow-2xl',
           'transition-transform duration-200 ease-out',
           mobileNavOpen ? 'translate-x-0' : '-translate-x-full',
           'md:relative md:h-full md:z-30 md:translate-x-0 md:shadow-none',
-          'md:border-r md:border-[#14261C]/15 md:shrink-0',
+          'md:border-r md:border-[#DCE0DC] md:shrink-0',
           'md:transition-[width] md:duration-200 md:ease-out',
-          isRail ? 'md:w-[72px]' : 'md:w-[248px]',
+          isRail ? 'md:w-[68px]' : 'md:w-[228px]',
         ].join(' ')}
       >
         {/* Brand + collapse toggle */}
         <div
           className={[
-            'border-b border-white/10 flex items-center p-4 md:p-5',
+            'border-b border-[#DCE0DC] flex items-center px-4 py-3.5',
             isRail ? 'md:justify-center md:px-2' : '',
           ].join(' ')}
         >
-          <div className="flex items-center gap-3 min-w-0 flex-1">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <KojiLogoMark
-              className="w-9 h-9 shrink-0"
-              colors={['#F7F6F2', '#EA580C', '#F7F6F2', '#FFB27A']}
+              className="w-8 h-8 shrink-0"
+              colors={['#26382B', '#596B42', '#34432D', '#A6B392']}
             />
             <div className={`min-w-0 ${isRail ? 'md:hidden' : ''}`}>
-              <div className="koji-cond text-xl tracking-wide leading-none truncate">
-                KOJI SPACE
+              <div className="text-sm font-bold tracking-tight text-[#26382B] leading-none truncate">
+                Operations ERP
               </div>
-              <div className="text-[11px] font-mono text-[#EA580C] mt-0.5 truncate">
+              <div className="text-[11px] font-medium text-[#596B42] mt-0.5 truncate">
                 {ROLE_LABELS[effectiveRole]}
               </div>
             </div>
@@ -4363,8 +4363,8 @@ export function BackOffice({
                           : 'justify-between px-3 gap-3',
                         'min-h-[38px] py-1.5',
                         active
-                          ? 'bg-[#F7F6F2] text-[#14261C] font-semibold'
-                          : 'text-[#F7F6F2]/82 hover:bg-white/10 hover:text-[#F7F6F2]',
+                          ? 'bg-[#596B42]/12 text-[#26382B] font-semibold'
+                          : 'text-[#4F5A4D] hover:bg-[#EAEDE7] hover:text-[#26382B]',
                       ].join(' ')}
                     >
                       <span
@@ -4383,7 +4383,7 @@ export function BackOffice({
                           className={[
                             'font-mono text-[11px] tabular-nums px-1.5 py-0.5 rounded shrink-0',
                             isRail ? 'md:hidden' : '',
-                            active ? 'bg-[#14261C]/12 text-[#14261C]' : 'bg-white/10 text-[#F7F6F2]',
+                            active ? 'bg-[#596B42]/18 text-[#26382B]' : 'bg-[#DCE0DC] text-[#34432D]',
                           ].join(' ')}
                         >
                           {item.count}
@@ -4391,7 +4391,7 @@ export function BackOffice({
                       )}
 
                       {item.count !== undefined && isRail && (
-                        <span className="hidden md:block absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#EA580C]" />
+                        <span className="hidden md:block absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#596B42]" />
                       )}
                     </button>
                   );
@@ -4419,8 +4419,8 @@ export function BackOffice({
                   ? 'md:justify-center md:px-0 justify-between px-3 gap-3'
                   : 'justify-between px-3 gap-3',
                 activeNavId === 'settings'
-                  ? 'bg-[#EA580C] text-white font-semibold'
-                  : 'bg-white/5 text-[#F7F6F2]/85 hover:bg-white/12 hover:text-[#F7F6F2]',
+                  ? 'bg-[#34432D] text-white font-semibold'
+                  : 'bg-[#EAEDE7] text-[#34432D] hover:bg-[#DCE0DC] hover:text-[#26382B]',
               ].join(' ')}
             >
               <span className={`flex items-center gap-2.5 min-w-0 ${isRail ? 'md:gap-0' : ''}`}>
@@ -4432,14 +4432,14 @@ export function BackOffice({
                   className={[
                     'font-mono text-[11px] tabular-nums px-1.5 py-0.5 rounded shrink-0',
                     isRail ? 'md:hidden' : '',
-                    activeNavId === 'settings' ? 'bg-white/25 text-white' : 'bg-[#EA580C] text-white',
+                    activeNavId === 'settings' ? 'bg-white/25 text-white' : 'bg-[#596B42] text-white',
                   ].join(' ')}
                 >
                   {pendingStaffCount}
                 </span>
               )}
               {pendingStaffCount > 0 && isRail && (
-                <span className="hidden md:block absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#EA580C]" />
+                <span className="hidden md:block absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#596B42]" />
               )}
             </button>
           )}
@@ -4454,19 +4454,19 @@ export function BackOffice({
                 alt={activeStaffName}
                 referrerPolicy="no-referrer"
                 loading="lazy"
-                className="w-9 h-9 rounded-full object-cover ring-2 ring-[#EA580C]/60 shrink-0"
+                className="w-8 h-8 rounded-full object-cover ring-2 ring-[#A6B392] shrink-0"
               />
             ) : (
-              <span className="w-9 h-9 rounded-full bg-white/15 ring-2 ring-[#EA580C]/60 inline-flex items-center justify-center shrink-0">
-                <CircleUserRound className="w-5 h-5 text-[#F7F6F2]/80" />
+              <span className="w-8 h-8 rounded-full bg-[#596B42]/12 ring-1 ring-[#A6B392] inline-flex items-center justify-center shrink-0">
+                <CircleUserRound className="w-5 h-5 text-[#34432D]" />
               </span>
             )}
             <div className={`min-w-0 ${isRail ? 'md:hidden' : ''}`}>
-              <div className="text-xs font-semibold truncate">
+              <div className="text-xs font-semibold text-[#252A25] truncate">
                 {activeStaffName}
               </div>
-              <div className="font-mono text-[11px] opacity-65 truncate">{activeStaffEmail}</div>
-              <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-mono px-1.5 py-0.5 rounded bg-[#EA580C]/20 text-[#EA580C]">
+              <div className="font-mono text-[11px] text-[#5E685C] truncate">{activeStaffEmail}</div>
+              <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#596B42]/12 text-[#34432D]">
                 <ShieldCheck className="w-3 h-3" />
                 {ROLE_LABELS[effectiveRole]}
               </div>

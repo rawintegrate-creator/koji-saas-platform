@@ -177,31 +177,25 @@ export function StaffPortalAuthGate({
   const resolvedHero = heroPhoto || IMAGES.gardenOutdoor;
 
   return (
-    <div className="min-h-[100dvh] w-full overflow-x-hidden bg-[#14261C] text-[#F7F6F2] flex flex-col justify-center p-3 sm:p-6 lg:p-10">
-      <div className="w-full max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 rounded-2xl overflow-hidden border border-white/12 shadow-2xl bg-[#F7F6F2] text-[#14261C]">
-        {/* Left / Top Brand & Team Spirit Hero */}
-        <div className="lg:col-span-5 relative bg-[#0F1E15] text-[#F7F6F2] p-6 sm:p-8 flex flex-col justify-between gap-6 overflow-hidden">
-          <img
-            src={resolvedHero}
-            alt="Suasana KOJI SPACE"
-            referrerPolicy="no-referrer"
-            className="absolute inset-0 w-full h-full object-cover opacity-35"
-          />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#0F1E15]/85 via-[#14261C]/80 to-[#0B1710]/95" />
+    <div className="min-h-[100dvh] w-full overflow-x-hidden bg-[#F3F5F0] text-[#252A25] flex flex-col justify-center p-3 sm:p-6 lg:p-10">
+      <div className="w-full max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 rounded-3xl overflow-hidden border border-[#DCE0DC] shadow-[0_24px_60px_-24px_rgba(38,56,43,0.22)] bg-white text-[#252A25]">
+        {/* Left / Top Brand Hero */}
+        <div className="lg:col-span-5 relative bg-gradient-to-br from-[#26382B] via-[#34432D] to-[#596B42] text-white p-6 sm:p-8 flex flex-col justify-between gap-6 overflow-hidden">
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(166,179,146,0.28),transparent_48%)]" />
 
           <div className="relative z-10 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <KojiLogoMark
                   className="w-10 h-10 shrink-0"
-                  colors={['#F7F6F2', '#EA580C', '#F7F6F2', '#FFB27A']}
+                  colors={['#FFFFFF', '#A6B392', '#F3F5F0', '#DCE0DC']}
                 />
                 <div className="min-w-0">
-                  <div className="koji-cond text-xl sm:text-2xl leading-none tracking-wide uppercase">
-                    KOJI SPACE PORTAL
+                  <div className="text-lg sm:text-xl font-extrabold leading-none tracking-tight">
+                    KOJI SaaS Workspace
                   </div>
-                  <div className="text-[11px] font-mono text-[#FFB27A] mt-1">
-                    Ruang Kerja Tim · Kasir · Back Office
+                  <div className="text-[11px] font-medium text-[#DCE0DC] mt-1">
+                    RAW DIGITAL TECH · Super Admin &amp; Tenant Back Office
                   </div>
                 </div>
               </div>
