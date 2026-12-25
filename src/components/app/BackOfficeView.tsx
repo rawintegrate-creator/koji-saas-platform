@@ -928,7 +928,7 @@ export function BackOfficeView() {
         setAuthError={setAuthError}
         authPendingNotice={authPendingNotice}
         setAuthPendingNotice={setAuthPendingNotice}
-        onBackToStorefront={() => navigate('home')}
+        onBackToStorefront={() => { if (typeof window !== 'undefined') window.location.href = '/'; else navigate('home'); }}
         onGoogleSignIn={() => void handlePortalSignIn()}
         onEmailLogin={handleEmailLogin}
         onRegisterRequest={handleRegisterRequest}
@@ -2677,7 +2677,7 @@ export function BackOfficeView() {
           userEmail={portalSession?.staff?.email || opsUser?.email || 'staff@koji'}
           userName={portalSession?.staff?.name || opsUser?.displayName || 'KOJI Team'}
           onSignOut={() => void handlePortalSignOut()}
-          onBackToStorefront={() => navigate('home')}
+          onBackToStorefront={() => { if (typeof window !== 'undefined') window.location.href = '/'; else navigate('home'); }}
           flagshipCmsNode={isOwnerOnly ? cmsContentNode : undefined}
           renderOperations={(opsTab) => (
             <BackOffice
@@ -2708,7 +2708,7 @@ export function BackOfficeView() {
               onChangeWorkspace={isOwnerOnly ? setWorkspace : undefined}
               canAccessCms={isOwnerOnly}
               cmsContent={isOwnerOnly ? cmsContentNode : undefined}
-              onBackToStorefront={() => navigate('home')}
+              onBackToStorefront={() => { if (typeof window !== 'undefined') window.location.href = '/'; else navigate('home'); }}
             />
           )}
         />

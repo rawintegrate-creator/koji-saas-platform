@@ -89,7 +89,7 @@ export function StaffPortalAuthGate({
   const [regSuccessStaff, setRegSuccessStaff] = useState<PortalStaffAccount | null>(null);
 
   const [claimEmail, setClaimEmail] = useState('');
-  const [claimName, setClaimName] = useState('Owner Koji Space');
+  const [claimName, setClaimName] = useState('Tenant Owner');
   const [claimPassword, setClaimPassword] = useState('');
   const [claimConfirmPassword, setClaimConfirmPassword] = useState('');
   const [showClaimPassword, setShowClaimPassword] = useState(false);
@@ -177,10 +177,10 @@ export function StaffPortalAuthGate({
   const resolvedHero = heroPhoto || IMAGES.gardenOutdoor;
 
   return (
-    <div className="min-h-[100dvh] w-full overflow-x-hidden bg-[#F3F5F0] text-[#252A25] flex flex-col justify-center p-3 sm:p-6 lg:p-10">
-      <div className="w-full max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 rounded-3xl overflow-hidden border border-[#DCE0DC] shadow-[0_24px_60px_-24px_rgba(38,56,43,0.22)] bg-white text-[#252A25]">
+    <div className="koji-saas-root min-h-[100dvh] w-full overflow-x-hidden text-[#1B281D] flex flex-col justify-center p-3 sm:p-6 lg:p-10">
+      <div className="koji-saas-card w-full max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 overflow-hidden text-[#1B281D]">
         {/* Left / Top Brand Hero */}
-        <div className="lg:col-span-5 relative bg-gradient-to-br from-[#26382B] via-[#34432D] to-[#596B42] text-white p-6 sm:p-8 flex flex-col justify-between gap-6 overflow-hidden">
+        <div className="lg:col-span-5 relative bg-gradient-to-br from-[#162C1E] via-[#243E2C] to-[#596B42] text-white p-6 sm:p-8 flex flex-col justify-between gap-6 overflow-hidden">
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(166,179,146,0.28),transparent_48%)]" />
 
           <div className="relative z-10 space-y-5">
@@ -205,61 +205,69 @@ export function StaffPortalAuthGate({
                 className="lg:hidden text-xs font-semibold px-3 py-2 rounded-full bg-white/12 hover:bg-white/20 text-[#F7F6F2] border border-white/20 cursor-pointer inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap"
               >
                 <Store className="w-3.5 h-3.5" />
-                Lihat Toko
+                Beranda
               </button>
             </div>
 
             <div className="space-y-2.5 pt-1">
-              <p className="text-xs font-semibold uppercase tracking-widest text-[#FFB27A] m-0">
-                Brew Better Together
+              <p className="text-[11px] font-bold uppercase tracking-widest text-[#A6B392] m-0">
+                Multi-Tenant Operating System
               </p>
               <h1 className="font-display font-extrabold text-2xl sm:text-3xl leading-tight text-white m-0">
-                Satu Ritme, Satu Ruang, Satu Rasa.
+                Satu Workspace untuk Seluruh Operasional F&amp;B Anda.
               </h1>
-              <p className="text-xs sm:text-sm text-[#F7F6F2]/80 leading-relaxed m-0">
-                Masuk untuk mulai shift hari ini, kelola pesanan meja &amp; POS, atau ajukan akses anggota tim baru untuk disetujui Owner.
+              <p className="text-xs sm:text-sm text-white/80 leading-relaxed m-0">
+                Masuk sebagai Platform Super Admin, Tenant Owner, Manager, atau Staf Outlet untuk mengelola POS, KDS, Inventory, Finance, Website, TV Display &amp; RAW SONIC.
               </p>
             </div>
           </div>
 
           <div className="relative z-10 space-y-4 pt-4 border-t border-white/12">
-            <div className="space-y-2.5 text-xs text-[#F7F6F2]/85">
+            <div className="space-y-2.5 text-xs text-white/85">
               <div className="flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-[#FFB27A] shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-4 h-4 text-[#A6B392] shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-semibold text-white">Barista, Kasir &amp; Runner</span>
-                  <span className="text-[#F7F6F2]/65"> · Absensi GPS, POS Kasir &amp; KDS Order</span>
+                  <span className="font-semibold text-white">POS, KDS, Inventory &amp; Finance</span>
+                  <span className="text-white/70"> · Isolasi data per tenant &amp; cabang</span>
                 </div>
               </div>
               <div className="flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-[#FFB27A] shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-4 h-4 text-[#A6B392] shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-semibold text-white">Manager &amp; Owner</span>
-                  <span className="text-[#F7F6F2]/65"> · Laporan Shift, Menu Live, Approval Tim &amp; CMS</span>
+                  <span className="font-semibold text-white">HR Shifts, Payroll &amp; Role Matrix</span>
+                  <span className="text-white/70"> · Absensi otomatis ke penggajian tim</span>
                 </div>
               </div>
               <div className="flex items-start gap-2.5">
-                <Clock className="w-4 h-4 text-[#FFB27A] shrink-0 mt-0.5" />
+                <Clock className="w-4 h-4 text-[#A6B392] shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-semibold text-white">Sesi Aman &amp; Persisten</span>
-                  <span className="text-[#F7F6F2]/65"> · Tetap login saat halaman di-refresh</span>
+                  <span className="font-semibold text-white">Sesi Aman &amp; TOTP MFA</span>
+                  <span className="text-white/70"> · Cookie HttpOnly &amp; audit trail</span>
                 </div>
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={onBackToStorefront}
-              className="hidden lg:inline-flex items-center gap-2 text-xs font-semibold px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-[#F7F6F2] border border-white/15 cursor-pointer transition-colors"
-            >
-              <Store className="w-3.5 h-3.5" />
-              Kembali ke Storefront
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href="/signup"
+                className="inline-flex items-center gap-1.5 text-xs font-bold px-4 py-2.5 rounded-full bg-white text-[#1A3A24] hover:bg-[#F3F5F0] transition-colors"
+              >
+                Daftar Bisnis Baru →
+              </a>
+              <button
+                type="button"
+                onClick={onBackToStorefront}
+                className="hidden lg:inline-flex items-center gap-2 text-xs font-semibold px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-[#F7F6F2] border border-white/15 cursor-pointer transition-colors"
+              >
+                <Store className="w-3.5 h-3.5" />
+                Beranda KOJI SaaS
+              </button>
+            </div>
           </div>
         </div>
 
         {/* Right Auth & Team Request Workspace */}
-        <div className="lg:col-span-7 p-5 sm:p-8 lg:p-10 space-y-5 bg-[#F7F6F2]">
+        <div className="lg:col-span-7 p-5 sm:p-8 lg:p-10 space-y-5 bg-white/70 backdrop-blur-xl">
           {!opsUser && (
             <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#14261C]/8 rounded-xl">
               <button
@@ -288,7 +296,7 @@ export function StaffPortalAuthGate({
                 }}
                 className={`py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer inline-flex items-center justify-center gap-2 ${
                   portalAuthMode === 'register'
-                    ? 'bg-[#EA580C] text-white shadow-sm'
+                    ? 'bg-[#1A3A24] text-white shadow-sm'
                     : 'text-[#14261C]/75 hover:text-[#14261C]'
                 }`}
               >
@@ -302,12 +310,12 @@ export function StaffPortalAuthGate({
             <div className="space-y-4">
               <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs space-y-2">
                 <div className="font-bold flex items-center gap-1.5 text-sm">
-                  <ShieldAlert className="w-4 h-4 text-[#EA580C]" />
+                  <ShieldAlert className="w-4 h-4 text-[#596B42]" />
                   Akun Google Belum Aktif di Tim Internal
                 </div>
                 <p className="m-0 leading-relaxed">
                   Akun <span className="font-mono font-semibold">{opsUser.email}</span> (UID:{' '}
-                  <span className="font-mono">{opsUser.uid}</span>) belum aktif di direktori tim KOJI SPACE.
+                  <span className="font-mono">{opsUser.uid}</span>) belum aktif di direktori tim tenant ini.
                 </p>
                 <p className="m-0 opacity-85">
                   Ajukan akses sebagai tim baru di bawah ini agar dapat disetujui (approve) oleh Owner / Manager.
@@ -324,7 +332,7 @@ export function StaffPortalAuthGate({
                     setPortalAuthMode('register');
                     void signOut(auth);
                   }}
-                  className="flex-1 py-3 px-4 rounded-full bg-[#EA580C] hover:bg-[#D44D06] text-white font-semibold text-xs cursor-pointer inline-flex items-center justify-center gap-1.5"
+                  className="flex-1 py-3 px-4 rounded-full bg-[#1A3A24] hover:bg-[#274C32] text-white font-semibold text-xs cursor-pointer inline-flex items-center justify-center gap-1.5"
                 >
                   <UserPlus className="w-3.5 h-3.5" />
                   Ajukan Akses dengan Gmail Ini
@@ -374,7 +382,7 @@ export function StaffPortalAuthGate({
                   </div>
                   <div className="flex justify-between gap-2">
                     <span className="text-[#14261C]/60">Status</span>
-                    <span className="font-semibold text-[#EA580C]">Menunggu Approval</span>
+                    <span className="font-semibold text-[#596B42]">Menunggu Approval</span>
                   </div>
                 </div>
                 <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
@@ -419,7 +427,7 @@ export function StaffPortalAuthGate({
                     onClick={() => void handleGooglePrefill()}
                     className="px-3 py-1.5 rounded-full bg-white border border-[#14261C]/20 hover:border-[#14261C]/40 text-xs font-semibold text-[#14261C] inline-flex items-center gap-1.5 cursor-pointer"
                   >
-                    <Mail className="w-3.5 h-3.5 text-[#EA580C]" />
+                    <Mail className="w-3.5 h-3.5 text-[#596B42]" />
                     Pakai Gmail Google
                   </button>
                 </div>
@@ -569,7 +577,7 @@ export function StaffPortalAuthGate({
                 <button
                   type="submit"
                   disabled={authSubmitting}
-                  className="w-full py-3 px-4 rounded-full bg-[#EA580C] hover:bg-[#D44D06] disabled:opacity-60 text-white font-bold text-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-2 shadow-md shadow-[#EA580C]/20"
+                  className="w-full py-3 px-4 rounded-full bg-[#1A3A24] hover:bg-[#274C32] disabled:opacity-60 text-white font-bold text-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-2 shadow-md shadow-[#1A3A24]/20"
                 >
                   {authSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-4 h-4" />}
                   {authSubmitting ? 'Mengirim Pengajuan...' : 'Kirim Request Gabung Tim'}
@@ -756,7 +764,7 @@ export function StaffPortalAuthGate({
                 {authPendingNotice && (
                   <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs space-y-1">
                     <div className="font-bold flex items-center gap-1.5">
-                      <Clock className="w-4 h-4 text-[#EA580C]" />
+                      <Clock className="w-4 h-4 text-[#596B42]" />
                       Menunggu Persetujuan Owner / Manager
                     </div>
                     <p className="m-0 leading-relaxed">{authPendingNotice.message}</p>
@@ -790,7 +798,7 @@ export function StaffPortalAuthGate({
                 onClick={onGoogleSignIn}
                 className="w-full py-2.5 px-4 rounded-full bg-white hover:bg-neutral-50 text-[#14261C] border border-[#14261C]/20 font-semibold text-xs sm:text-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
               >
-                <Mail className="w-4 h-4 text-[#EA580C]" />
+                <Mail className="w-4 h-4 text-[#596B42]" />
                 Masuk Cepat dengan Google (Staff / Owner)
               </button>
 
@@ -802,7 +810,7 @@ export function StaffPortalAuthGate({
                       setPortalAuthMode('claim-owner');
                       setAuthError(null);
                     }}
-                    className="font-semibold text-[#14261C] hover:text-[#EA580C] underline cursor-pointer inline-flex items-center gap-1"
+                    className="font-semibold text-[#14261C] hover:text-[#596B42] underline cursor-pointer inline-flex items-center gap-1"
                   >
                     <KeyRound className="w-3.5 h-3.5" />
                     Aktivasi Password Owner Pertama Kali
@@ -817,7 +825,7 @@ export function StaffPortalAuthGate({
                     setAuthError(null);
                     setAuthPendingNotice(null);
                   }}
-                  className="font-bold text-[#EA580C] hover:underline cursor-pointer"
+                  className="font-bold text-[#596B42] hover:underline cursor-pointer"
                 >
                   Ajukan Akses Tim &rarr;
                 </button>

@@ -1,20 +1,31 @@
 import { createRoot } from 'react-dom/client';
-import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
 import './index.css';
 
-if (typeof window !== 'undefined' && import.meta.env.PROD && 'serviceWorker' in navigator) {
-  registerSW({
-    immediate: true,
-    onRegisterError: () => undefined,
-  });
-} else if (typeof window !== 'undefined' && import.meta.env.DEV && 'serviceWorker' in navigator) {
+// Unregister any legacy precaching Service Workers and clear stale Workbox caches
+// so SPA routes (/signup, /backoffice, /t/:slug, /tv/:slug) always load the live bundle.
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker
     .getRegistrations()
-    .then((registrations) => {
-      registrations.forEach((registration) => {
-        registration.unregister().catch(() => undefined);
-      });
+    .then(async (registrations) => {
+      let unregisteredAny = false;
+      for (const reg of registrations) {
+        const ok = await reg.unregister().catch(() => false);
+        if (ok) unregisteredAny = true;
+      }
+      if ('caches' in window) {
+        const keys = await caches.keys().catch(() => [] as string[]);
+        await Promise.all(
+          keys
+            .filter((k) => k.includes('workbox') || k.includes('koji') || k.includes('precache'))
+            .map((k) => caches.delete(k).catch(() => false))
+        );
+      }
+      if ((hadController || unregisteredAny) && !sessionStorage.getItem('koji_sw_cleaned_v1')) {
+        sessionStorage.setItem('koji_sw_cleaned_v1', '1');
+        window.location.reload();
+      }
     })
     .catch(() => undefined);
 }

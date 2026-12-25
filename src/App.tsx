@@ -48,18 +48,20 @@ import { TenantSignupPage } from './components/saas/TenantSignupPage';
 import { TenantTvDisplay } from './components/storefront/TenantTvDisplay';
 import './styles/koji-saas.css';
 
-function resolveTenantSlugFromUrl(): string | null {
+function resolveTenantSlugFromUrl(pathname?: string): string | null {
   if (typeof window === 'undefined') return null;
-  const pathMatch = window.location.pathname.match(/^\/t\/([a-z0-9-]+)\/?$/i);
+  const p = pathname ?? window.location.pathname;
+  const pathMatch = p.match(/^\/t\/([a-z0-9-]+)\/?$/i);
   if (pathMatch) return pathMatch[1].toLowerCase();
   const params = new URLSearchParams(window.location.search);
   const qSlug = params.get('tenant')?.trim().toLowerCase();
   return qSlug && /^[a-z0-9-]+$/.test(qSlug) ? qSlug : null;
 }
 
-function resolveTvSlugFromUrl(): string | null {
+function resolveTvSlugFromUrl(pathname?: string): string | null {
   if (typeof window === 'undefined') return null;
-  const m = window.location.pathname.match(/^\/tv\/([a-z0-9-]+)\/?$/i);
+  const p = pathname ?? window.location.pathname;
+  const m = p.match(/^\/tv\/([a-z0-9-]+)\/?$/i);
   return m ? m[1].toLowerCase() : null;
 }
 
@@ -158,7 +160,7 @@ function KojiRouter() {
   }, [navigate]);
 
   // Smart TV fullscreen digital signage mode: /tv/:slug
-  const tvSlug = resolveTvSlugFromUrl();
+  const tvSlug = resolveTvSlugFromUrl(pathname);
   if (tvSlug) {
     return <TenantTvDisplay slug={tvSlug} />;
   }
@@ -166,7 +168,7 @@ function KojiRouter() {
   // Multi-tenant public storefront route: /t/:slug or /?tenant=:slug
   // KOJI SPACE ('koji-space') keeps its dedicated 3D flagship experience at /t/koji-space.
   // Root '/' now renders the RAW DIGITAL TECH — KOJI SaaS Platform Landing Page.
-  const urlTenantSlug = resolveTenantSlugFromUrl();
+  const urlTenantSlug = resolveTenantSlugFromUrl(pathname);
   const isFlagshipPath = urlTenantSlug === 'koji-space' || forceFlagship3d;
   const pathnameLower = pathname.toLowerCase();
   const isBackofficePath = /^\/(backoffice|back-office|super-admin|admin|login|app)\/?$/.test(pathnameLower);

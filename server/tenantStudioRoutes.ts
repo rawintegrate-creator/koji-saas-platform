@@ -1,4 +1,5 @@
 import type { Express, Request, Response } from 'express';
+import { INITIAL_KOJI_PRODUCTS } from '../src/data/kojiOpsData';
 import { nowMs, safeJsonParse, uid, type SaasDb } from './saasDb';
 import { getClientIp, logAuditEvent, type createTenantContextResolver } from './tenantContext';
 
@@ -400,6 +401,53 @@ export function registerTenantStudioRoutes(
       // kds_tickets table may not have rows yet
     }
 
+    let menuItems = products.map((p) => ({
+      id: String(p.id),
+      title: String(p.title),
+      category: String(p.category || 'Menu'),
+      priceIdr: Number(p.price_idr || 0),
+      description: String(p.description || ''),
+      imageUrl: safeJsonParse<string[]>(p.media_json, [])[0] || '',
+    }));
+
+    // Fallback to tenant's Back Office catalog doc (or flagship default menu) if Commerce hasn't been synced yet
+    if (menuItems.length === 0) {
+      try {
+        const kv = db
+          .prepare(`SELECT doc_json FROM tenant_kv_docs WHERE tenant_id = ? AND doc_key = 'backoffice_catalog'`)
+          .get(tenantId) as { doc_json?: string } | undefined;
+        const parsed = safeJsonParse<any>(kv?.doc_json, null);
+        const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.products) ? parsed.products : [];
+        if (list.length > 0) {
+          menuItems = list
+            .filter((item: any) => item && item.available !== false)
+            .slice(0, 40)
+            .map((item: any, idx: number) => ({
+              id: String(item.id || `menu_${idx}`),
+              title: String(item.name || item.title || 'Menu Item'),
+              category: String(item.category || 'Signature'),
+              priceIdr: Number(item.price || item.priceIdr || 0),
+              description: String(item.description || ''),
+              imageUrl: String(item.image || item.imageUrl || ''),
+            }));
+        }
+      } catch {
+        // ignore kv fallback errors
+      }
+    }
+    if (menuItems.length === 0 && slug === 'koji-space') {
+      menuItems = INITIAL_KOJI_PRODUCTS.filter((p) => p.available !== false)
+        .slice(0, 24)
+        .map((p) => ({
+          id: p.id,
+          title: p.name,
+          category: p.category,
+          priceIdr: p.price,
+          description: p.description || '',
+          imageUrl: p.image || '',
+        }));
+    }
+
     res.json({
       tenant: {
         slug: tenant.slug,
@@ -426,14 +474,7 @@ export function registerTenantStudioRoutes(
             rotationSec: 10,
             showQr: true,
           },
-      menu: products.map((p) => ({
-        id: p.id,
-        title: p.title,
-        category: p.category,
-        priceIdr: Number(p.price_idr || 0),
-        description: p.description,
-        imageUrl: safeJsonParse<string[]>(p.media_json, [])[0] || '',
-      })),
+      menu: menuItems,
       queue: {
         preparing: preparingOrders,
         ready: readyOrders,

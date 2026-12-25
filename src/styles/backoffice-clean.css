@@ -25,7 +25,7 @@
 .cc-root .bg-white{background-color:#fff}
 .cc-root .bg-neutral-50{background-color:#f8fafc}
 .cc-root .bg-neutral-100{background-color:#f1f4f8}
-.cc-root .text-\\[\\#14261C\\]{color:var(--koji-ui-text)}
+.cc-root .text-\[\#14261C\]{color:var(--koji-ui-text)}
 .cc-root .text-neutral-900{color:#202b3c}
 .cc-root .text-neutral-800{color:#344054}
 .cc-root .text-neutral-700{color:#475467}
