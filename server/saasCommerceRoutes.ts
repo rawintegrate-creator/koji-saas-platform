@@ -1,8 +1,10 @@
 import crypto from 'node:crypto';
 import type { Express, Request, Response } from 'express';
 import { broadcastLiveEvent } from './liveHub';
+import { recordOrderPaidJournal } from './referenceAdaptations';
 import { nowMs, safeJsonParse, uid, type SaasDb } from './saasDb';
 import {
+  checkTenantPlanQuota,
   getClientIp,
   logAuditEvent,
   type createTenantContextResolver,
@@ -469,6 +471,16 @@ export function registerCommerceRoutes(
       res.status(400).json({ error: 'Product title is required.' });
       return;
     }
+    const prodQuota = checkTenantPlanQuota(db, access.tenantId, 'products');
+    if (!prodQuota.allowed) {
+      res.status(402).json({
+        error: `Product limit reached for ${prodQuota.planName} (${prodQuota.current}/${prodQuota.limit}). Upgrade plan to add more products.`,
+        code: 'PLAN_LIMIT_REACHED',
+        current: prodQuota.current,
+        limit: prodQuota.limit,
+      });
+      return;
+    }
     const id = uid('prd');
     const baseSlug = slugify(String(body.slug || title));
     const slugTaken = db.prepare(`SELECT id FROM commerce_products WHERE tenant_id = ? AND slug = ?`).get(access.tenantId, baseSlug);
@@ -897,6 +909,21 @@ export function registerCommerceRoutes(
       INSERT INTO commerce_order_events (id, tenant_id, order_id, event_type, message, actor_email, created_at)
       VALUES (?, ?, ?, 'updated', ?, ?, ?)
     `).run(uid('oev'), access.tenantId, id, String(summary), access.actor.email, ts);
+
+    if (nextPay === 'paid' && order.payment_status !== 'paid') {
+      recordOrderPaidJournal(
+        saasDb,
+        access.tenantId,
+        {
+          id,
+          order_number: String(order.order_number || id),
+          total_idr: Number(order.total_idr || 0),
+          tax_idr: Number(order.tax_idr || 0),
+          branch_id: order.branch_id ? String(order.branch_id) : null,
+        },
+        access.actor.email
+      );
+    }
 
     logAuditEvent(db, {
       tenantId: access.tenantId,

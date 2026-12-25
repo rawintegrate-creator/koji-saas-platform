@@ -4,6 +4,7 @@ import { broadcastLiveEvent } from './liveHub';
 import { computeServerCheckout } from './saasCommerceRoutes';
 import { nowMs, safeJsonParse, uid, type SaasDb } from './saasDb';
 import {
+  checkTenantPlanQuota,
   getClientIp,
   logAuditEvent,
   type createTenantContextResolver,
@@ -148,6 +149,16 @@ export function registerWorkspaceRoutes(
       res.status(400).json({ error: 'Branch name and code are required.' });
       return;
     }
+    const branchQuota = checkTenantPlanQuota(db, access.tenantId, 'branches');
+    if (!branchQuota.allowed) {
+      res.status(402).json({
+        error: `Branch limit reached for ${branchQuota.planName} (${branchQuota.current}/${branchQuota.limit}). Upgrade plan to add more branches.`,
+        code: 'PLAN_LIMIT_REACHED',
+        current: branchQuota.current,
+        limit: branchQuota.limit,
+      });
+      return;
+    }
     const id = uid('br');
     const ts = nowMs();
     try {
@@ -205,6 +216,16 @@ export function registerWorkspaceRoutes(
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       res.status(400).json({ error: 'Valid member email is required.' });
+      return;
+    }
+    const staffQuota = checkTenantPlanQuota(db, access.tenantId, 'staff');
+    if (!staffQuota.allowed) {
+      res.status(402).json({
+        error: `Staff limit reached for ${staffQuota.planName} (${staffQuota.current}/${staffQuota.limit}). Upgrade plan to add more team members.`,
+        code: 'PLAN_LIMIT_REACHED',
+        current: staffQuota.current,
+        limit: staffQuota.limit,
+      });
       return;
     }
     const id = uid('mem');

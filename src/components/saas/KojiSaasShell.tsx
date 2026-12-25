@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  BarChart3,
   BedDouble,
   ChevronRight,
   CreditCard,
   Globe,
+  Landmark,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -28,14 +30,17 @@ import { UnifiedInboxStudio } from '../inbox/UnifiedInboxStudio';
 import { KojiAiStudio } from '../ai/KojiAiStudio';
 import { HospitalityStudio } from '../hospitality/HospitalityStudio';
 import { SettingsSecurityPanel, SubscriptionBillingPanel } from './BillingAndSettingsPanels';
+import { BiCrmAutomationStudio, FinanceLedgerStudio } from './FinanceBiAutomationPanel';
 
 export type SaasModuleId =
   | 'dashboard'
   | 'super_admin'
   | 'website'
   | 'commerce'
+  | 'finance_ledger'
   | 'operations'
   | 'inbox'
+  | 'bi_automations'
   | 'ai'
   | 'hospitality'
   | 'billing'
@@ -134,6 +139,7 @@ export function KojiSaasShell({
         { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
         { id: 'website', label: activeTenant.websiteType === 'flagship_3d' ? 'Flagship 3D Site' : 'Website Builder', icon: Globe },
         { id: 'commerce', label: 'Commerce', icon: ShoppingBag },
+        { id: 'finance_ledger', label: 'Finance & Stock Ledger', icon: Landmark },
         { id: 'operations', label: 'Operations ERP', icon: Store },
       ],
     },
@@ -141,6 +147,7 @@ export function KojiSaasShell({
       label: 'Customer & AI',
       items: [
         { id: 'inbox', label: 'Unified Inbox', icon: MessageSquare },
+        { id: 'bi_automations', label: 'BI, CRM & Automations', icon: BarChart3 },
         { id: 'ai', label: 'KOJI AI', icon: Sparkles },
         { id: 'hospitality', label: 'Hospitality', icon: BedDouble },
       ],
@@ -345,11 +352,17 @@ export function KojiSaasShell({
           {moduleId === 'commerce' && (
             <CommerceStudio api={api} tenantSlug={activeTenant.slug} />
           )}
+          {moduleId === 'finance_ledger' && (
+            <FinanceLedgerStudio api={api} tenantSlug={activeTenant.slug} />
+          )}
           {moduleId === 'operations' && (
             <div className="w-full min-h-[calc(100dvh-56px)]">{operationsNode}</div>
           )}
           {moduleId === 'inbox' && (
             <UnifiedInboxStudio api={api} tenantSlug={activeTenant.slug} />
+          )}
+          {moduleId === 'bi_automations' && (
+            <BiCrmAutomationStudio api={api} tenantSlug={activeTenant.slug} />
           )}
           {moduleId === 'ai' && (
             <KojiAiStudio api={api} tenantSlug={activeTenant.slug} />

@@ -59,6 +59,7 @@ export interface ResolvedStaffCaller {
   role: PortalStaffRole;
   account: SafeStaffAccount;
   authSource: 'bearer' | 'cookie';
+  tokenIat?: number;
 }
 
 const STAFF_COOKIE_NAME = 'koji_staff_session';
@@ -252,6 +253,10 @@ function clearStaffSessionCookie(req: Request, res: Response): void {
 }
 
 export function createStaffAuthModule(rootDir: string) {
+  let externalAccountLookup: ((email: string) => StaffAccountRecord | null) | null = null;
+  function setExternalAccountLookup(fn: (email: string) => StaffAccountRecord | null) {
+    externalAccountLookup = fn;
+  }
   const STAFF_FILE = path.resolve(rootDir, 'data', 'staff-accounts.json');
   const REVOKED_FILE = path.resolve(rootDir, 'data', 'staff-revoked-tokens.json');
   async function readRevoked(): Promise<Record<string, number>> {
@@ -350,13 +355,14 @@ export function createStaffAuthModule(rootDir: string) {
     const portalPayload = verifyToken(token);
     if (portalPayload) {
       const email = normalizeEmail(portalPayload.email);
-      const matched = accounts.find((a) => a.email === email);
+      const matched = accounts.find((a) => a.email === email) || externalAccountLookup?.(email) || undefined;
       if (matched) {
         if (matched.status !== 'approved' || !matched.active) return null;
         return {
           email: matched.email,
           role: isBootstrapOwnerEmail(matched.email) ? 'owner' : matched.role,
           authSource,
+          tokenIat: portalPayload.iat,
           account: sanitizeAccount({
             ...matched,
             role: isBootstrapOwnerEmail(matched.email) ? 'owner' : matched.role,
@@ -369,6 +375,7 @@ export function createStaffAuthModule(rootDir: string) {
           email,
           role: 'owner',
           authSource,
+          tokenIat: portalPayload.iat,
           account: {
             id: portalPayload.sub,
             name: email === 'adhibbagusnf009@gmail.com' ? 'Owner Adhib' : 'Owner Koji Space',
@@ -619,7 +626,7 @@ export function createStaffAuthModule(rootDir: string) {
     }
 
     const accounts = await readAccounts();
-    const record = accounts.find((a) => a.email === email);
+    const record = accounts.find((a) => a.email === email) || externalAccountLookup?.(email) || undefined;
 
     // Optional env-configured owner password override
     const envOwnerPw = (process.env.OWNER_PORTAL_PASSWORD || '').trim();
@@ -1069,6 +1076,7 @@ export function createStaffAuthModule(rootDir: string) {
     registerRoutes,
     resolveAuthenticatedCaller,
     verifyCsrfForCookieMutation,
+    setExternalAccountLookup,
   };
 }
 

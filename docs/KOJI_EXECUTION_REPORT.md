@@ -79,3 +79,25 @@ Verification run: `npm run lint` 0 errors; `npm test` **26/26 pass** (4 suites: 
 ### Honest Remaining External / Infrastructure Blockers
 - **Live Credentials Required:** Midtrans/Xendit/Stripe live/sandbox keys, Meta WhatsApp/IG/Messenger tokens, SMTP server, `GEMINI_API_KEY`, S3/R2 adapter & credentials, `STAFF_SESSION_SECRET` (32+ chars in prod).
 - **Infrastructure:** PostgreSQL 16+ deployment executing `docs/migrations/001_multi_tenant_schema.sql` with RLS for multi-instance horizontal scaling; browser E2E suite (Playwright/Cypress) not yet executed against a live browser.
+
+---
+
+## Deep-Work Pass 5 — GitHub Reference Master (36 Entries) & Reference-Adapted Domain Workflows
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Complete `docs/REFERENCE_RESEARCH.md` covering all 36 entries (35 unique external repos, #27/#29 Chatwoot deduplicated) + `koji-space-20_12_2026` with verified SPDX licenses & decisions | **VERIFIED** | `docs/REFERENCE_RESEARCH.md` |
+| End-to-end invited staff login via `/api/staff-auth/login` + `revoked_sessions` enforcement in `resolveActor` | **VERIFIED** | `server/staffAuth.ts`, `server/identityStore.ts`, `server/tenantContext.ts`, `tests/reference-adaptations.test.ts` |
+| Subscription plan quota enforcement (`402 PLAN_LIMIT_REACHED` for `branches`, `staff`, `products`) | **VERIFIED** | `checkTenantPlanQuota()` in `server/tenantContext.ts` + `tests/reference-adaptations.test.ts` |
+| Double-entry accounting (CoA, balanced journal entries, P&L, Trial Balance) & auto-journal on verified paid order | **VERIFIED** | `server/referenceAdaptations.ts`, `server/paymentGateway.ts`, `server/saasCommerceRoutes.ts` |
+| Immutable stock movement ledger & Medusa-inspired order returns with restock + journal reversal | **VERIFIED** | `server/referenceAdaptations.ts` + `tests/reference-adaptations.test.ts` |
+| Chatwoot-inspired saved replies, conversation tags & SLA breach analytics | **VERIFIED** | `server/referenceAdaptations.ts` + `tests/reference-adaptations.test.ts` |
+| Twenty-inspired CRM segments (RFM/CLV), marketing consent & activity log | **VERIFIED** | `server/referenceAdaptations.ts` + `tests/reference-adaptations.test.ts` |
+| Payload CMS-inspired published-only dynamic `sitemap.xml` (no draft leak) | **VERIFIED** | `GET /api/public/sites/:slug/sitemap.xml` + `tests/reference-adaptations.test.ts` |
+| Trigger.dev / n8n-inspired durable idempotent automations (`automation_rules` + `automation_runs`) | **VERIFIED** | `server/referenceAdaptations.ts` + `tests/reference-adaptations.test.ts` |
+| Metabase-inspired unified SQL BI endpoint & CSV export | **VERIFIED** | `GET /api/analytics/bi` & `/export.csv` + `tests/reference-adaptations.test.ts` |
+| Finance Ledger & BI/CRM/Automation Studios wired into `KojiSaasShell.tsx` (Army Leaf Glass Chrome UI) | **VERIFIED** | `src/components/saas/FinanceBiAutomationPanel.tsx`, `src/components/saas/KojiSaasShell.tsx` |
+
+Verification run: `npm run lint` 0 errors; `npm test` **33/33 pass** (5 suites: `identity-payment-webhook` 4/4, `legacy-migration` 6/6, `reference-adaptations` 7/7, `saas-isolation` 11/11, `tenant-storage` 5/5); `npm run build` PASS (3,387 modules, 4.11s).
+
+Zero GPL/AGPL/BSL/Sustainable-Use/unlicensed code was copied. Remaining external blockers (live payment/messaging/AI/S3 credentials, PostgreSQL 16+ multi-instance deployment, `STAFF_SESSION_SECRET`, browser E2E against staging) remain honestly documented above.

@@ -180,7 +180,7 @@ describe('Legacy Backend Multi-Tenant Migration (all 6 stores + rollback)', () =
     // Provision Tenant A & Tenant B
     const tA = await reqJson(baseUrl, 'POST', '/api/super-admin/tenants', {
       token: 'platform_owner',
-      body: { name: 'Tenant A Cafe', slug: 'tenant-a', ownerEmail: 'owner@tenanta.test', templateId: 'cafe' },
+      body: { name: 'Tenant A Cafe', slug: 'tenant-a', ownerEmail: 'owner@tenanta.test', templateId: 'cafe', planCode: 'growth' },
     });
     tenantAId = tA.json.tenant.id;
     tenantABranch1 = tA.json.primaryBranchId;

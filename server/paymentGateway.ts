@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { Express, Request, Response } from 'express';
 import { broadcastLiveEvent } from './liveHub';
+import { recordOrderPaidJournal } from './referenceAdaptations';
 import { nowMs, uid, type SaasDb } from './saasDb';
 import { getClientIp, logAuditEvent, type createTenantContextResolver } from './tenantContext';
 
@@ -199,12 +200,13 @@ export function registerPaymentGatewayRoutes(
     const ts = nowMs();
     let matchedTenantId: string | null = null;
     let outcomeType = 'ignored';
+    let paidOrderForJournal: { id: string; order_number: string; total_idr: number; tax_idr: number } | null = null;
 
     saasDb.transaction(() => {
       if (referenceId) {
         const ord = db
-          .prepare(`SELECT id, tenant_id, total_idr, payment_status FROM commerce_orders WHERE order_number = ?`)
-          .get(referenceId) as { id: string; tenant_id: string; total_idr: number; payment_status: string } | undefined;
+          .prepare(`SELECT id, tenant_id, order_number, total_idr, tax_idr, payment_status FROM commerce_orders WHERE order_number = ?`)
+          .get(referenceId) as { id: string; tenant_id: string; order_number: string; total_idr: number; tax_idr: number; payment_status: string } | undefined;
 
         if (ord) {
           matchedTenantId = ord.tenant_id;
@@ -215,6 +217,7 @@ export function registerPaymentGatewayRoutes(
               ord.id,
               ord.tenant_id
             );
+            paidOrderForJournal = { id: ord.id, order_number: ord.order_number, total_idr: ord.total_idr, tax_idr: ord.tax_idr };
             db.prepare(`INSERT INTO commerce_order_events (id, tenant_id, order_id, event_type, message, actor_email, created_at) VALUES (?, ?, ?, 'payment_verified', ?, ?, ?)`).run(
               uid('oev'),
               ord.tenant_id,
@@ -285,6 +288,9 @@ export function registerPaymentGatewayRoutes(
       }
     });
 
+    if (matchedTenantId && paidOrderForJournal) {
+      recordOrderPaidJournal(saasDb, matchedTenantId, paidOrderForJournal, `webhook:${provider}`);
+    }
     if (matchedTenantId) {
       broadcastLiveEvent('saas:commerce_updated', { tenantId: matchedTenantId, action: outcomeType, referenceId });
     }

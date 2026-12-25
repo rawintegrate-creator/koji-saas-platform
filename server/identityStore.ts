@@ -3,7 +3,39 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { Express, Request, Response } from 'express';
 import { KOJI_FLAGSHIP_TENANT_ID, nowMs, uid, type SaasDb } from './saasDb';
-import { getClientIp, logAuditEvent, type createTenantContextResolver } from './tenantContext';
+import { getClientIp, logAuditEvent, checkTenantPlanQuota, type createTenantContextResolver } from './tenantContext';
+import type { PortalStaffRole, StaffAccountRecord } from './staffAuth';
+
+const VALID_PORTAL_ROLES = new Set<PortalStaffRole>(['owner', 'manager', 'admin', 'warehouse', 'barista', 'kasir', 'runner']);
+
+export function createExternalStaffAccountLookup(saasDb: SaasDb): (email: string) => StaffAccountRecord | null {
+  ensureIdentityTables(saasDb);
+  return (email: string) => {
+    const row = saasDb.db
+      .prepare(`SELECT * FROM tenant_staff_accounts WHERE lower(email) = lower(?) AND active = 1 ORDER BY updated_at DESC LIMIT 1`)
+      .get(email) as Record<string, unknown> | undefined;
+    if (!row) return null;
+    const rawRole = String(row.role || 'barista') as PortalStaffRole;
+    const role: PortalStaffRole = VALID_PORTAL_ROLES.has(rawRole) ? rawRole : 'admin';
+    const rawStatus = String(row.status || 'approved');
+    const status = rawStatus === 'pending' || rawStatus === 'rejected' ? rawStatus : 'approved';
+    return {
+      id: String(row.id),
+      name: String(row.name || email.split('@')[0]),
+      phone: String(row.phone || ''),
+      email: String(row.email),
+      passwordHash: String(row.password_hash || ''),
+      authMethod: 'email',
+      requestedRole: role,
+      role,
+      area: 'Outlet',
+      status,
+      active: Boolean(row.active) && rawStatus !== 'suspended',
+      createdAt: Number(row.created_at || nowMs()),
+      updatedAt: Number(row.updated_at || nowMs()),
+    };
+  };
+}
 
 type TenantContextResolver = ReturnType<typeof createTenantContextResolver>;
 
@@ -208,6 +240,17 @@ export function registerIdentityRoutes(
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       res.status(400).json({ error: 'Valid invitee email is required.' });
+      return;
+    }
+
+    const quota = checkTenantPlanQuota(db, access.tenantId, 'staff');
+    if (!quota.allowed) {
+      res.status(402).json({
+        error: `Staff limit reached for ${quota.planName} (${quota.current}/${quota.limit}). Upgrade plan to invite more staff.`,
+        code: 'PLAN_LIMIT_REACHED',
+        current: quota.current,
+        limit: quota.limit,
+      });
       return;
     }
 

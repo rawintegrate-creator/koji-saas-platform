@@ -10,6 +10,7 @@ import { bindLegacyTenantDb } from './opsStore';
 import { registerCommerceRoutes } from './saasCommerceRoutes';
 import { registerIdentityRoutes } from './identityStore';
 import { registerPaymentGatewayRoutes } from './paymentGateway';
+import { registerReferenceAdaptationRoutes } from './referenceAdaptations';
 import { createLocalFsAdapter, registerTenantStorageRoutes } from './tenantStorage';
 import path from 'node:path';
 import { registerSuperAdminRoutes } from './saasSuperAdminRoutes';
@@ -62,6 +63,11 @@ export function mountSaasPlatform(
   app.use('/api/inbox', saasLimiter);
   app.use('/api/ai', saasLimiter);
   app.use('/api/hospitality', saasLimiter);
+  app.use('/api/finance', saasLimiter);
+  app.use('/api/inventory', saasLimiter);
+  app.use('/api/crm', saasLimiter);
+  app.use('/api/automations', saasLimiter);
+  app.use('/api/analytics', saasLimiter);
 
   const publicCheckoutLimiter = createRateLimiter({ windowMs: 60_000, max: 30, name: 'public_checkout' });
   app.use('/api/public/sites/:slug/checkout', publicCheckoutLimiter);
@@ -75,6 +81,7 @@ export function mountSaasPlatform(
   registerWorkspaceRoutes(app, saasDb, ctx);
   registerIdentityRoutes(app, saasDb, ctx);
   registerPaymentGatewayRoutes(app, saasDb, ctx);
+  registerReferenceAdaptationRoutes(app, saasDb, ctx);
   registerTenantStorageRoutes(
     app,
     saasDb,

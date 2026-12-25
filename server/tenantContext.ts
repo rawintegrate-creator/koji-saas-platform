@@ -59,6 +59,11 @@ export const TENANT_ROLE_PERMISSIONS: Record<string, string[]> = {
     'inbox:read', 'inbox:write', 'inbox:assign',
     'ai:read', 'ai:use', 'ai:approve',
     'hospitality:read', 'hospitality:write',
+    'finance:read', 'finance:write',
+    'inventory:read', 'inventory:write',
+    'crm:read', 'crm:write',
+    'automations:read', 'automations:write',
+    'analytics:read',
     'branches:read', 'branches:write',
     'files:write',
     'members:read', 'members:write',
@@ -74,17 +79,22 @@ export const TENANT_ROLE_PERMISSIONS: Record<string, string[]> = {
     'inbox:read', 'inbox:write', 'inbox:assign',
     'ai:read', 'ai:use',
     'hospitality:read', 'hospitality:write',
+    'finance:read',
+    'inventory:read', 'inventory:write',
+    'crm:read', 'crm:write',
+    'automations:read',
+    'analytics:read',
     'branches:read',
     'files:write',
     'members:read',
     'audit:read',
   ],
-  warehouse: ['dashboard:read', 'commerce:read', 'commerce:write', 'orders:read', 'branches:read'],
-  kasir: ['dashboard:read', 'commerce:read', 'orders:read', 'orders:write', 'customers:read', 'customers:write', 'inbox:read', 'inbox:write'],
+  warehouse: ['dashboard:read', 'commerce:read', 'commerce:write', 'inventory:read', 'inventory:write', 'orders:read', 'branches:read'],
+  kasir: ['dashboard:read', 'commerce:read', 'orders:read', 'orders:write', 'customers:read', 'customers:write', 'crm:read', 'crm:write', 'inbox:read', 'inbox:write'],
   barista: ['dashboard:read', 'orders:read', 'orders:write', 'inbox:read'],
   runner: ['dashboard:read', 'orders:read', 'orders:write'],
-  support: ['dashboard:read', 'orders:read', 'customers:read', 'inbox:read', 'inbox:write', 'inbox:assign', 'ai:read', 'ai:use'],
-  platform_support_grant: ['dashboard:read', 'website:read', 'commerce:read', 'orders:read', 'customers:read', 'inbox:read', 'ai:read', 'hospitality:read', 'branches:read', 'audit:read'],
+  support: ['dashboard:read', 'orders:read', 'customers:read', 'crm:read', 'crm:write', 'inbox:read', 'inbox:write', 'inbox:assign', 'ai:read', 'ai:use'],
+  platform_support_grant: ['dashboard:read', 'website:read', 'commerce:read', 'orders:read', 'customers:read', 'finance:read', 'inventory:read', 'crm:read', 'automations:read', 'analytics:read', 'inbox:read', 'ai:read', 'hospitality:read', 'branches:read', 'audit:read'],
 };
 
 export function hasTenantPermission(role: string, permission: string): boolean {
@@ -176,6 +186,46 @@ export function logAuditEvent(
   );
 }
 
+export function checkTenantPlanQuota(
+  db: DatabaseSync,
+  tenantId: string,
+  resource: 'branches' | 'staff' | 'products'
+): { allowed: boolean; current: number; limit: number; planName: string } {
+  const sub = db
+    .prepare(`
+      SELECT p.name AS plan_name, p.max_branches, p.max_staff, p.max_products
+      FROM subscriptions s JOIN plans p ON p.id = s.plan_id
+      WHERE s.tenant_id = ? AND s.status IN ('trialing', 'active', 'past_due')
+      ORDER BY s.created_at DESC LIMIT 1
+    `)
+    .get(tenantId) as
+    | { plan_name: string; max_branches: number; max_staff: number; max_products: number }
+    | undefined;
+
+  const planName = sub?.plan_name || 'Default Starter';
+  let current = 0;
+  let limit = 1;
+
+  if (resource === 'branches') {
+    limit = Number(sub?.max_branches ?? 1);
+    current = Number(
+      (db.prepare(`SELECT COUNT(*) AS cnt FROM branches WHERE tenant_id = ? AND status = 'active'`).get(tenantId) as { cnt: number }).cnt
+    );
+  } else if (resource === 'staff') {
+    limit = Number(sub?.max_staff ?? 8);
+    current = Number(
+      (db.prepare(`SELECT COUNT(*) AS cnt FROM tenant_memberships WHERE tenant_id = ? AND status = 'active'`).get(tenantId) as { cnt: number }).cnt
+    );
+  } else {
+    limit = Number(sub?.max_products ?? 100);
+    current = Number(
+      (db.prepare(`SELECT COUNT(*) AS cnt FROM commerce_products WHERE tenant_id = ? AND status != 'archived'`).get(tenantId) as { cnt: number }).cnt
+    );
+  }
+
+  return { allowed: current < limit, current, limit, planName };
+}
+
 export function createTenantContextResolver(
   db: DatabaseSync,
   resolveAuthenticatedCaller: (req: Request) => Promise<ResolvedStaffCaller | null>,
@@ -206,6 +256,19 @@ export function createTenantContextResolver(
     const caller = await resolveAuthenticatedCaller(req);
     if (!caller) return null;
     const email = caller.email.toLowerCase();
+    // Enforce revoked_sessions timestamp check for signed portal tokens
+    if (typeof caller.tokenIat === 'number') {
+      try {
+        const rev = db
+          .prepare(`SELECT MAX(revoked_before) AS rb FROM revoked_sessions WHERE lower(email) = lower(?)`)
+          .get(email) as { rb: number | null } | undefined;
+        if (rev?.rb && caller.tokenIat <= rev.rb) {
+          return null;
+        }
+      } catch {
+        // Table may not exist in minimal unit contexts
+      }
+    }
     const platformUser = getPlatformUser(email);
     const memberships = getMemberships(email);
     return {

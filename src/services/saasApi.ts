@@ -193,6 +193,33 @@ export function createSaasApiClient(opts: {
     createRoom: (body: any) => request<any>('/api/hospitality/rooms', { method: 'POST', body: JSON.stringify(body) }),
     updateRoomStatus: (id: string, status: string) => request<any>(`/api/hospitality/rooms/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
     createHospitalityReservation: (body: any) => request<any>('/api/hospitality/reservations', { method: 'POST', body: JSON.stringify(body) }),
+
+    // Reference-adapted domains: Double-Entry Finance, Stock Ledger, Returns, Inbox SLA/Saved Replies, CRM, Automations, BI
+    financeCoa: () => request<{ accounts: any[] }>('/api/finance/coa'),
+    postJournal: (body: { memo?: string; lines: Array<{ accountCode?: string; accountId?: string; debitIdr?: number; creditIdr?: number }> }) =>
+      request<any>('/api/finance/journal', { method: 'POST', body: JSON.stringify(body) }),
+    financePnl: () => request<any>('/api/finance/reports/pnl'),
+    financeTrialBalance: () => request<any>('/api/finance/reports/trial-balance'),
+    recordStockMovement: (body: { productId: string; movementType: string; qtyDelta: number; note?: string }) =>
+      request<any>('/api/inventory/movements', { method: 'POST', body: JSON.stringify(body) }),
+    inventoryLedger: (productId?: string) =>
+      request<{ movements: any[] }>(`/api/inventory/ledger${productId ? `?productId=${encodeURIComponent(productId)}` : ''}`),
+    createOrderReturn: (orderId: string, body: any) =>
+      request<any>(`/api/commerce/orders/${orderId}/returns`, { method: 'POST', body: JSON.stringify(body) }),
+    inboxSavedReplies: () => request<{ replies: any[] }>('/api/inbox/saved-replies'),
+    createSavedReply: (body: { shortcode: string; title: string; content: string }) =>
+      request<any>('/api/inbox/saved-replies', { method: 'POST', body: JSON.stringify(body) }),
+    deleteSavedReply: (id: string) => request<any>(`/api/inbox/saved-replies/${id}`, { method: 'DELETE' }),
+    inboxAnalytics: () => request<any>('/api/inbox/analytics'),
+    crmSegments: () => request<any>('/api/crm/segments'),
+    updateCrmCustomer: (id: string, body: any) => request<any>(`/api/crm/customers/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+    automationRules: () => request<{ rules: any[] }>('/api/automations/rules'),
+    createAutomationRule: (body: { name: string; triggerEvent: string; actionType: string }) =>
+      request<any>('/api/automations/rules', { method: 'POST', body: JSON.stringify(body) }),
+    triggerAutomation: (body: { triggerEvent: string; idempotencyKey?: string; payload?: Record<string, unknown> }) =>
+      request<any>('/api/automations/trigger', { method: 'POST', body: JSON.stringify(body) }),
+    automationRuns: () => request<{ runs: any[] }>('/api/automations/runs'),
+    biAnalytics: () => request<{ tenantId: string; metrics: any }>('/api/analytics/bi'),
   };
 }
 
