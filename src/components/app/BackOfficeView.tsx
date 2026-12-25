@@ -2679,8 +2679,10 @@ export function BackOfficeView() {
           onSignOut={() => void handlePortalSignOut()}
           onBackToStorefront={() => navigate('home')}
           flagshipCmsNode={isOwnerOnly ? cmsContentNode : undefined}
-          operationsNode={
+          renderOperations={(opsTab) => (
             <BackOffice
+              embeddedInSaasShell
+              externalTab={opsTab}
               user={opsUser}
               isAdmin={isOpsAdmin}
               staffRole={activePortalRole}
@@ -2708,7 +2710,7 @@ export function BackOfficeView() {
               cmsContent={isOwnerOnly ? cmsContentNode : undefined}
               onBackToStorefront={() => navigate('home')}
             />
-          }
+          )}
         />
       </ErrorBoundary>
     </div>

@@ -330,9 +330,12 @@ interface BackOfficeProps {
   canAccessCms?: boolean;
   cmsContent?: React.ReactNode;
   onBackToStorefront: () => void;
+  /** When mounted inside KojiSaasShell, hide duplicate sidebar & topbar for a single unified SaaS UI */
+  embeddedInSaasShell?: boolean;
+  externalTab?: AdminTab;
 }
 
-type AdminTab =
+export type AdminTab =
   | 'overview'
   | 'nerve'
   | 'floor'
@@ -477,6 +480,8 @@ export function BackOffice({
   canAccessCms = false,
   cmsContent,
   onBackToStorefront,
+  embeddedInSaasShell = false,
+  externalTab,
 }: BackOfficeProps) {
   const hasFirebaseStaffSession = Boolean(user && isAdmin);
   const [serverStoreConfig, setServerStoreConfig] = useState<StoreConfig | null>(null);
@@ -497,6 +502,7 @@ export function BackOffice({
   const isManagerOrOwner = effectiveRole === 'owner' || effectiveRole === 'manager';
 
   const [tab, setTab] = useState<AdminTab>(() => {
+    if (externalTab) return externalTab;
     try {
       const q = new URLSearchParams(window.location.search).get('tab')?.toLowerCase() || '';
       if (q && LEGACY_TAB_MAP[q]) return LEGACY_TAB_MAP[q].tab;
@@ -510,6 +516,12 @@ export function BackOffice({
       ? 'overview'
       : 'pos';
   });
+  useEffect(() => {
+    if (externalTab && externalTab !== tab) {
+      setTab(externalTab);
+    }
+  }, [externalTab]);
+
   const [settingsSubTab, setSettingsSubTab] = useState<SettingsSubTab>(() => {
     try {
       const q = new URLSearchParams(window.location.search).get('tab')?.toLowerCase() || '';
@@ -4238,9 +4250,15 @@ export function BackOffice({
   );
 
   return (
-    <div className="cc-root h-[100dvh] w-full overflow-hidden bg-[#F3F5F0] text-[#252A25] flex flex-col md:flex-row">
+    <div
+      className={
+        embeddedInSaasShell
+          ? 'cc-root min-h-[calc(100dvh-56px)] w-full bg-[#F3F5F0] text-[#252A25] flex flex-col'
+          : 'cc-root h-[100dvh] w-full overflow-hidden bg-[#F3F5F0] text-[#252A25] flex flex-col md:flex-row'
+      }
+    >
       {/* ================= MOBILE DRAWER BACKDROP ================= */}
-      {!focusMode && mobileNavOpen && (
+      {!focusMode && !embeddedInSaasShell && mobileNavOpen && (
         <button
           type="button"
           aria-label="Tutup menu"
@@ -4249,8 +4267,8 @@ export function BackOffice({
         />
       )}
 
-      {/* ================= SIDEBAR ================= */}
-      {!focusMode && (
+      {/* ================= SIDEBAR (hidden when unified inside KojiSaasShell) ================= */}
+      {!focusMode && !embeddedInSaasShell && (
       <aside
         ref={asideRef}
         aria-label="Navigasi Operations ERP"
@@ -4517,6 +4535,23 @@ export function BackOffice({
             <Minimize2 className="w-3.5 h-3.5" />
             <span>Keluar Fokus</span>
           </button>
+        ) : embeddedInSaasShell ? (
+          isManagerOrOwner ? (
+            <div className="px-4 sm:px-6 pt-4 pb-1 flex flex-wrap items-center justify-between gap-2">
+              <div className="text-sm font-bold text-[#26382B]">{pageTitleMap[tab]}</div>
+              <button
+                type="button"
+                onClick={() => void openReadinessModal(storeConfig.isOpen ? 'close' : 'open')}
+                className={`h-8 px-3 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  storeConfig.isOpen
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100'
+                    : 'bg-red-50 border-red-200 text-red-800 hover:bg-red-100'
+                }`}
+              >
+                {storeConfig.isOpen ? 'Toko Buka' : 'Toko Tutup'}
+              </button>
+            </div>
+          ) : null
         ) : (
           <CommandHeader
             branches={branchOptions}

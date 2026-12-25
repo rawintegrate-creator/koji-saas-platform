@@ -2,14 +2,21 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   BarChart3,
   BedDouble,
+  CalendarClock,
+  ChefHat,
   ChevronRight,
+  ClipboardCheck,
+  Coffee,
   CreditCard,
   Globe,
   Landmark,
   LayoutDashboard,
   LogOut,
+  MapPin,
   Menu,
   MessageSquare,
+  MonitorCheck,
+  Package,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
@@ -18,8 +25,11 @@ import {
   ShoppingBag,
   Sparkles,
   Store,
+  Truck,
+  Wallet,
   X,
 } from 'lucide-react';
+import type { AdminTab } from '../backoffice/BackOffice';
 import '../../styles/koji-saas.css';
 import { createSaasApiClient, type SaasContextResponse } from '../../services/saasApi';
 import { DashboardOverview } from './DashboardOverview';
@@ -38,6 +48,16 @@ export type SaasModuleId =
   | 'website'
   | 'commerce'
   | 'finance_ledger'
+  | 'ops_pos'
+  | 'ops_kds'
+  | 'ops_floor'
+  | 'ops_menu'
+  | 'ops_warehouse'
+  | 'ops_procurement'
+  | 'ops_cashbook'
+  | 'ops_reports'
+  | 'ops_attendance'
+  | 'ops_payroll'
   | 'operations'
   | 'inbox'
   | 'bi_automations'
@@ -46,14 +66,30 @@ export type SaasModuleId =
   | 'billing'
   | 'settings';
 
+const OPS_TAB_BY_MODULE: Partial<Record<SaasModuleId, AdminTab>> = {
+  ops_pos: 'pos',
+  ops_kds: 'orders',
+  ops_floor: 'floor',
+  ops_menu: 'products',
+  ops_warehouse: 'warehouse',
+  ops_procurement: 'procurement',
+  ops_cashbook: 'cashbook',
+  ops_reports: 'reports',
+  ops_attendance: 'attendance',
+  ops_payroll: 'payroll',
+  operations: 'overview',
+};
+
 interface KojiSaasShellProps {
   portalToken: string | null;
   userEmail: string;
   userName: string;
   onSignOut: () => void;
   onBackToStorefront: () => void;
-  /** Existing full KOJI SPACE BackOffice (POS, KDS, Inventory, Procurement, Finance, HR, CRM, Marketing) */
-  operationsNode: React.ReactNode;
+  /** Unified renderer for operational ERP modules without duplicate sidebar/header */
+  renderOperations?: (tab: AdminTab) => React.ReactNode;
+  /** Legacy fallback node */
+  operationsNode?: React.ReactNode;
   /** Existing KOJI SPACE CMS node preserved for flagship 3D tenant */
   flagshipCmsNode?: React.ReactNode;
 }
@@ -64,6 +100,7 @@ export function KojiSaasShell({
   userName,
   onSignOut,
   onBackToStorefront,
+  renderOperations,
   operationsNode,
   flagshipCmsNode,
 }: KojiSaasShellProps) {
@@ -97,6 +134,9 @@ export function KojiSaasShell({
       setContext(res);
       if (res.activeTenant) {
         setActiveTenantId(res.activeTenant.id);
+      } else if (res.actor?.isPlatformOperator) {
+        // Platform Owner (e.g. rawintegrate@gmail.com) with no tenant membership lands directly in Super Admin
+        setModuleId('super_admin');
       }
       if (res.branches?.length && !overrideTenantId) {
         setActiveBranchId((prev) => prev || res.branches[0].id);
@@ -122,47 +162,95 @@ export function KojiSaasShell({
   }, []);
 
   const isPlatform = Boolean(context?.actor?.isPlatformOperator);
-  const activeTenant = context?.activeTenant || {
-    id: 'tenant_koji_space',
-    name: 'KOJI SPACE',
-    slug: 'koji-space',
-    status: 'pending_verification',
-    websiteType: 'flagship_3d' as const,
-    isFlagship: true,
-    role: 'owner',
-  };
+  const hasTenantWorkspace = Boolean(context?.activeTenant);
+  const activeTenant = context?.activeTenant || (isPlatform
+    ? {
+        id: 'platform_rdt',
+        name: 'RAW DIGITAL TECH',
+        slug: 'platform',
+        status: 'active',
+        websiteType: 'standard_builder' as const,
+        isFlagship: false,
+        role: 'super_admin',
+      }
+    : {
+        id: 'tenant_koji_space',
+        name: 'KOJI SPACE',
+        slug: 'koji-space',
+        status: 'pending_verification',
+        websiteType: 'flagship_3d' as const,
+        isFlagship: true,
+        role: 'owner',
+      });
 
-  const navGroups: Array<{ label: string; items: Array<{ id: SaasModuleId; label: string; icon: React.ComponentType<any>; badge?: string }> }> = [
-    {
-      label: 'Workspace',
-      items: [
-        { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-        { id: 'website', label: activeTenant.websiteType === 'flagship_3d' ? 'Flagship 3D Site' : 'Website Builder', icon: Globe },
-        { id: 'commerce', label: 'Commerce', icon: ShoppingBag },
-        { id: 'finance_ledger', label: 'Finance & Stock Ledger', icon: Landmark },
-        { id: 'operations', label: 'Operations ERP', icon: Store },
-      ],
-    },
-    {
-      label: 'Customer & AI',
-      items: [
-        { id: 'inbox', label: 'Unified Inbox', icon: MessageSquare },
-        { id: 'bi_automations', label: 'BI, CRM & Automations', icon: BarChart3 },
-        { id: 'ai', label: 'KOJI AI', icon: Sparkles },
-        { id: 'hospitality', label: 'Hospitality', icon: BedDouble },
-      ],
-    },
-    {
-      label: 'Administration',
-      items: [
-        { id: 'billing', label: 'Subscription', icon: CreditCard },
-        { id: 'settings', label: 'Team & Security', icon: Settings },
-        ...(isPlatform
-          ? [{ id: 'super_admin' as SaasModuleId, label: 'Super Admin', icon: ShieldCheck, badge: 'RDT' }]
-          : []),
-      ],
-    },
-  ];
+  const navGroups: Array<{ label: string; items: Array<{ id: SaasModuleId; label: string; icon: React.ComponentType<any>; badge?: string }> }> =
+    isPlatform && !hasTenantWorkspace
+      ? [
+          {
+            label: 'Platform Control Plane',
+            items: [{ id: 'super_admin', label: 'Super Admin Console', icon: ShieldCheck, badge: 'RDT' }],
+          },
+        ]
+      : [
+          {
+            label: 'Overview',
+            items: [
+              { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+              { id: 'ops_reports', label: 'Reports & Analytics', icon: BarChart3 },
+            ],
+          },
+          {
+            label: 'POS & Kitchen',
+            items: [
+              { id: 'ops_pos', label: 'Kasir / POS', icon: MonitorCheck },
+              { id: 'ops_kds', label: 'Dapur & Bar (KDS)', icon: ChefHat },
+              { id: 'ops_floor', label: 'Denah Meja', icon: MapPin },
+              { id: 'ops_menu', label: 'Menu & Harga', icon: Coffee },
+            ],
+          },
+          {
+            label: 'Commerce & Website',
+            items: [
+              { id: 'website', label: activeTenant.websiteType === 'flagship_3d' ? 'Flagship 3D Site' : 'Website Builder', icon: Globe },
+              { id: 'commerce', label: 'Commerce & Orders', icon: ShoppingBag },
+            ],
+          },
+          {
+            label: 'Inventory & Finance',
+            items: [
+              { id: 'ops_warehouse', label: 'Stok & Gudang', icon: Package },
+              { id: 'ops_procurement', label: 'Supplier & PO', icon: Truck },
+              { id: 'finance_ledger', label: 'Finance & Ledger', icon: Landmark },
+              { id: 'ops_cashbook', label: 'Cashbook', icon: Wallet },
+            ],
+          },
+          {
+            label: 'Team & HR',
+            items: [
+              { id: 'ops_attendance', label: 'Roster & Absensi', icon: CalendarClock },
+              { id: 'ops_payroll', label: 'Payroll & Tim', icon: ClipboardCheck },
+            ],
+          },
+          {
+            label: 'Customer & AI',
+            items: [
+              { id: 'inbox', label: 'Unified Inbox', icon: MessageSquare },
+              { id: 'bi_automations', label: 'CRM, BI & Automations', icon: Store },
+              { id: 'hospitality', label: 'Hospitality', icon: BedDouble },
+              { id: 'ai', label: 'KOJI AI', icon: Sparkles },
+            ],
+          },
+          {
+            label: 'Administration',
+            items: [
+              { id: 'billing', label: 'Subscription', icon: CreditCard },
+              { id: 'settings', label: 'Team & Security', icon: Settings },
+              ...(isPlatform
+                ? [{ id: 'super_admin' as SaasModuleId, label: 'Super Admin', icon: ShieldCheck, badge: 'RDT' }]
+                : []),
+            ],
+          },
+        ];
 
   const allNavItems = navGroups.flatMap((g) => g.items);
   const activeNav = allNavItems.find((i) => i.id === moduleId);
@@ -324,18 +412,25 @@ export function KojiSaasShell({
               </select>
             )}
 
-            <button
-              type="button"
-              onClick={onBackToStorefront}
-              className="koji-saas-btn-secondary px-2.5 py-1.5 text-xs hidden sm:inline-flex items-center gap-1"
-            >
-              <Globe className="w-3.5 h-3.5" />Storefront
-            </button>
+            {hasTenantWorkspace && (
+              <a
+                href={`/t/${activeTenant.slug}`}
+                onClick={(e) => {
+                  if (activeTenant.slug === 'koji-space') {
+                    e.preventDefault();
+                    window.location.href = '/t/koji-space';
+                  }
+                }}
+                className="koji-saas-btn-secondary px-2.5 py-1.5 text-xs hidden sm:inline-flex items-center gap-1"
+              >
+                <Globe className="w-3.5 h-3.5" />Storefront
+              </a>
+            )}
           </div>
         </header>
 
         {/* Module Body */}
-        <main className={`flex-1 min-w-0 ${moduleId === 'operations' ? 'p-0' : 'p-4 sm:p-6 max-w-[1440px] w-full mx-auto'}`}>
+        <main className={`flex-1 min-w-0 ${OPS_TAB_BY_MODULE[moduleId] ? 'p-0' : 'p-4 sm:p-6 max-w-[1440px] w-full mx-auto'}`}>
           {moduleId === 'dashboard' && (
             <DashboardOverview
               api={api}
@@ -363,8 +458,10 @@ export function KojiSaasShell({
           {moduleId === 'finance_ledger' && (
             <FinanceLedgerStudio api={api} tenantSlug={activeTenant.slug} />
           )}
-          {moduleId === 'operations' && (
-            <div className="w-full min-h-[calc(100dvh-56px)]">{operationsNode}</div>
+          {OPS_TAB_BY_MODULE[moduleId] && (
+            <div className="w-full min-h-[calc(100dvh-56px)]">
+              {renderOperations ? renderOperations(OPS_TAB_BY_MODULE[moduleId]!) : operationsNode}
+            </div>
           )}
           {moduleId === 'inbox' && (
             <UnifiedInboxStudio api={api} tenantSlug={activeTenant.slug} />
