@@ -142,7 +142,7 @@ export function DashboardOverview({
           >
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">{card.label}</span>
-              <card.icon className="w-4 h-4 text-zinc-400 group-hover:text-[#C81E1E] transition-colors" />
+              <card.icon className="w-4 h-4 text-zinc-400 group-hover:text-[#596B42] transition-colors" />
             </div>
             <div className="text-xl sm:text-2xl font-bold text-zinc-900 mt-2 tracking-tight">
               {loading ? '—' : card.value}
@@ -176,13 +176,13 @@ export function DashboardOverview({
                 onClick={() => onNavigateModule(item.id)}
                 className="p-3.5 rounded-xl border border-zinc-200 hover:border-zinc-300 hover:bg-zinc-50/70 text-left flex items-start gap-3 transition-colors group"
               >
-                <div className="w-9 h-9 rounded-lg bg-zinc-100 group-hover:bg-red-50 flex items-center justify-center shrink-0 transition-colors">
-                  <item.icon className="w-4 h-4 text-zinc-700 group-hover:text-[#C81E1E]" />
+                <div className="w-9 h-9 rounded-lg bg-zinc-100 group-hover:bg-[#596B42]/10 flex items-center justify-center shrink-0 transition-colors">
+                  <item.icon className="w-4 h-4 text-zinc-700 group-hover:text-[#596B42]" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-sm font-semibold text-zinc-900 truncate">{item.title}</span>
-                    <ArrowRight className="w-3.5 h-3.5 text-zinc-400 group-hover:text-[#C81E1E] shrink-0" />
+                    <ArrowRight className="w-3.5 h-3.5 text-zinc-400 group-hover:text-[#596B42] shrink-0" />
                   </div>
                   <p className="text-xs text-zinc-500 mt-0.5 line-clamp-2">{item.desc}</p>
                 </div>
@@ -193,7 +193,7 @@ export function DashboardOverview({
 
         <div className="koji-saas-card p-5">
           <div className="flex items-center gap-2 mb-3">
-            <Building2 className="w-4 h-4 text-[#C81E1E]" />
+            <Building2 className="w-4 h-4 text-[#596B42]" />
             <h2 className="text-sm font-semibold text-zinc-900">Tenant Readiness Checklist</h2>
           </div>
           <p className="text-xs text-zinc-500 mb-3">
@@ -224,7 +224,7 @@ export function DashboardOverview({
           <button
             type="button"
             onClick={() => onNavigateModule('settings')}
-            className="text-xs font-medium text-[#C81E1E] hover:underline"
+            className="text-xs font-medium text-[#596B42] hover:underline"
           >
             View all
           </button>

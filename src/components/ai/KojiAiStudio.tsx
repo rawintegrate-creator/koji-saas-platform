@@ -50,7 +50,7 @@ export function KojiAiStudio({ api, tenantSlug }: { api: SaasApiClient; tenantSl
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="koji-saas-card p-5 lg:col-span-2 space-y-3">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[#C81E1E]" />
+            <Sparkles className="w-4 h-4 text-[#596B42]" />
             <h2 className="text-sm font-semibold text-zinc-900">Ask KOJI Assistant</h2>
           </div>
           <select className="koji-saas-input text-xs max-w-xs" value={assistantType} onChange={(e) => setAssistantType(e.target.value)}>

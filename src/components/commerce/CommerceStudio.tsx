@@ -200,7 +200,7 @@ export function CommerceStudio({ api, tenantSlug }: CommerceStudioProps) {
             type="button"
             onClick={() => setTab(id)}
             className={`px-3.5 py-2 text-xs font-medium inline-flex items-center gap-1.5 border-b-2 whitespace-nowrap ${
-              tab === id ? 'border-[#C81E1E] text-zinc-900' : 'border-transparent text-zinc-500 hover:text-zinc-800'
+              tab === id ? 'border-[#596B42] text-zinc-900' : 'border-transparent text-zinc-500 hover:text-zinc-800'
             }`}
           >
             <Icon className="w-3.5 h-3.5" />

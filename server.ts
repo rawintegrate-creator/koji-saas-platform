@@ -32,6 +32,7 @@ import { createNotificationStore } from './server/notificationsStore';
 import { createStaffAuthModule } from './server/staffAuth';
 import { mountSaasPlatform } from './server/saasRoutes';
 import { migrateLegacyJsonFilesToTenant } from './server/legacyTenantDb';
+import { migrateStaffAccountsToSaasDb } from './server/identityStore';
 import { KOJI_FLAGSHIP_TENANT_ID } from './server/saasDb';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -238,6 +239,9 @@ async function startServer() {
   // Safe, idempotent migration of any existing KOJI SPACE legacy JSON data into tenant-scoped SQLite
   await migrateLegacyJsonFilesToTenant(saasPlatform.saasDb, __dirname, KOJI_FLAGSHIP_TENANT_ID).catch((err) => {
     console.warn('[KOJI SaaS] Legacy migration warning:', err instanceof Error ? err.message : err);
+  });
+  await migrateStaffAccountsToSaasDb(saasPlatform.saasDb, __dirname, KOJI_FLAGSHIP_TENANT_ID).catch((err) => {
+    console.warn('[KOJI SaaS] Staff migration warning:', err instanceof Error ? err.message : err);
   });
   registerLiveStreamRoute(app, saasPlatform.resolveStreamScope);
   const notificationStore = createNotificationStore(

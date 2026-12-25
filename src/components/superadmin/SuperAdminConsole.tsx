@@ -50,7 +50,7 @@ export function SuperAdminConsole({ api, onTenantCreated }: SuperAdminConsolePro
     branchName: '',
     address: '',
     phone: '',
-    brandColor: '#C81E1E',
+    brandColor: '#596B42',
   });
 
   const [selectedTenant, setSelectedTenant] = useState<any>(null);
@@ -101,7 +101,7 @@ export function SuperAdminConsole({ api, onTenantCreated }: SuperAdminConsolePro
         branchName: '',
         address: '',
         phone: '',
-        brandColor: '#C81E1E',
+        brandColor: '#596B42',
       });
       await loadTab('tenants');
       onTenantCreated?.();
@@ -159,7 +159,7 @@ export function SuperAdminConsole({ api, onTenantCreated }: SuperAdminConsolePro
         <div>
           <div className="flex items-center gap-2">
             <span className="koji-saas-badge bg-zinc-900 text-white">RAW DIGITAL TECH</span>
-            <span className="koji-saas-badge bg-red-50 text-[#C81E1E] border-red-200">SUPER ADMIN</span>
+            <span className="koji-saas-badge bg-red-50 text-[#596B42] border-red-200">SUPER ADMIN</span>
           </div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 mt-1.5">
             KOJI Platform Control Center
@@ -227,7 +227,7 @@ export function SuperAdminConsole({ api, onTenantCreated }: SuperAdminConsolePro
             onClick={() => setTab(id)}
             className={`px-3.5 py-2 text-xs font-medium inline-flex items-center gap-1.5 border-b-2 transition-colors whitespace-nowrap ${
               tab === id
-                ? 'border-[#C81E1E] text-zinc-900'
+                ? 'border-[#596B42] text-zinc-900'
                 : 'border-transparent text-zinc-500 hover:text-zinc-800'
             }`}
           >
@@ -399,7 +399,7 @@ export function SuperAdminConsole({ api, onTenantCreated }: SuperAdminConsolePro
               <div key={p.id} className="koji-saas-card p-4 flex flex-col justify-between">
                 <div>
                   <div className="text-sm font-bold text-zinc-900">{p.name}</div>
-                  <div className="text-lg font-bold text-[#C81E1E] mt-1">{formatIdrCompact(p.monthly_price_idr)}<span className="text-xs font-normal text-zinc-500">/mo</span></div>
+                  <div className="text-lg font-bold text-[#596B42] mt-1">{formatIdrCompact(p.monthly_price_idr)}<span className="text-xs font-normal text-zinc-500">/mo</span></div>
                   <p className="text-xs text-zinc-500 mt-1">{p.description}</p>
                   <div className="text-[11px] text-zinc-600 mt-3 space-y-1">
                     <div>Max Branches: <strong>{p.max_branches}</strong></div>
@@ -488,7 +488,7 @@ export function SuperAdminConsole({ api, onTenantCreated }: SuperAdminConsolePro
                   <td className="text-xs text-zinc-500 whitespace-nowrap">{new Date(ev.created_at).toLocaleString()}</td>
                   <td className="font-medium text-zinc-900">{ev.actor_email}</td>
                   <td><span className="koji-saas-badge bg-zinc-100 text-zinc-700">{ev.actor_type}</span></td>
-                  <td><span className="koji-saas-badge bg-red-50 text-[#C81E1E] border-red-100">{ev.action}</span></td>
+                  <td><span className="koji-saas-badge bg-red-50 text-[#596B42] border-red-100">{ev.action}</span></td>
                   <td className="text-xs text-zinc-500">{ev.tenant_id || 'platform'} · {ev.target_id || ''}</td>
                 </tr>
               ))}

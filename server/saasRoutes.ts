@@ -8,6 +8,8 @@ import {
 } from './legacyTenantDb';
 import { bindLegacyTenantDb } from './opsStore';
 import { registerCommerceRoutes } from './saasCommerceRoutes';
+import { registerIdentityRoutes } from './identityStore';
+import { registerPaymentGatewayRoutes } from './paymentGateway';
 import { createLocalFsAdapter, registerTenantStorageRoutes } from './tenantStorage';
 import path from 'node:path';
 import { registerSuperAdminRoutes } from './saasSuperAdminRoutes';
@@ -71,6 +73,8 @@ export function mountSaasPlatform(
   registerSuperAdminRoutes(app, saasDb, ctx);
   registerCommerceRoutes(app, saasDb, ctx);
   registerWorkspaceRoutes(app, saasDb, ctx);
+  registerIdentityRoutes(app, saasDb, ctx);
+  registerPaymentGatewayRoutes(app, saasDb, ctx);
   registerTenantStorageRoutes(
     app,
     saasDb,

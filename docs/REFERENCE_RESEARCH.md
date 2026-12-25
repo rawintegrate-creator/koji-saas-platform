@@ -1,0 +1,15 @@
+# KOJI SaaS Platform — Reference Architecture Research
+
+This document records architectural comparisons against the connected flagship reference repository (`rawintegrate-creator/koji-space-20_12_2026`) and selected open-source systems studied to guide KOJI's multi-tenant SaaS implementation. No external GPL/AGPL code was copied into KOJI.
+
+| Reference | URL | Primary Domain | Relevant Patterns | License | Decision | Rationale |
+| --- | --- | --- | --- | --- | --- | --- |
+| `koji-space-20_12_2026` | https://github.com/rawintegrate-creator/koji-space-20_12_2026 | Flagship KOJI SPACE App | 3D Three.js showcase, POS/KDS/ERP/HR/Finance/CRM/Knowledge Base business logic | Proprietary (RAW DIGITAL TECH) | **ADOPT / PRESERVE** | Preserved as flagship tenant (`tenant_koji_space`) while migrating all stores onto multi-tenant `saasDb` + `tenantContext`. |
+| NestJS Multi-Tenant SaaS | https://github.com/nestjs/example-multi-tenant-saas | Multi-Tenant Core | Request-scoped tenant resolution, strict repository boundary | MIT | **ADAPT** | Adapted into `server/tenantContext.ts` + `AsyncLocalStorage` fail-closed boundary (`legacyTenantDb.ts`). |
+| Medusa | https://github.com/medusajs/medusa | Native Commerce | Product/variant/collection model, server-calculated cart & checkout, order event timeline | MIT | **ADAPT** | Inspired KOJI's native commerce schema & routes (`server/saasCommerceRoutes.ts`) with zero Shopify dependency. |
+| ERPNext | https://github.com/frappe/erpnext | F&B / Operations ERP | Multi-warehouse stock movements, BOM/recipes, supplier POs, cashbook/ledger | GPL-3.0 | **STUDY ONLY** | License incompatible for direct code reuse; studied workflow structure only. |
+| Chatwoot | https://github.com/chatwoot/chatwoot | Unified Inbox | Channel abstraction, internal notes, conversation assignment, SLA tracking | MIT | **ADAPT** | Adapted conversation + internal note + honest channel connection model (`UnifiedInboxStudio.tsx`). |
+| Twenty | https://github.com/twentyhq/twenty | CRM | Customer profiles, tags, segmentation, interaction timeline | GPL-3.0 / AGPL | **STUDY ONLY** | Studied CRM segmentation & timeline UX; kept KOJI's native MIT-compatible TypeScript implementation. |
+| Payload CMS | https://github.com/payloadcms/payload | CMS & Website Builder | Draft vs published isolation, revision snapshots, safe rollback | MIT | **ADAPT** | Adapted into `website_configs` + `website_revisions` (`server/saasWorkspaceRoutes.ts`) so unpublished drafts never leak. |
+| Lago | https://github.com/getlago/lago | SaaS Billing | Plan entitlements, usage metering, invoice states | AGPL-3.0 | **STUDY ONLY** | Studied metering & invoice lifecycle; implemented native SQLite/PostgreSQL billing tables. |
+| n8n / Metabase | https://github.com/n8n-io/n8n · https://github.com/metabase/metabase | Automation & BI | Webhook idempotency, SQL-backed analytics | Sustainable Use / AGPL | **STUDY ONLY** | Studied webhook idempotency (`webhook_events`) and SQL aggregation patterns. |

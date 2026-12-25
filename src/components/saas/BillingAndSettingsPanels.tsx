@@ -22,7 +22,7 @@ export function SubscriptionBillingPanel({ api, tenantSlug }: { api: SaasApiClie
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="koji-saas-card p-5 lg:col-span-2">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2"><CreditCard className="w-4 h-4 text-[#C81E1E]" /><h2 className="text-sm font-semibold">Current Plan</h2></div>
+            <div className="flex items-center gap-2"><CreditCard className="w-4 h-4 text-[#596B42]" /><h2 className="text-sm font-semibold">Current Plan</h2></div>
             <span className="koji-saas-badge bg-amber-50 text-amber-700 border-amber-200">{sub?.status || 'none'}</span>
           </div>
           <div className="text-2xl font-bold text-zinc-900 mt-2">{sub?.plan_name || 'No active plan'}</div>
@@ -97,7 +97,7 @@ export function SettingsSecurityPanel({ api, tenantSlug }: { api: SaasApiClient;
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="koji-saas-card p-4 space-y-3">
-          <div className="flex items-center gap-2"><Building2 className="w-4 h-4 text-[#C81E1E]" /><h2 className="text-sm font-semibold">Branches ({branches.length})</h2></div>
+          <div className="flex items-center gap-2"><Building2 className="w-4 h-4 text-[#596B42]" /><h2 className="text-sm font-semibold">Branches ({branches.length})</h2></div>
           <form onSubmit={async (e) => { e.preventDefault(); await api.createBranch(branchForm); setBranchForm({ name: '', code: '', address: '' }); await load(); }} className="flex gap-2">
             <input required className="koji-saas-input text-xs" placeholder="Branch name" value={branchForm.name} onChange={(e) => setBranchForm({ ...branchForm, name: e.target.value })} />
             <input required className="koji-saas-input text-xs w-28 uppercase" placeholder="CODE" value={branchForm.code} onChange={(e) => setBranchForm({ ...branchForm, code: e.target.value.toUpperCase() })} />
@@ -114,7 +114,7 @@ export function SettingsSecurityPanel({ api, tenantSlug }: { api: SaasApiClient;
         </div>
 
         <div className="koji-saas-card p-4 space-y-3">
-          <div className="flex items-center gap-2"><Users className="w-4 h-4 text-[#C81E1E]" /><h2 className="text-sm font-semibold">Team Memberships ({members.length})</h2></div>
+          <div className="flex items-center gap-2"><Users className="w-4 h-4 text-[#596B42]" /><h2 className="text-sm font-semibold">Team Memberships ({members.length})</h2></div>
           <form onSubmit={async (e) => { e.preventDefault(); await api.addMember(memberForm); setMemberForm({ email: '', role: 'kasir', branchScope: 'all' }); await load(); }} className="flex gap-2 flex-wrap">
             <input required type="email" className="koji-saas-input text-xs flex-1 min-w-[160px]" placeholder="staff@brand.com" value={memberForm.email} onChange={(e) => setMemberForm({ ...memberForm, email: e.target.value })} />
             <select className="koji-saas-input text-xs w-28" value={memberForm.role} onChange={(e) => setMemberForm({ ...memberForm, role: e.target.value })}>
@@ -134,7 +134,7 @@ export function SettingsSecurityPanel({ api, tenantSlug }: { api: SaasApiClient;
       </div>
 
       <div className="koji-saas-card p-4 space-y-3">
-        <div className="flex items-center gap-2"><Globe className="w-4 h-4 text-[#C81E1E]" /><h2 className="text-sm font-semibold">Custom Domains</h2></div>
+        <div className="flex items-center gap-2"><Globe className="w-4 h-4 text-[#596B42]" /><h2 className="text-sm font-semibold">Custom Domains</h2></div>
         <form onSubmit={async (e) => { e.preventDefault(); await api.addDomain(domainHost); setDomainHost(''); await load(); }} className="flex gap-2 max-w-lg">
           <input required className="koji-saas-input text-xs" placeholder="order.yourbrand.com" value={domainHost} onChange={(e) => setDomainHost(e.target.value)} />
           <button type="submit" className="koji-saas-btn-primary px-3 text-xs shrink-0">Register Domain</button>
@@ -150,7 +150,7 @@ export function SettingsSecurityPanel({ api, tenantSlug }: { api: SaasApiClient;
       </div>
 
       <div className="koji-saas-card overflow-x-auto">
-        <div className="px-4 py-3 border-b border-zinc-200 flex items-center gap-2 font-semibold text-sm"><ShieldCheck className="w-4 h-4 text-[#C81E1E]" />Tenant Audit Log</div>
+        <div className="px-4 py-3 border-b border-zinc-200 flex items-center gap-2 font-semibold text-sm"><ShieldCheck className="w-4 h-4 text-[#596B42]" />Tenant Audit Log</div>
         <table className="koji-saas-table">
           <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Target</th></tr></thead>
           <tbody>

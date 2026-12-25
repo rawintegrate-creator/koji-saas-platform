@@ -167,7 +167,7 @@ export function KojiSaasShell({
         {!collapsed && (
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-[#C81E1E]" />
+              <span className="w-2 h-2 rounded-full bg-[#596B42]" />
               <span className="font-bold text-sm tracking-tight text-zinc-900">KOJI</span>
               <span className="text-[10px] font-medium text-zinc-400">SaaS</span>
             </div>
@@ -202,11 +202,11 @@ export function KojiSaasShell({
                     onClick={() => { setModuleId(item.id); setMobileNavOpen(false); }}
                     className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors relative ${
                       active
-                        ? 'bg-red-50/70 text-[#C81E1E]'
+                        ? 'bg-[#596B42]/10 text-[#26382B]'
                         : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'
                     }`}
                   >
-                    {active && <span className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-r bg-[#C81E1E]" />}
+                    {active && <span className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-r bg-[#596B42]" />}
                     <item.icon className="w-4 h-4 shrink-0" />
                     {!collapsed && <span className="truncate flex-1 text-left">{item.label}</span>}
                     {!collapsed && item.badge && (

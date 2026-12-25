@@ -61,3 +61,21 @@ Verification run: `npm run lint` 0 errors; `npm test` **22/22 pass** (11 + 6 + 5
 
 ## Not done in this pass (honest status)
 Phases 2 (identity/`staff-accounts.json`, sessions, invite/reset, MFA), 5 (PostgreSQL + RLS actually deployed), 6–12 deepening (full Super Admin analytics/feature flags, per-module CRUD completeness, POS split payments/KDS, Inventory/Procurement/Finance depth, real inbox & AI provider adapters, payment gateway + signed webhooks, subscription enforcement), 13–15 (browser E2E, accessibility, Docker/CI deploy validation): **NOT STARTED or only partially implemented as described in earlier sections.** No browser-based E2E test has been executed. The reference repository named in the request was never specified in this conversation, so no external reference comparison was performed.
+
+---
+
+## Deep-Work Pass 4 — Identity Lifecycle, Signed Payment Webhooks, Army Leaf Glass Chrome UI & Reference Docs
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Glass Chrome iOS · Army Leaf Green UI redesign (`#596B42`, `#34432D`, `#26382B`, `#A6B392`, `#DCE0DC`, `#252A25`, `#F3F5F0`) across SaaS shell & studios | **VERIFIED** | `src/styles/koji-saas.css` + 8 SaaS components compiled cleanly (`tsc --noEmit` 0 errors, `vite build` 3.11s) |
+| Legacy `staff-accounts.json` migration into `tenant_staff_accounts` + `tenant_memberships` | **VERIFIED** | `server/identityStore.ts` + `tests/identity-payment-webhook.test.ts` (1/1) |
+| Expiring single-use staff invitations (branch-scoped), password reset tokens, session revocation | **VERIFIED** | `server/identityStore.ts` + `tests/identity-payment-webhook.test.ts` (1/1) |
+| Payment gateway signed webhook verification (Midtrans SHA-512, Xendit `x-callback-token`, Stripe HMAC) & `webhook_events` idempotency | **VERIFIED** | `server/paymentGateway.ts` + `tests/identity-payment-webhook.test.ts` (2/2) |
+| Reference architecture research & production runbook | **COMPLETE** | `docs/REFERENCE_RESEARCH.md`, `docs/PRODUCTION_DEPLOYMENT.md` |
+
+Verification run: `npm run lint` 0 errors; `npm test` **26/26 pass** (4 suites: `identity-payment-webhook` 4/4, `legacy-migration` 6/6, `saas-isolation` 11/11, `tenant-storage` 5/5); `npm run build` PASS (3,386 modules, 3.11s).
+
+### Honest Remaining External / Infrastructure Blockers
+- **Live Credentials Required:** Midtrans/Xendit/Stripe live/sandbox keys, Meta WhatsApp/IG/Messenger tokens, SMTP server, `GEMINI_API_KEY`, S3/R2 adapter & credentials, `STAFF_SESSION_SECRET` (32+ chars in prod).
+- **Infrastructure:** PostgreSQL 16+ deployment executing `docs/migrations/001_multi_tenant_schema.sql` with RLS for multi-instance horizontal scaling; browser E2E suite (Playwright/Cypress) not yet executed against a live browser.

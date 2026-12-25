@@ -199,7 +199,7 @@ export function WebsiteBuilderStudio({
                 type="button"
                 onClick={() => setTab(id)}
                 className={`px-2.5 py-2 text-xs font-medium inline-flex items-center gap-1 border-b-2 whitespace-nowrap ${
-                  tab === id ? 'border-[#C81E1E] text-zinc-900' : 'border-transparent text-zinc-500'
+                  tab === id ? 'border-[#596B42] text-zinc-900' : 'border-transparent text-zinc-500'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />{label}
@@ -255,7 +255,7 @@ export function WebsiteBuilderStudio({
                     key={tpl.id}
                     type="button"
                     onClick={() => handleSwitchTemplate(tpl.id)}
-                    className={`p-3 rounded-lg border text-left transition-colors ${draft.templateId === tpl.id ? 'border-[#C81E1E] bg-red-50/40' : 'border-zinc-200 hover:bg-zinc-50'}`}
+                    className={`p-3 rounded-lg border text-left transition-colors ${draft.templateId === tpl.id ? 'border-[#596B42] bg-[#596B42]/10' : 'border-zinc-200 hover:bg-zinc-50'}`}
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-zinc-900">{tpl.name}</span>

@@ -115,7 +115,7 @@ export function UnifiedInboxStudio({ api, tenantSlug }: { api: SaasApiClient; te
                 key={c.id}
                 type="button"
                 onClick={() => void loadThread(c.id)}
-                className={`w-full text-left p-3.5 hover:bg-zinc-50 transition-colors ${selectedId === c.id ? 'bg-red-50/50 border-l-2 border-[#C81E1E]' : ''}`}
+                className={`w-full text-left p-3.5 hover:bg-zinc-50 transition-colors ${selectedId === c.id ? 'bg-[#596B42]/10 border-l-2 border-[#596B42]' : ''}`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-zinc-900 truncate">{c.customer_name}</span>

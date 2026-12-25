@@ -1,52 +1,63 @@
-/* KOJI SaaS Platform — Enterprise Design System
- * Surfaces: white (#FFFFFF) & light neutral (#F7F8FA / #F1F3F5)
- * Typography: charcoal (#18181B / #3F3F46 / #71717A)
- * Accent: restrained KOJI red (#C81E1E)
+/* KOJI SaaS Platform — GLASS CHROME iOS SaaS · ARMY LEAF GREEN Design System
+ * Palette:
+ *   Army leaf green: #596B42
+ *   Deep olive:      #34432D
+ *   Forest green:    #26382B
+ *   Muted sage:      #A6B392
+ *   Soft neutral:    #DCE0DC
+ *   Graphite:        #252A25
+ *   Off-white:       #F3F5F0
  * Scoped strictly to .koji-saas-root so KOJI SPACE 3D flagship page is unaffected.
  */
 
 .koji-saas-root {
-  --ks-bg: #f7f8fa;
-  --ks-surface: #ffffff;
-  --ks-surface-alt: #f4f5f7;
-  --ks-border: #e4e4e7;
-  --ks-border-strong: #d4d4d8;
-  --ks-ink: #18181b;
-  --ks-ink-secondary: #3f3f46;
-  --ks-muted: #71717a;
-  --ks-red: #c81e1e;
-  --ks-red-hover: #a61b1b;
-  --ks-red-soft: #fef2f2;
-  --ks-red-border: #fecaca;
-  --ks-radius: 12px;
-  --ks-shadow-sm: 0 1px 2px rgba(24, 24, 27, 0.04);
-  --ks-shadow-md: 0 4px 16px rgba(24, 24, 27, 0.06);
+  --ks-bg: #f3f5f0;
+  --ks-surface: rgba(255, 255, 255, 0.88);
+  --ks-surface-solid: #ffffff;
+  --ks-surface-alt: #eaede7;
+  --ks-border: #dce0dc;
+  --ks-border-strong: #c6cdc5;
+  --ks-ink: #252a25;
+  --ks-ink-secondary: #34432d;
+  --ks-muted: #5e685c;
+  --ks-accent: #596b42;
+  --ks-accent-hover: #34432d;
+  --ks-accent-deep: #26382b;
+  --ks-sage: #a6b392;
+  --ks-accent-soft: rgba(89, 107, 66, 0.11);
+  --ks-accent-border: rgba(89, 107, 66, 0.28);
+  --ks-radius: 14px;
+  --ks-shadow-sm: 0 1px 3px rgba(38, 56, 43, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --ks-shadow-md: 0 8px 24px rgba(38, 56, 43, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
 
-  background: var(--ks-bg);
+  background: radial-gradient(circle at 12% 0%, rgba(166, 179, 146, 0.14), transparent 48%), var(--ks-bg);
   color: var(--ks-ink);
-  font-family: "Inter", "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "Inter", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
 .koji-saas-card {
   background: var(--ks-surface);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--ks-border);
   border-radius: var(--ks-radius);
   box-shadow: var(--ks-shadow-sm);
 }
 
 .koji-saas-btn-primary {
-  background: var(--ks-red);
+  background: linear-gradient(180deg, #627549 0%, #596b42 100%);
   color: #ffffff;
-  border: 1px solid var(--ks-red);
-  border-radius: 8px;
+  border: 1px solid #34432d;
+  border-radius: 10px;
   font-weight: 600;
-  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 0 1px 2px rgba(38, 56, 43, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  transition: background 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
 }
 
 .koji-saas-btn-primary:hover:not(:disabled) {
-  background: var(--ks-red-hover);
-  box-shadow: 0 2px 6px rgba(200, 30, 30, 0.2);
+  background: linear-gradient(180deg, #4b5c37 0%, #34432d 100%);
+  box-shadow: 0 3px 10px rgba(38, 56, 43, 0.22);
 }
 
 .koji-saas-btn-primary:disabled {
@@ -55,17 +66,18 @@
 }
 
 .koji-saas-btn-secondary {
-  background: var(--ks-surface);
+  background: rgba(255, 255, 255, 0.92);
   color: var(--ks-ink);
   border: 1px solid var(--ks-border-strong);
-  border-radius: 8px;
+  border-radius: 10px;
   font-weight: 500;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .koji-saas-btn-secondary:hover:not(:disabled) {
   background: var(--ks-surface-alt);
-  border-color: #a1a1aa;
+  border-color: var(--ks-sage);
 }
 
 .koji-saas-input {
@@ -73,7 +85,7 @@
   background: #ffffff;
   color: var(--ks-ink);
   border: 1px solid var(--ks-border-strong);
-  border-radius: 8px;
+  border-radius: 10px;
   padding: 0.5rem 0.75rem;
   font-size: 0.875rem;
   line-height: 1.4;
@@ -82,8 +94,8 @@
 }
 
 .koji-saas-input:focus {
-  border-color: var(--ks-ink);
-  box-shadow: 0 0 0 3px rgba(24, 24, 27, 0.08);
+  border-color: var(--ks-accent);
+  box-shadow: 0 0 0 3px rgba(89, 107, 66, 0.16);
 }
 
 .koji-saas-table {
@@ -100,7 +112,7 @@
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--ks-muted);
-  background: #fafafa;
+  background: rgba(243, 245, 240, 0.9);
   border-bottom: 1px solid var(--ks-border);
   padding: 0.625rem 0.875rem;
   white-space: nowrap;
@@ -108,13 +120,13 @@
 
 .koji-saas-table td {
   padding: 0.75rem 0.875rem;
-  border-bottom: 1px solid #f4f4f5;
+  border-bottom: 1px solid #eef0ec;
   color: var(--ks-ink-secondary);
   vertical-align: middle;
 }
 
 .koji-saas-table tbody tr:hover td {
-  background: #fafafa;
+  background: rgba(166, 179, 146, 0.08);
 }
 
 .koji-saas-badge {
