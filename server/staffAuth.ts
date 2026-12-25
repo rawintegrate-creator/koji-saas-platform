@@ -485,7 +485,7 @@ export function createStaffAuthModule(rootDir: string) {
 
     if (!isBootstrapOwnerEmail(email)) {
       res.status(403).json({
-        error: 'Hanya email Owner resmi KOJI SPACE yang dapat melakukan aktivasi password Owner.',
+        error: 'Hanya email Owner / Super Admin terdaftar yang dapat melakukan aktivasi password pertama kali.',
       });
       return;
     }
@@ -636,8 +636,12 @@ export function createStaffAuthModule(rootDir: string) {
     const accounts = await readAccounts();
     const record = accounts.find((a) => a.email === email) || externalAccountLookup?.(email) || undefined;
 
-    // Optional env-configured owner password override
-    const envOwnerPw = (process.env.OWNER_PORTAL_PASSWORD || '').trim();
+    // Optional env-configured owner password override (survives stateless container redeploys)
+    const envOwnerPw = (
+      process.env.OWNER_PORTAL_PASSWORD ||
+      (email === 'rawintegrate@gmail.com' ? process.env.SUPER_ADMIN_PASSWORD : process.env.KOJI_OWNER_PASSWORD) ||
+      ''
+    ).trim();
     if (isBootstrapOwnerEmail(email) && envOwnerPw && timingSafeCompareText(password, envOwnerPw)) {
       const now = Date.now();
       const safeOwner: SafeStaffAccount = record
@@ -671,7 +675,7 @@ export function createStaffAuthModule(rootDir: string) {
     if (!record || !verifyPassword(password, record.passwordHash)) {
       if (isBootstrapOwnerEmail(email) && !record) {
         res.status(401).json({
-          error: 'Akun Owner belum memiliki password portal. Klik "Aktivasi Password Owner" di bawah untuk mengatur password pertama kali.',
+          error: 'Akun Owner belum memiliki password tersimpan di server ini. Atur password sekarang (atau set OWNER_PORTAL_PASSWORD di Environment Dokploy agar permanen).',
           code: 'OWNER_UNCLAIMED',
         });
         return;

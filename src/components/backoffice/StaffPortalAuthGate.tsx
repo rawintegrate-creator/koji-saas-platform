@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { signOut, User } from 'firebase/auth';
 import {
   Briefcase,
@@ -88,11 +88,18 @@ export function StaffPortalAuthGate({
   const [regFirebaseUid, setRegFirebaseUid] = useState<string | undefined>(undefined);
   const [regSuccessStaff, setRegSuccessStaff] = useState<PortalStaffAccount | null>(null);
 
-  const [claimEmail, setClaimEmail] = useState('');
+  const [claimEmail, setClaimEmail] = useState(prefilledLoginEmail);
   const [claimName, setClaimName] = useState('Tenant Owner');
   const [claimPassword, setClaimPassword] = useState('');
   const [claimConfirmPassword, setClaimConfirmPassword] = useState('');
   const [showClaimPassword, setShowClaimPassword] = useState(false);
+
+  useEffect(() => {
+    if (prefilledLoginEmail) {
+      setClaimEmail(prefilledLoginEmail);
+      setLoginEmail(prefilledLoginEmail);
+    }
+  }, [prefilledLoginEmail]);
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

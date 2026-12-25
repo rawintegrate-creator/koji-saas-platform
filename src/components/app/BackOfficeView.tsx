@@ -464,6 +464,11 @@ export function BackOfficeView() {
       if (result.data.code === 'OWNER_UNCLAIMED') {
         setHasUnclaimedOwner(true);
         setPrefilledLoginEmail(email.toLowerCase());
+        setPortalAuthMode('claim-owner');
+        setAuthError(
+          'Password Owner belum tersimpan di container server ini. Silakan atur password di bawah (atau tambahkan OWNER_PORTAL_PASSWORD di Dokploy Environment agar permanen).'
+        );
+        return;
       }
       setAuthError(result.data.error || 'Email atau password tidak sesuai.');
     } catch {
