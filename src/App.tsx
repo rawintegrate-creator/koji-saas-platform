@@ -45,6 +45,8 @@ import { KojiFrontLanding } from './components/public/KojiFrontLanding';
 import { TenantPublicSite } from './components/storefront/TenantPublicSite';
 import { KojiSaasLanding } from './components/saas/KojiSaasLanding';
 import { TenantSignupPage } from './components/saas/TenantSignupPage';
+import { TenantTvDisplay } from './components/storefront/TenantTvDisplay';
+import './styles/koji-saas.css';
 
 function resolveTenantSlugFromUrl(): string | null {
   if (typeof window === 'undefined') return null;
@@ -53,6 +55,12 @@ function resolveTenantSlugFromUrl(): string | null {
   const params = new URLSearchParams(window.location.search);
   const qSlug = params.get('tenant')?.trim().toLowerCase();
   return qSlug && /^[a-z0-9-]+$/.test(qSlug) ? qSlug : null;
+}
+
+function resolveTvSlugFromUrl(): string | null {
+  if (typeof window === 'undefined') return null;
+  const m = window.location.pathname.match(/^\/tv\/([a-z0-9-]+)\/?$/i);
+  return m ? m[1].toLowerCase() : null;
 }
 
 function GuestGateModal() {
@@ -126,6 +134,9 @@ function KojiRouter() {
   const { route, customer, siteConfig, navigate } = useKoji();
   const isGuestRestricted = customer.isGuest || !customer.isAuthenticated;
   const [showFrontLanding, setShowFrontLanding] = useState(true);
+  const [pathname, setPathname] = useState(() =>
+    typeof window !== 'undefined' ? window.location.pathname : '/'
+  );
   const [showTenantSignup, setShowTenantSignup] = useState(() =>
     typeof window !== 'undefined' ? /^\/(signup|register)\/?$/i.test(window.location.pathname) : false
   );
@@ -133,12 +144,31 @@ function KojiRouter() {
   const [forceFlagship3d, setForceFlagship3d] = useState(false);
   const toggleLang = () => setLang((prev) => (prev === 'ID' ? 'EN' : 'ID'));
 
+  useEffect(() => {
+    const onPopState = () => {
+      const p = window.location.pathname;
+      setPathname(p);
+      setShowTenantSignup(/^\/(signup|register)\/?$/i.test(p));
+      if (/^\/(backoffice|back-office|super-admin|admin|login|app)\/?$/i.test(p)) {
+        navigate('back_office');
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [navigate]);
+
+  // Smart TV fullscreen digital signage mode: /tv/:slug
+  const tvSlug = resolveTvSlugFromUrl();
+  if (tvSlug) {
+    return <TenantTvDisplay slug={tvSlug} />;
+  }
+
   // Multi-tenant public storefront route: /t/:slug or /?tenant=:slug
   // KOJI SPACE ('koji-space') keeps its dedicated 3D flagship experience at /t/koji-space.
   // Root '/' now renders the RAW DIGITAL TECH — KOJI SaaS Platform Landing Page.
   const urlTenantSlug = resolveTenantSlugFromUrl();
   const isFlagshipPath = urlTenantSlug === 'koji-space' || forceFlagship3d;
-  const pathnameLower = typeof window !== 'undefined' ? window.location.pathname.toLowerCase() : '/';
+  const pathnameLower = pathname.toLowerCase();
   const isBackofficePath = /^\/(backoffice|back-office|super-admin|admin|login|app)\/?$/.test(pathnameLower);
 
   useEffect(() => {
@@ -161,10 +191,12 @@ function KojiRouter() {
       <TenantSignupPage
         onBackToLanding={() => {
           if (typeof window !== 'undefined') window.history.pushState({}, '', '/');
+          setPathname('/');
           setShowTenantSignup(false);
         }}
         onGoToLogin={() => {
           if (typeof window !== 'undefined') window.history.pushState({}, '', '/backoffice');
+          setPathname('/backoffice');
           setShowTenantSignup(false);
           navigate('back_office');
         }}
@@ -176,9 +208,9 @@ function KojiRouter() {
   }
 
   // Dedicated 100% full-page Internal Staff & Back Office Portal (strictly RBAC-gated inside BackOfficeView)
-  if (route === 'back_office') {
+  if (route === 'back_office' || isBackofficePath) {
     return (
-      <div className="min-h-[100dvh] w-full max-w-full overflow-x-clip bg-[#F3F5F0] text-[#252A25] flex flex-col">
+      <div className="min-h-[100dvh] w-full max-w-full overflow-x-clip bg-[#EEF2EC] text-[#1B281D] flex flex-col">
         <main className="flex-1 w-full">
           <BackOfficeView />
         </main>
@@ -211,18 +243,22 @@ function KojiRouter() {
           <KojiSaasLanding
             onOpenSignup={() => {
               if (typeof window !== 'undefined') window.history.pushState({}, '', '/signup');
+              setPathname('/signup');
               setShowTenantSignup(true);
             }}
             onOpenBackoffice={() => {
               if (typeof window !== 'undefined') window.history.pushState({}, '', '/backoffice');
+              setPathname('/backoffice');
               navigate('back_office');
             }}
             onOpenFlagship3d={() => {
               if (typeof window !== 'undefined') window.history.pushState({}, '', '/t/koji-space');
+              setPathname('/t/koji-space');
               setForceFlagship3d(true);
             }}
             onOpenMemberPortal={() => {
               if (typeof window !== 'undefined') window.history.pushState({}, '', '/t/koji-space');
+              setPathname('/t/koji-space');
               setShowFrontLanding(false);
               navigate('auth');
             }}
@@ -302,8 +338,8 @@ function KojiRouter() {
       {!showingFrontEntry && <MobileBottomNav />}
       <SlideDrawer />
       <QrScannerModal />
-      <GuestGateModal />
-      <MemberOnboardingModal />
+      {!(showingFrontEntry && !isFlagshipPath) && <GuestGateModal />}
+      {!(showingFrontEntry && !isFlagshipPath) && <MemberOnboardingModal />}
       {route !== 'chat' && !(showingFrontEntry && !isFlagshipPath) && (
         <LandingKnowledgeWidget
           csPhone={siteConfig.storeInfo.phone}

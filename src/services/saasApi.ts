@@ -269,6 +269,41 @@ export function createSaasApiClient(opts: {
 
     // Runtime readiness probe
     systemReady: () => request<any>('/api/ready'),
+
+    // Content Calendar & Campaign Planner
+    marketingCalendar: (params?: { month?: string; channel?: string; status?: string }) => {
+      const qs = new URLSearchParams();
+      if (params?.month) qs.set('month', params.month);
+      if (params?.channel) qs.set('channel', params.channel);
+      if (params?.status) qs.set('status', params.status);
+      const q = qs.toString();
+      return request<{ items: any[] }>(`/api/marketing/calendar${q ? `?${q}` : ''}`);
+    },
+    createCalendarItem: (body: any) =>
+      request<{ item: any }>('/api/marketing/calendar', { method: 'POST', body: JSON.stringify(body) }),
+    updateCalendarItem: (id: string, body: any) =>
+      request<{ item: any }>(`/api/marketing/calendar/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      }),
+    deleteCalendarItem: (id: string) =>
+      request<{ ok: boolean }>(`/api/marketing/calendar/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+    // Smart TV Digital Signage
+    tvConfig: () => request<{ config: any }>('/api/tv/config'),
+    updateTvConfig: (body: any) =>
+      request<any>('/api/tv/config', { method: 'PUT', body: JSON.stringify(body) }),
+
+    // In-Store Music & Ambience Player
+    musicLibrary: () => request<{ playlists: any[]; tracks: any[] }>('/api/music/library'),
+    createMusicPlaylist: (body: any) =>
+      request<{ playlist: any }>('/api/music/playlists', { method: 'POST', body: JSON.stringify(body) }),
+    deleteMusicPlaylist: (id: string) =>
+      request<{ ok: boolean }>(`/api/music/playlists/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    createMusicTrack: (body: any) =>
+      request<{ track: any }>('/api/music/tracks', { method: 'POST', body: JSON.stringify(body) }),
+    deleteMusicTrack: (id: string) =>
+      request<{ ok: boolean }>(`/api/music/tracks/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   };
 }
 

@@ -2,15 +2,18 @@ import React from 'react';
 import {
   ArrowRight,
   BarChart3,
+  Calendar,
   ChefHat,
   Globe,
   Layers,
   Lock,
   MessageSquare,
+  Music,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
   Store,
+  Tv,
   Users,
 } from 'lucide-react';
 
@@ -58,9 +61,24 @@ const MODULES = [
     desc: 'Provisioning tenant, lifecycle aktivasi, paket langganan, invoice, audit trail, support access berizin, dan monitoring kesehatan.',
   },
   {
+    icon: Calendar,
+    title: 'Content Calendar & Campaign',
+    desc: 'Jadwal konten Instagram Feed/Reels/Story, TikTok, WhatsApp Broadcast, dan campaign promo outlet dalam satu kalender visual.',
+  },
+  {
+    icon: Tv,
+    title: 'Smart TV Digital Signage',
+    desc: 'Layar TV outlet 16:9 fullscreen (/tv/:slug) untuk menu board, antrean order live dari KDS, QR order, dan promo berjalan.',
+  },
+  {
+    icon: Music,
+    title: 'RAW SONIC In-Store Audio',
+    desc: 'Pemutar musik bawaan Back Office tanpa langganan aplikasi musik eksternal — soundscape kafe bebas royalti & URL stream MP3/radio.',
+  },
+  {
     icon: Lock,
-    title: 'Security & MFA',
-    desc: 'Sesi aman, TOTP MFA dengan proteksi replay, recovery codes sekali pakai, rate limiting, dan arsitektur PostgreSQL 16 RLS.',
+    title: 'Security, HR Payroll & MFA',
+    desc: 'Manajemen staf fleksibel per cabang, absensi otomatis ke payroll, TOTP MFA anti-replay, dan isolasi data multi-tenant.',
   },
 ];
 
@@ -98,24 +116,18 @@ export function KojiSaasLanding({
   onOpenMemberPortal,
 }: KojiSaasLandingProps) {
   return (
-    <div
-      className="min-h-screen w-full text-[#252A25] antialiased"
-      style={{
-        background:
-          'radial-gradient(circle at 12% 8%, rgba(166,179,146,0.28), transparent 42%), radial-gradient(circle at 88% 12%, rgba(89,107,66,0.16), transparent 38%), #F3F5F0',
-      }}
-    >
-      {/* Glass Chrome Top Bar */}
-      <header className="sticky top-0 z-40 border-b border-[#DCE0DC]/90 bg-[#F3F5F0]/80 backdrop-blur-xl">
+    <div className="koji-saas-root min-h-screen w-full text-[#1B281D] antialiased">
+      {/* Liquid Glass Chrome Top Bar */}
+      <header className="sticky top-0 z-40 border-b border-white/70 bg-white/55 backdrop-blur-2xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#596B42] to-[#26382B] text-white shadow-sm">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#596B42] to-[#1A3A24] text-white shadow-sm">
               <Layers className="h-5 w-5" />
             </div>
             <div className="leading-tight">
               <div className="flex items-center gap-2">
-                <span className="text-sm font-extrabold tracking-tight text-[#26382B]">KOJI SaaS</span>
-                <span className="rounded-full border border-[#A6B392]/60 bg-white/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#34432D]">
+                <span className="text-sm font-extrabold tracking-tight text-[#1A3A24]">KOJI SaaS</span>
+                <span className="rounded-full border border-white bg-white/80 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#34432D]">
                   Platform
                 </span>
               </div>
@@ -123,14 +135,14 @@ export function KojiSaasLanding({
             </div>
           </div>
 
-          <nav className="hidden items-center gap-6 text-xs font-semibold text-[#34432D] md:flex">
-            <a href="#modules" className="transition hover:text-[#26382B]">
+          <nav className="hidden items-center gap-6 text-xs font-semibold text-[#2E3F30] md:flex">
+            <a href="#modules" className="transition hover:text-[#1A3A24]">
               Modul
             </a>
-            <a href="#tenants" className="transition hover:text-[#26382B]">
+            <a href="#tenants" className="transition hover:text-[#1A3A24]">
               Flagship Tenant
             </a>
-            <a href="#pricing" className="transition hover:text-[#26382B]">
+            <a href="#pricing" className="transition hover:text-[#1A3A24]">
               Paket
             </a>
           </nav>
@@ -139,16 +151,16 @@ export function KojiSaasLanding({
             <button
               type="button"
               onClick={onOpenBackoffice}
-              className="hidden items-center gap-1.5 rounded-full border border-[#DCE0DC] bg-white/80 px-3.5 py-2 text-xs font-semibold text-[#34432D] shadow-xs transition hover:border-[#A6B392] hover:bg-white sm:inline-flex"
+              className="koji-saas-btn-secondary px-4 py-2 text-xs"
             >
-              <span>Masuk</span>
+              Masuk
             </button>
             <button
               type="button"
               onClick={onOpenSignup}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#1E3D28] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#142B1C]"
+              className="koji-saas-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs"
             >
-              <span>Daftar Bisnis Gratis</span>
+              <span>Daftar Gratis</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -156,29 +168,29 @@ export function KojiSaasLanding({
       </header>
 
       {/* Hero Section */}
-      <main className="mx-auto max-w-7xl px-4 pb-20 pt-12 sm:px-6 sm:pt-16 lg:px-8">
+      <main className="mx-auto max-w-7xl px-4 pb-20 pt-10 sm:px-6 sm:pt-14 lg:px-8">
         <section className="grid items-center gap-10 lg:grid-cols-12">
           <div className="space-y-6 lg:col-span-7">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#A6B392]/70 bg-white/75 px-3 py-1 text-[11px] font-semibold text-[#34432D] backdrop-blur-md">
+            <div className="koji-glass-pill inline-flex items-center gap-2 px-3.5 py-1.5 text-[11px] font-bold text-[#1A3A24]">
               <Sparkles className="h-3.5 w-3.5 text-[#596B42]" />
               <span>F&amp;B &amp; Hospitality Multi-Tenant Operating System</span>
             </div>
 
-            <h1 className="text-4xl font-extrabold tracking-tight text-[#26382B] sm:text-5xl lg:text-[54px] lg:leading-[1.06]">
+            <h1 className="text-4xl font-extrabold tracking-tight text-[#16281B] sm:text-5xl lg:text-[54px] lg:leading-[1.08]">
               Satu platform SaaS untuk mengelola seluruh bisnis F&amp;B Anda.
             </h1>
 
-            <p className="max-w-2xl text-base leading-relaxed text-[#252A25]/80 sm:text-lg">
-              <strong>RAW DIGITAL TECH</strong> membangun <strong>KOJI</strong> sebagai sistem operasi bisnis multi-tenant:
-              Super Admin, Back Office tenant, POS, KDS, Inventory &amp; Recipe BOM, Native Commerce, Website Builder standar,
-              Finance double-entry, Unified Inbox, dan AI dalam satu arsitektur terisolasi.
+            <p className="max-w-2xl text-[15px] leading-relaxed text-[#2E3F30] sm:text-base">
+              <strong className="text-[#16281B]">RAW DIGITAL TECH</strong> membangun <strong className="text-[#16281B]">KOJI</strong> sebagai sistem operasi bisnis multi-tenant:
+              Super Admin, Back Office Liquid Glass, POS, KDS, Inventory &amp; Recipe BOM, Native Commerce, Website Builder,
+              Finance double-entry, HR Payroll, Content Calendar, Smart TV Display, dan <strong className="text-[#16281B]">RAW SONIC</strong> In-Store Music.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <button
                 type="button"
                 onClick={onOpenSignup}
-                className="inline-flex items-center gap-2 rounded-2xl bg-[#1E3D28] px-6 py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-[#142B1C]"
+                className="koji-saas-btn-primary inline-flex items-center gap-2 px-6 py-3.5 text-sm font-bold"
               >
                 <span>Daftar Bisnis Sekarang (Trial 14 Hari)</span>
                 <ArrowRight className="h-4 w-4" />
@@ -186,7 +198,7 @@ export function KojiSaasLanding({
               <button
                 type="button"
                 onClick={onOpenBackoffice}
-                className="inline-flex items-center gap-2 rounded-2xl border border-[#A6B392]/80 bg-white/80 px-5 py-3.5 text-sm font-semibold text-[#34432D] backdrop-blur-md transition hover:bg-white"
+                className="koji-saas-btn-secondary inline-flex items-center gap-2 px-5 py-3.5 text-sm font-semibold"
               >
                 <span>Masuk Back Office</span>
               </button>
@@ -196,32 +208,32 @@ export function KojiSaasLanding({
                   e.preventDefault();
                   onOpenFlagship3d();
                 }}
-                className="inline-flex items-center gap-2 rounded-2xl border border-[#DCE0DC] bg-white/65 px-4 py-3.5 text-sm font-semibold text-[#34432D] backdrop-blur-md transition hover:bg-white"
+                className="koji-glass-pill inline-flex items-center gap-2 px-4 py-3 text-xs font-bold text-[#1A3A24] transition hover:bg-white"
               >
                 <Store className="h-4 w-4 text-[#596B42]" />
-                <span>Demo: KOJI SPACE</span>
+                <span>Demo: KOJI SPACE 3D</span>
               </a>
             </div>
 
             <div className="grid max-w-xl grid-cols-3 gap-3 pt-2">
-              <div className="rounded-2xl border border-[#DCE0DC] bg-white/70 p-3.5 backdrop-blur-md">
-                <p className="text-lg font-extrabold text-[#26382B]">Multi-Tenant</p>
-                <p className="text-[11px] font-medium text-[#596B42]">Isolasi per bisnis &amp; cabang</p>
+              <div className="koji-saas-card p-3.5">
+                <p className="text-base sm:text-lg font-extrabold text-[#16281B]">Multi-Tenant</p>
+                <p className="text-[11px] font-medium text-[#5A6A5C] mt-0.5">Isolasi bisnis &amp; cabang</p>
               </div>
-              <div className="rounded-2xl border border-[#DCE0DC] bg-white/70 p-3.5 backdrop-blur-md">
-                <p className="text-lg font-extrabold text-[#26382B]">9 Template</p>
-                <p className="text-[11px] font-medium text-[#596B42]">Website Builder non-3D</p>
+              <div className="koji-saas-card p-3.5">
+                <p className="text-base sm:text-lg font-extrabold text-[#16281B]">9 Template</p>
+                <p className="text-[11px] font-medium text-[#5A6A5C] mt-0.5">Website Builder &amp; TV</p>
               </div>
-              <div className="rounded-2xl border border-[#DCE0DC] bg-white/70 p-3.5 backdrop-blur-md">
-                <p className="text-lg font-extrabold text-[#26382B]">Native</p>
-                <p className="text-[11px] font-medium text-[#596B42]">Commerce &amp; Double-Entry</p>
+              <div className="koji-saas-card p-3.5">
+                <p className="text-base sm:text-lg font-extrabold text-[#16281B]">All-in-One</p>
+                <p className="text-[11px] font-medium text-[#5A6A5C] mt-0.5">POS, GL &amp; RAW SONIC</p>
               </div>
             </div>
           </div>
 
           {/* Hierarchy Architecture Card */}
           <div className="lg:col-span-5">
-            <div className="rounded-3xl border border-white/80 bg-white/75 p-6 shadow-[0_20px_50px_-24px_rgba(38,56,43,0.28)] backdrop-blur-xl">
+            <div className="koji-saas-card p-6">
               <div className="mb-4 flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-[#596B42]">
                   Arsitektur Platform
@@ -286,13 +298,13 @@ export function KojiSaasLanding({
             {MODULES.map(({ icon: Icon, title, desc }) => (
               <div
                 key={title}
-                className="rounded-2xl border border-[#DCE0DC] bg-white/75 p-5 shadow-xs backdrop-blur-md transition hover:border-[#A6B392] hover:bg-white"
+                className="koji-saas-card p-5 transition hover:-translate-y-0.5"
               >
-                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-[#596B42]/12 text-[#34432D]">
+                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-[#596B42]/15 text-[#1A3A24]">
                   <Icon className="h-5 w-5" />
                 </div>
-                <h3 className="text-sm font-bold text-[#26382B]">{title}</h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-[#252A25]/75">{desc}</p>
+                <h3 className="text-sm font-bold text-[#16281B]">{title}</h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#2E3F30]">{desc}</p>
               </div>
             ))}
           </div>
@@ -351,10 +363,8 @@ export function KojiSaasLanding({
             {PLANS.map((plan) => (
               <div
                 key={plan.name}
-                className={`flex flex-col justify-between rounded-3xl border p-6 backdrop-blur-md ${
-                  plan.highlight
-                    ? 'border-[#34432D] bg-white shadow-[0_18px_40px_-20px_rgba(38,56,43,0.3)]'
-                    : 'border-[#DCE0DC] bg-white/75'
+                className={`koji-saas-card flex flex-col justify-between p-6 ${
+                  plan.highlight ? 'ring-2 ring-[#1A3A24]/30' : ''
                 }`}
               >
                 <div>
@@ -384,10 +394,8 @@ export function KojiSaasLanding({
                 <button
                   type="button"
                   onClick={onOpenSignup}
-                  className={`mt-6 w-full rounded-2xl px-4 py-2.5 text-xs font-bold transition ${
-                    plan.highlight
-                      ? 'bg-[#1E3D28] text-white hover:bg-[#142B1C]'
-                      : 'border border-[#DCE0DC] bg-[#F3F5F0] text-[#34432D] hover:border-[#596B42]'
+                  className={`mt-6 w-full px-4 py-2.5 text-xs font-bold ${
+                    plan.highlight ? 'koji-saas-btn-primary' : 'koji-saas-btn-secondary'
                   }`}
                 >
                   Daftar Trial 14 Hari

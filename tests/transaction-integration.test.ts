@@ -323,4 +323,62 @@ describe('End-to-End Transaction Integration (Outbox, Commerce→KDS, POS→Fina
     assert.equal(bProds.status, 200);
     assert.equal(bProds.json.products.some((p: any) => p.title === 'Matcha Cloud Latte'), false);
   });
+
+  it('16. Content Calendar, TV Display (/api/public/tv/:slug) & In-Store Music Player CRUD + tenant isolation', async () => {
+    // Content Calendar CRUD & cross-tenant isolation
+    const calCreate = await call(base, 'POST', '/api/marketing/calendar', {
+      token: 'a_owner',
+      tenantId: tenantAId,
+      body: {
+        title: 'IG Reels Matcha Launch',
+        channel: 'instagram_reels',
+        scheduledDate: '2026-12-28',
+        status: 'scheduled',
+        caption: 'Try our new matcha!',
+      },
+    });
+    assert.equal(calCreate.status, 201);
+    const calId = calCreate.json.item.id;
+
+    const calB = await call(base, 'GET', '/api/marketing/calendar', { token: 'b_owner', tenantId: tenantBId });
+    assert.equal(calB.status, 200);
+    assert.equal(calB.json.items.some((i: any) => i.id === calId), false);
+
+    // TV Display config & public feed
+    const tvPut = await call(base, 'PUT', '/api/tv/config', {
+      token: 'a_owner',
+      tenantId: tenantAId,
+      body: { mode: 'split_promo', theme: 'dark_forest', headline: 'Tx A Live TV', showQr: true },
+    });
+    assert.equal(tvPut.status, 200);
+    const tvPub = await call(base, 'GET', '/api/public/tv/tx-cafe-a');
+    assert.equal(tvPub.status, 200);
+    assert.equal(tvPub.json.config.headline, 'Tx A Live TV');
+
+    // In-Store Music Player auto-seed + playlist & track CRUD + isolation
+    const libA = await call(base, 'GET', '/api/music/library', { token: 'a_owner', tenantId: tenantAId });
+    assert.equal(libA.status, 200);
+    assert.ok(libA.json.playlists.length >= 3);
+    const plId = libA.json.playlists[0].id;
+
+    const trAdd = await call(base, 'POST', '/api/music/tracks', {
+      token: 'a_owner',
+      tenantId: tenantAId,
+      body: {
+        playlistId: plId,
+        title: 'Custom Acoustic Stream',
+        sourceType: 'stream_url',
+        audioUrl: 'https://example.com/audio/cafe.mp3',
+      },
+    });
+    assert.equal(trAdd.status, 201);
+
+    // Tenant B cannot add track into Tenant A playlist
+    const crossTr = await call(base, 'POST', '/api/music/tracks', {
+      token: 'b_owner',
+      tenantId: tenantBId,
+      body: { playlistId: plId, title: 'Hijack', sourceType: 'ambient_synth', synthPreset: 'lofi_cafe' },
+    });
+    assert.equal(crossTr.status, 404);
+  });
 });

@@ -4,6 +4,7 @@ import {
   BarChart3,
   BedDouble,
   Bell,
+  Calendar,
   CalendarClock,
   ChefHat,
   ChevronDown,
@@ -19,9 +20,12 @@ import {
   Menu,
   MessageSquare,
   MonitorCheck,
+  Music,
   Package,
   PanelLeftClose,
   PanelLeftOpen,
+  Pause,
+  Play,
   RefreshCw,
   Search,
   Settings,
@@ -31,6 +35,7 @@ import {
   Store,
   TrendingUp,
   Truck,
+  Tv,
   Users,
   Wallet,
   X,
@@ -48,6 +53,10 @@ import { HospitalityStudio } from '../hospitality/HospitalityStudio';
 import { SettingsSecurityPanel, SubscriptionBillingPanel } from './BillingAndSettingsPanels';
 import { BiCrmAutomationStudio, FinanceLedgerStudio } from './FinanceBiAutomationPanel';
 import { TransactionEngineStudio } from './TransactionEngineStudio';
+import { ContentCalendarStudio } from './ContentCalendarStudio';
+import { TvDisplayStudio } from './TvDisplayStudio';
+import { StoreMusicPlayerStudio } from './StoreMusicPlayerStudio';
+import { storeMusicEngine, type PlayerState } from '../../services/ambientAudioEngine';
 
 export type SaasModuleId =
   | 'dashboard'
@@ -69,6 +78,9 @@ export type SaasModuleId =
   | 'operations'
   | 'inbox'
   | 'bi_automations'
+  | 'content_calendar'
+  | 'tv_display'
+  | 'music_player'
   | 'ai'
   | 'hospitality'
   | 'billing'
@@ -118,6 +130,9 @@ export function KojiSaasShell({
   const [activeTenantId, setActiveTenantId] = useState<string | null>(null);
   const [activeBranchId, setActiveBranchId] = useState<string | null>(null);
   const [unreadBadge, setUnreadBadge] = useState(0);
+  const [musicState, setMusicState] = useState<PlayerState>(storeMusicEngine.getState());
+
+  useEffect(() => storeMusicEngine.subscribe(setMusicState), []);
 
   const api = useMemo(
     () =>
@@ -208,14 +223,19 @@ export function KojiSaasShell({
           { id: 'ops_procurement', label: 'Procurement', icon: Truck },
           { id: 'finance_ledger', label: 'Finance', icon: Landmark },
           { id: 'ops_attendance', label: 'HR & Shifts', icon: CalendarClock },
+          { id: 'ops_payroll', label: 'Payroll & Tim', icon: ClipboardCheck },
           { id: 'bi_automations', label: 'CRM & Automations', icon: Users },
+          { id: 'content_calendar', label: 'Content Calendar', icon: Calendar },
+          { id: 'tv_display', label: 'TV Display', icon: Tv },
+          { id: 'music_player', label: 'RAW SONIC', icon: Music, badge: musicState.playing ? 'ON' : undefined },
           { id: 'inbox', label: 'Inbox', icon: MessageSquare, badge: unreadBadge > 0 ? unreadBadge : undefined },
           { id: 'ai', label: 'AI Assistant', icon: Sparkles },
           { id: 'ops_reports', label: 'Analytics', icon: BarChart3 },
           { id: 'hospitality', label: 'Hospitality', icon: BedDouble },
-          { id: 'ops_floor', label: 'Floor & Menu', icon: MapPin },
-          { id: 'ops_cashbook', label: 'Cashbook & Payroll', icon: Wallet },
-          { id: 'settings', label: 'Settings', icon: Settings },
+          { id: 'ops_floor', label: 'Floor & Tables', icon: MapPin },
+          { id: 'ops_menu', label: 'Menu & Harga', icon: Coffee },
+          { id: 'ops_cashbook', label: 'Cashbook', icon: Wallet },
+          { id: 'settings', label: 'Team & Settings', icon: Settings },
           ...(isPlatform ? [{ id: 'super_admin' as SaasModuleId, label: 'Super Admin', icon: ShieldCheck, badge: 'RDT' }] : []),
         ];
 
@@ -561,6 +581,9 @@ export function KojiSaasShell({
           )}
           {moduleId === 'inbox' && <UnifiedInboxStudio api={api} tenantSlug={activeTenant.slug} />}
           {moduleId === 'bi_automations' && <BiCrmAutomationStudio api={api} tenantSlug={activeTenant.slug} />}
+          {moduleId === 'content_calendar' && <ContentCalendarStudio api={api} tenantSlug={activeTenant.slug} />}
+          {moduleId === 'tv_display' && <TvDisplayStudio api={api} tenantSlug={activeTenant.slug} />}
+          {moduleId === 'music_player' && <StoreMusicPlayerStudio api={api} tenantSlug={activeTenant.slug} />}
           {moduleId === 'ai' && <KojiAiStudio api={api} tenantSlug={activeTenant.slug} />}
           {moduleId === 'hospitality' && <HospitalityStudio api={api} tenantSlug={activeTenant.slug} />}
           {moduleId === 'billing' && <SubscriptionBillingPanel api={api} tenantSlug={activeTenant.slug} />}
@@ -568,16 +591,41 @@ export function KojiSaasShell({
         </main>
       </div>
 
-      {/* Floating Bottom-Right Quick AI / Inbox Glass Bubble (matches mockup) */}
+      {/* Persistent Floating In-Store Music Mini-Player + AI Bubble */}
       {hasTenantWorkspace && (
-        <button
-          type="button"
-          onClick={() => setModuleId('ai')}
-          title="Open KOJI AI Assistant"
-          className="fixed bottom-5 right-5 z-30 w-12 h-12 rounded-full bg-[#1A3A24] text-white shadow-[0_12px_28px_-6px_rgba(26,58,36,0.6)] border border-white/30 flex items-center justify-center hover:scale-105 transition"
-        >
-          <MessageSquare className="w-5 h-5" />
-        </button>
+        <div className="fixed bottom-5 right-5 z-30 flex items-center gap-2.5">
+          {musicState.track && (
+            <div className="koji-glass-pill pl-3 pr-2 py-1.5 flex items-center gap-2.5 shadow-lg max-w-[260px]">
+              <button
+                type="button"
+                onClick={() => setModuleId('music_player')}
+                className="flex items-center gap-2 min-w-0 text-left"
+              >
+                <Music className={`w-3.5 h-3.5 text-[#1A3A24] shrink-0 ${musicState.playing ? 'animate-pulse' : ''}`} />
+                <div className="min-w-0">
+                  <div className="text-[9px] font-extrabold uppercase tracking-wider text-[#596B42] leading-none">RAW SONIC</div>
+                  <div className="text-[11px] font-bold text-[#16281B] truncate leading-tight">{musicState.track.title}</div>
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => storeMusicEngine.toggle()}
+                className="w-7 h-7 rounded-full bg-[#1A3A24] text-white flex items-center justify-center shrink-0"
+                aria-label="Toggle store music"
+              >
+                {musicState.playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 ml-0.5" />}
+              </button>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => setModuleId('ai')}
+            title="Open KOJI AI Assistant"
+            className="w-12 h-12 rounded-full bg-[#1A3A24] text-white shadow-[0_12px_28px_-6px_rgba(26,58,36,0.6)] border border-white/30 flex items-center justify-center hover:scale-105 transition"
+          >
+            <MessageSquare className="w-5 h-5" />
+          </button>
+        </div>
       )}
 
       {/* Cmd+K Search Palette */}

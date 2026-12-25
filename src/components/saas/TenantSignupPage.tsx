@@ -66,15 +66,13 @@ export function TenantSignupPage({
       }
 
       // Auto-login immediately (sets HttpOnly session cookie) into the newly provisioned tenant Back Office
-      try {
-        await loginWithStaffEmail(form.ownerEmail.trim().toLowerCase(), form.password);
-        setSuccessInfo({ tenantName: regData.tenant?.name || form.businessName, slug: regData.tenant?.slug || form.slug });
+      const loginRes = await loginWithStaffEmail(form.ownerEmail.trim().toLowerCase(), form.password);
+      setSuccessInfo({ tenantName: regData.tenant?.name || form.businessName, slug: regData.tenant?.slug || form.slug });
+      if (loginRes.ok) {
         setTimeout(() => {
           onRegisteredAndLoggedIn();
-        }, 700);
-        return;
-      } catch {
-        setSuccessInfo({ tenantName: regData.tenant?.name || form.businessName, slug: regData.tenant?.slug || form.slug });
+        }, 650);
+      } else {
         setTimeout(() => onGoToLogin(), 900);
       }
     } catch (err) {

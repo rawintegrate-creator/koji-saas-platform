@@ -21,10 +21,10 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'KOJI SPACE — My Koji',
-          short_name: 'My Koji',
+          name: 'KOJI SaaS — RAW DIGITAL TECH',
+          short_name: 'KOJI SaaS',
           description:
-            'Take your Pleasure in your Leisure — Pesan kopi Single-Origin, Streak Mingguan & Group Order di KOJI SPACE Griya Shanta, Blk. K No. 360, Malang.',
+            'KOJI SaaS Platform by RAW DIGITAL TECH — Multi-Tenant F&B & Hospitality Operating System.',
           start_url: '/',
           scope: '/',
           display: 'standalone',
@@ -94,7 +94,7 @@ export default defineConfig(() => {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,woff2}'],
           maximumFileSizeToCacheInBytes: 15 * 1024 * 1024,
           navigateFallback: 'index.html',
-          navigateFallbackDenylist: [/^\/api\//],
+          navigateFallbackDenylist: [/^\/api\//, /^\/files\//],
           // Force the new service worker to activate immediately and take
           // control of open tabs so visitors get the latest bundle on their
           // next load instead of a stale precached one.

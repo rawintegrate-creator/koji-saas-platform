@@ -104,7 +104,7 @@ interface ActiveQrisPayment {
   paymentRef?: string;
 }
 
-const GUEST_ALLOWED_ROUTES: AppRoute[] = ['auth', 'home', 'landing', 'wifi'];
+const GUEST_ALLOWED_ROUTES: AppRoute[] = ['auth', 'home', 'landing', 'wifi', 'back_office'];
 
 const FEATURE_LABELS: Partial<Record<AppRoute, string>> = {
   catalog: 'Pemesanan & Menu Member',
@@ -128,7 +128,15 @@ const FEATURE_LABELS: Partial<Record<AppRoute, string>> = {
 function detectInternalPortalEntry(): boolean {
   if (typeof window === 'undefined') return false;
   const path = window.location.pathname.toLowerCase().replace(/\/+$/, '');
-  if (path === '/staff' || path === '/admin' || path === '/backoffice' || path === '/back-office') {
+  if (
+    path === '/staff' ||
+    path === '/admin' ||
+    path === '/super-admin' ||
+    path === '/backoffice' ||
+    path === '/back-office' ||
+    path === '/login' ||
+    path === '/app'
+  ) {
     return true;
   }
   const params = new URLSearchParams(window.location.search);

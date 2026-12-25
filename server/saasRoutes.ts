@@ -13,6 +13,7 @@ import { registerPaymentGatewayRoutes } from './paymentGateway';
 import { registerReferenceAdaptationRoutes } from './referenceAdaptations';
 import { registerTransactionHubRoutes } from './transactionHub';
 import { registerTotpMfaRoutes } from './totpMfa';
+import { registerTenantStudioRoutes } from './tenantStudioRoutes';
 import { createS3StorageAdapter, resolveS3ConfigFromEnv } from './s3StorageAdapter';
 import { createLocalFsAdapter, registerTenantStorageRoutes } from './tenantStorage';
 import path from 'node:path';
@@ -76,6 +77,9 @@ export function mountSaasPlatform(
   app.use('/api/kds', saasLimiter);
   app.use('/api/pos', saasLimiter);
   app.use('/api/recipes', saasLimiter);
+  app.use('/api/marketing', saasLimiter);
+  app.use('/api/tv', saasLimiter);
+  app.use('/api/music', saasLimiter);
 
   const publicCheckoutLimiter = createRateLimiter({ windowMs: 60_000, max: 30, name: 'public_checkout' });
   app.use('/api/public/sites/:slug/checkout', publicCheckoutLimiter);
@@ -93,6 +97,7 @@ export function mountSaasPlatform(
   registerReferenceAdaptationRoutes(app, saasDb, ctx);
   registerTransactionHubRoutes(app, saasDb, ctx);
   registerTotpMfaRoutes(app, saasDb, ctx);
+  registerTenantStudioRoutes(app, saasDb, ctx);
   const s3Cfg = resolveS3ConfigFromEnv();
   const storageAdapter = s3Cfg
     ? createS3StorageAdapter(s3Cfg)
