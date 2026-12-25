@@ -7,6 +7,7 @@ import {
   ChevronRight,
   ClipboardCheck,
   Coffee,
+  Cpu,
   CreditCard,
   Globe,
   Landmark,
@@ -41,12 +42,14 @@ import { KojiAiStudio } from '../ai/KojiAiStudio';
 import { HospitalityStudio } from '../hospitality/HospitalityStudio';
 import { SettingsSecurityPanel, SubscriptionBillingPanel } from './BillingAndSettingsPanels';
 import { BiCrmAutomationStudio, FinanceLedgerStudio } from './FinanceBiAutomationPanel';
+import { TransactionEngineStudio } from './TransactionEngineStudio';
 
 export type SaasModuleId =
   | 'dashboard'
   | 'super_admin'
   | 'website'
   | 'commerce'
+  | 'tx_engine'
   | 'finance_ledger'
   | 'ops_pos'
   | 'ops_kds'
@@ -202,6 +205,7 @@ export function KojiSaasShell({
           {
             label: 'POS & Kitchen',
             items: [
+              { id: 'tx_engine', label: 'Transaction Engine', icon: Cpu, badge: 'LIVE' },
               { id: 'ops_pos', label: 'Kasir / POS', icon: MonitorCheck },
               { id: 'ops_kds', label: 'Dapur & Bar (KDS)', icon: ChefHat },
               { id: 'ops_floor', label: 'Denah Meja', icon: MapPin },
@@ -344,16 +348,16 @@ export function KojiSaasShell({
 
   return (
     <div className="koji-saas-root min-h-[100dvh] flex">
-      {/* Desktop & Tablet Sidebar */}
-      <aside className={`hidden md:flex flex-col bg-white border-r border-zinc-200 shrink-0 transition-all ${collapsed ? 'w-[64px]' : 'w-[232px]'}`}>
+      {/* Desktop & Tablet Sidebar (Glass Chrome) */}
+      <aside className={`hidden md:flex flex-col bg-white/80 backdrop-blur-xl border-r border-[#DCE0DC] shrink-0 transition-all shadow-[1px_0_0_rgba(255,255,255,0.8)] ${collapsed ? 'w-[64px]' : 'w-[238px]'}`}>
         {sidebarContent}
       </aside>
 
       {/* Mobile Drawer */}
       {mobileNavOpen && (
         <div className="fixed inset-0 z-50 md:hidden flex">
-          <div className="fixed inset-0 bg-zinc-900/40 backdrop-blur-[1px]" onClick={() => setMobileNavOpen(false)} />
-          <aside className="relative z-10 w-[260px] max-w-[85vw] bg-white h-full shadow-xl border-r border-zinc-200">
+          <div className="fixed inset-0 bg-[#26382B]/40 backdrop-blur-[2px]" onClick={() => setMobileNavOpen(false)} />
+          <aside className="relative z-10 w-[264px] max-w-[85vw] bg-white/95 backdrop-blur-xl h-full shadow-2xl border-r border-[#DCE0DC]">
             {sidebarContent}
           </aside>
         </div>
@@ -361,8 +365,8 @@ export function KojiSaasShell({
 
       {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Topbar */}
-        <header className="h-14 bg-white border-b border-zinc-200 px-3 sm:px-6 flex items-center justify-between gap-3 sticky top-0 z-20">
+        {/* Topbar (Glass Chrome iOS) */}
+        <header className="h-14 bg-white/75 backdrop-blur-xl border-b border-[#DCE0DC] px-3 sm:px-6 flex items-center justify-between gap-3 sticky top-0 z-20 shadow-[0_1px_0_rgba(255,255,255,0.85)]">
           <div className="flex items-center gap-2.5 min-w-0">
             <button type="button" onClick={() => setMobileNavOpen(true)} className="md:hidden p-1.5 rounded-lg hover:bg-zinc-100" aria-label="Open menu">
               <Menu className="w-5 h-5 text-zinc-700" />
@@ -454,6 +458,13 @@ export function KojiSaasShell({
           )}
           {moduleId === 'commerce' && (
             <CommerceStudio api={api} tenantSlug={activeTenant.slug} />
+          )}
+          {moduleId === 'tx_engine' && (
+            <TransactionEngineStudio
+              api={api}
+              tenantSlug={activeTenant.slug}
+              activeBranchId={activeBranchId}
+            />
           )}
           {moduleId === 'finance_ledger' && (
             <FinanceLedgerStudio api={api} tenantSlug={activeTenant.slug} />

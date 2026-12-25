@@ -287,4 +287,40 @@ describe('End-to-End Transaction Integration (Outbox, Commerce→KDS, POS→Fina
     const replayRun = processOutboxEvent(mounted.saasDb, failEvt.eventId);
     assert.equal(replayRun.deliveries[0].status, 'skipped_already_delivered');
   });
+
+  it('15. Unified Catalog Sync: POST /api/commerce/sync-menu syncs idempotently & isolates tenants', async () => {
+    const sync1 = await call(base, 'POST', '/api/commerce/sync-menu', {
+      token: 'a_owner',
+      tenantId: tenantAId,
+      body: {
+        items: [
+          { id: 'menu-1', name: 'Matcha Cloud Latte', category: 'Signature', price: 38000 },
+          { id: 'menu-2', name: 'Croissant Butter', category: 'Pastry', price: 29000 },
+        ],
+      },
+    });
+    assert.equal(sync1.status, 200);
+    assert.equal(sync1.json.synced, 2);
+    assert.equal(sync1.json.updated, 0);
+
+    // Second sync updates cleanly without duplicates
+    const sync2 = await call(base, 'POST', '/api/commerce/sync-menu', {
+      token: 'a_owner',
+      tenantId: tenantAId,
+      body: {
+        items: [{ id: 'menu-1', name: 'Matcha Cloud Latte', category: 'Signature', price: 40000 }],
+      },
+    });
+    assert.equal(sync2.status, 200);
+    assert.equal(sync2.json.synced, 0);
+    assert.equal(sync2.json.updated, 1);
+
+    // Tenant B MUST NOT see Tenant A synced menu products
+    const bProds = await call(base, 'GET', '/api/commerce/products', {
+      token: 'b_owner',
+      tenantId: tenantBId,
+    });
+    assert.equal(bProds.status, 200);
+    assert.equal(bProds.json.products.some((p: any) => p.title === 'Matcha Cloud Latte'), false);
+  });
 });

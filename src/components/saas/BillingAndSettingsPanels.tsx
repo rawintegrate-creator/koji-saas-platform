@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Building2, CreditCard, Globe, ShieldCheck, Users } from 'lucide-react';
+import { Building2, CheckCircle2, CircleAlert, CreditCard, Globe, KeyRound, Lock, RefreshCw, ShieldCheck, Users } from 'lucide-react';
+import QRCode from 'qrcode';
 import { formatIdrCompact, type SaasApiClient } from '../../services/saasApi';
 
 export function SubscriptionBillingPanel({ api, tenantSlug }: { api: SaasApiClient; tenantSlug: string }) {
@@ -70,18 +71,78 @@ export function SettingsSecurityPanel({ api, tenantSlug }: { api: SaasApiClient;
   const [branchForm, setBranchForm] = useState({ name: '', code: '', address: '' });
   const [memberForm, setMemberForm] = useState({ email: '', role: 'kasir', branchScope: 'all' as 'all' | 'restricted' });
   const [domainHost, setDomainHost] = useState('');
+  const [mfaStatus, setMfaStatus] = useState<{ enabled: boolean; verifiedAt: number | null; recoveryCodesRemaining: number } | null>(null);
+  const [mfaEnrollData, setMfaEnrollData] = useState<{ secret: string; otpauthUri: string; qrDataUrl: string; recoveryCodesOnce: string[] } | null>(null);
+  const [mfaCode, setMfaCode] = useState('');
+  const [mfaMessage, setMfaMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [rotatedCodes, setRotatedCodes] = useState<string[] | null>(null);
 
   const load = async () => {
-    const [b, m, d, l] = await Promise.all([
+    const [b, m, d, l, mfa] = await Promise.all([
       api.getBranches(),
       api.getMembers(),
       api.getDomains(),
       api.getAuditLogs(),
+      api.mfaStatus().catch(() => null),
     ]);
     setBranches(b.branches || []);
     setMembers(m.members || []);
     setDomains(d.domains || []);
     setLogs(l.logs || []);
+    if (mfa) setMfaStatus(mfa);
+  };
+
+  const handleEnrollMfa = async () => {
+    setMfaMessage(null);
+    setRotatedCodes(null);
+    try {
+      const res = await api.mfaEnroll();
+      const qrDataUrl = await QRCode.toDataURL(res.otpauthUri, { width: 180, margin: 1 });
+      setMfaEnrollData({ ...res, qrDataUrl });
+      setMfaMessage({ type: 'ok', text: 'Scan QR in Google Authenticator / 1Password, save your 8 recovery codes, then enter the 6-digit code below.' });
+    } catch (err) {
+      setMfaMessage({ type: 'err', text: err instanceof Error ? err.message : 'Unable to start MFA enrollment.' });
+    }
+  };
+
+  const handleVerifyMfa = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMfaMessage(null);
+    try {
+      await api.mfaVerify(mfaCode);
+      setMfaCode('');
+      setMfaEnrollData(null);
+      setMfaMessage({ type: 'ok', text: 'TOTP MFA verified and enabled with replay protection.' });
+      await load();
+    } catch (err) {
+      setMfaMessage({ type: 'err', text: err instanceof Error ? err.message : 'Invalid TOTP code.' });
+    }
+  };
+
+  const handleRotateRecovery = async () => {
+    setMfaMessage(null);
+    try {
+      const res = await api.mfaRotateRecovery(mfaCode);
+      setRotatedCodes(res.recoveryCodesOnce);
+      setMfaCode('');
+      setMfaMessage({ type: 'ok', text: 'Generated 8 fresh single-use recovery codes. Save them now (shown once).' });
+      await load();
+    } catch (err) {
+      setMfaMessage({ type: 'err', text: err instanceof Error ? err.message : 'Enter current 6-digit TOTP code to rotate.' });
+    }
+  };
+
+  const handleDisableMfa = async () => {
+    setMfaMessage(null);
+    try {
+      await api.mfaDisable(mfaCode);
+      setMfaCode('');
+      setRotatedCodes(null);
+      setMfaMessage({ type: 'ok', text: 'TOTP MFA disabled for this account.' });
+      await load();
+    } catch (err) {
+      setMfaMessage({ type: 'err', text: err instanceof Error ? err.message : 'Enter current 6-digit TOTP code to disable.' });
+    }
   };
 
   useEffect(() => {
@@ -131,6 +192,122 @@ export function SettingsSecurityPanel({ api, tenantSlug }: { api: SaasApiClient;
             ))}
           </div>
         </div>
+      </div>
+
+      <div className="koji-saas-card p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Lock className="w-4 h-4 text-[#596B42]" />
+            <h2 className="text-sm font-semibold">Two-Factor Authentication (RFC 6238 TOTP MFA)</h2>
+          </div>
+          <span
+            className={`koji-saas-badge ${
+              mfaStatus?.enabled
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : 'bg-amber-50 text-amber-800 border-amber-200'
+            }`}
+          >
+            {mfaStatus?.enabled ? `ENABLED · ${mfaStatus.recoveryCodesRemaining} recovery codes left` : 'NOT ENROLLED'}
+          </span>
+        </div>
+        <p className="text-xs text-[#5E685C]">
+          Protects Super Admin and Owner accounts with 30-second TOTP codes, same-window replay blocking, and 8 SHA-256 single-use recovery codes.
+        </p>
+
+        {mfaMessage && (
+          <div
+            className={`p-2.5 rounded-xl text-xs flex items-center gap-2 border ${
+              mfaMessage.type === 'ok'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                : 'bg-red-50 border-red-200 text-red-700'
+            }`}
+          >
+            {mfaMessage.type === 'ok' ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <CircleAlert className="w-4 h-4 shrink-0" />}
+            <span>{mfaMessage.text}</span>
+          </div>
+        )}
+
+        {!mfaStatus?.enabled && !mfaEnrollData && (
+          <button type="button" onClick={() => void handleEnrollMfa()} className="koji-saas-btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5">
+            <KeyRound className="w-3.5 h-3.5" />
+            Enroll TOTP Authenticator
+          </button>
+        )}
+
+        {mfaEnrollData && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-2xl bg-[#F3F5F0] border border-[#DCE0DC]">
+            <div className="flex flex-col items-center justify-center gap-2">
+              <img src={mfaEnrollData.qrDataUrl} alt="TOTP MFA QR Code" className="w-44 h-44 rounded-xl border border-[#DCE0DC] bg-white p-2" />
+              <div className="text-[11px] font-mono text-[#34432D] break-all text-center">Secret: {mfaEnrollData.secret}</div>
+            </div>
+            <div className="space-y-3">
+              <div>
+                <div className="text-xs font-bold text-[#26382B]">Recovery Codes (save once)</div>
+                <div className="grid grid-cols-2 gap-1.5 mt-1.5">
+                  {mfaEnrollData.recoveryCodesOnce.map((rc) => (
+                    <code key={rc} className="text-[11px] bg-white border border-[#DCE0DC] rounded px-2 py-1 text-center font-mono">
+                      {rc}
+                    </code>
+                  ))}
+                </div>
+              </div>
+              <form onSubmit={handleVerifyMfa} className="flex gap-2">
+                <input
+                  required
+                  className="koji-saas-input text-xs font-mono"
+                  placeholder="Enter 6-digit TOTP code"
+                  value={mfaCode}
+                  onChange={(e) => setMfaCode(e.target.value)}
+                />
+                <button type="submit" className="koji-saas-btn-primary px-3.5 text-xs shrink-0">
+                  Verify &amp; Activate
+                </button>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {mfaStatus?.enabled && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-2 items-center max-w-xl">
+              <input
+                className="koji-saas-input text-xs font-mono flex-1 min-w-[180px]"
+                placeholder="Current 6-digit TOTP code"
+                value={mfaCode}
+                onChange={(e) => setMfaCode(e.target.value)}
+              />
+              <button
+                type="button"
+                disabled={!mfaCode.trim()}
+                onClick={() => void handleRotateRecovery()}
+                className="koji-saas-btn-secondary px-3 py-2 text-xs inline-flex items-center gap-1"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Rotate Codes
+              </button>
+              <button
+                type="button"
+                disabled={!mfaCode.trim()}
+                onClick={() => void handleDisableMfa()}
+                className="px-3 py-2 rounded-xl border border-red-200 bg-red-50 text-red-700 text-xs font-semibold hover:bg-red-100 disabled:opacity-50"
+              >
+                Disable MFA
+              </button>
+            </div>
+            {rotatedCodes && (
+              <div className="p-3 rounded-xl bg-[#F3F5F0] border border-[#DCE0DC]">
+                <div className="text-xs font-bold text-[#26382B] mb-1.5">New Recovery Codes (shown once)</div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {rotatedCodes.map((rc) => (
+                    <code key={rc} className="text-[11px] bg-white border border-[#DCE0DC] rounded px-2 py-1 text-center font-mono">
+                      {rc}
+                    </code>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="koji-saas-card p-4 space-y-3">

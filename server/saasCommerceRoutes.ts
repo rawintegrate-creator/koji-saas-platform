@@ -938,4 +938,94 @@ export function registerCommerceRoutes(
     broadcastLiveEvent('saas:commerce_updated', { tenantId: access.tenantId, action: 'order_updated', orderId: id });
     res.json({ ok: true, status: nextStatus, paymentStatus: nextPay, fulfillmentStatus: nextFulfill });
   });
+
+  // Unified Catalog Bridge: Sync Menu items from tenant_kv_docs (site-config / POS menu) into native commerce_products
+  app.post('/api/commerce/sync-menu', async (req: Request, res: Response) => {
+    const access = await ctx.resolveTenantAccess(req, res, { permission: 'commerce:write', csrf: true });
+    if (!access) return;
+
+    const kvRow = db
+      .prepare(`SELECT data_json FROM tenant_kv_docs WHERE tenant_id = ? AND doc_key IN ('site-config', 'backoffice-state') ORDER BY updated_at DESC LIMIT 2`)
+      .all(access.tenantId) as Array<{ data_json: string }>;
+
+    const candidateItems: Array<Record<string, any>> = [];
+    for (const row of kvRow) {
+      const doc = safeJsonParse<Record<string, any>>(row.data_json, {});
+      if (Array.isArray(doc?.catalog?.products)) candidateItems.push(...doc.catalog.products);
+      if (Array.isArray(doc?.products)) candidateItems.push(...doc.products);
+    }
+
+    // Also allow explicit items payload from POS/Menu UI
+    if (Array.isArray(req.body?.items)) {
+      candidateItems.push(...req.body.items);
+    }
+
+    const seenTitles = new Set<string>();
+    const uniqueItems = candidateItems.filter((item) => {
+      const title = String(item?.name || item?.title || '').trim();
+      if (!title) return false;
+      const key = title.toLowerCase();
+      if (seenTitles.has(key)) return false;
+      seenTitles.add(key);
+      return true;
+    });
+
+    const ts = nowMs();
+    let synced = 0;
+    let updated = 0;
+
+    saasDb.transaction(() => {
+      for (const item of uniqueItems) {
+        const title = String(item.name || item.title).trim();
+        const sku = String(item.sku || item.id || slugify(title).toUpperCase()).trim().slice(0, 48);
+        const priceIdr = Math.max(0, Math.round(Number(item.price || item.priceIdr || 0)));
+        const category = String(item.category || 'Menu').trim();
+        const description = String(item.description || item.notes || '').trim();
+        const image = String(item.image || item.imageUrl || '').trim();
+        const existing = db
+          .prepare(`SELECT id FROM commerce_products WHERE tenant_id = ? AND (sku = ? OR lower(title) = lower(?)) LIMIT 1`)
+          .get(access.tenantId, sku, title) as { id: string } | undefined;
+
+        if (existing) {
+          db.prepare(
+            `UPDATE commerce_products SET title = ?, category = ?, price_idr = ?, description = ?, updated_at = ? WHERE id = ? AND tenant_id = ?`
+          ).run(title, category, priceIdr, description, ts, existing.id, access.tenantId);
+          updated++;
+        } else {
+          db.prepare(`
+            INSERT INTO commerce_products (
+              id, tenant_id, sku, barcode, title, slug, description, category,
+              price_idr, compare_at_idr, cost_idr, status, track_inventory, stock_qty,
+              media_json, variants_json, options_json, channels_json, created_at, updated_at
+            ) VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, NULL, NULL, 'active', 1, 50, ?, '[]', '[]', '["web","pos"]', ?, ?)
+          `).run(
+            uid('prd'),
+            access.tenantId,
+            sku,
+            title,
+            slugify(title),
+            description,
+            category,
+            priceIdr,
+            JSON.stringify(image ? [image] : []),
+            ts,
+            ts
+          );
+          synced++;
+        }
+      }
+    });
+
+    logAuditEvent(db, {
+      tenantId: access.tenantId,
+      actorType: 'tenant',
+      actorEmail: access.actor.email,
+      action: 'commerce.menu_synced',
+      targetType: 'commerce_product',
+      metadata: { synced, updated, total: uniqueItems.length },
+      ipAddress: getClientIp(req),
+    });
+    broadcastLiveEvent('saas:commerce_updated', { tenantId: access.tenantId, action: 'menu_synced', synced, updated });
+    res.json({ ok: true, synced, updated, total: uniqueItems.length });
+  });
 }

@@ -220,6 +220,55 @@ export function createSaasApiClient(opts: {
       request<any>('/api/automations/trigger', { method: 'POST', body: JSON.stringify(body) }),
     automationRuns: () => request<{ runs: any[] }>('/api/automations/runs'),
     biAnalytics: () => request<{ tenantId: string; metrics: any }>('/api/analytics/bi'),
+
+    // Unified Catalog Bridge (Menu <-> Native Commerce)
+    syncMenuToCommerce: (items?: any[]) =>
+      request<{ ok: boolean; synced: number; updated: number; total: number }>('/api/commerce/sync-menu', {
+        method: 'POST',
+        body: JSON.stringify(items ? { items } : {}),
+      }),
+
+    // Transaction Engine: Outbox (Trigger.dev), Unified KDS, POS Split-Tender, Versioned Recipe BOM
+    txOutbox: (status?: string) =>
+      request<{ events: any[] }>(`/api/transactions/outbox${status ? `?status=${encodeURIComponent(status)}` : ''}`),
+    txReplayOutbox: (eventId: string) =>
+      request<any>(`/api/transactions/outbox/replay/${encodeURIComponent(eventId)}`, { method: 'POST' }),
+    kdsTickets: (status?: string) =>
+      request<{ tickets: any[] }>(`/api/kds/tickets${status ? `?status=${encodeURIComponent(status)}` : ''}`),
+    kdsUpdateStatus: (id: string, status: string) =>
+      request<any>(`/api/kds/tickets/${encodeURIComponent(id)}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      }),
+    posSplitComplete: (body: any) =>
+      request<any>('/api/pos/orders/complete', { method: 'POST', body: JSON.stringify(body) }),
+    posVoidOrder: (id: string, reason?: string) =>
+      request<any>(`/api/pos/orders/${encodeURIComponent(id)}/void`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: reason || 'Voided from back office' }),
+      }),
+    bomIngredients: () => request<{ ingredients: any[] }>('/api/inventory/ingredients'),
+    createBomIngredient: (body: any) =>
+      request<any>('/api/inventory/ingredients', { method: 'POST', body: JSON.stringify(body) }),
+    lowStockIngredients: () => request<{ ingredients: any[] }>('/api/inventory/low-stock-ingredients'),
+    recipeVersions: (productId?: string) =>
+      request<{ recipes: any[] }>(`/api/recipes/versions${productId ? `?productId=${encodeURIComponent(productId)}` : ''}`),
+    createRecipeVersion: (body: any) =>
+      request<any>('/api/recipes/versions', { method: 'POST', body: JSON.stringify(body) }),
+
+    // TOTP MFA Security
+    mfaStatus: () => request<{ enabled: boolean; verifiedAt: number | null; recoveryCodesRemaining: number }>('/api/saas/mfa/status'),
+    mfaEnroll: () => request<{ secret: string; otpauthUri: string; recoveryCodesOnce: string[] }>('/api/saas/mfa/enroll', { method: 'POST' }),
+    mfaVerify: (code: string) => request<any>('/api/saas/mfa/verify', { method: 'POST', body: JSON.stringify({ code }) }),
+    mfaRotateRecovery: (code: string) =>
+      request<{ ok: boolean; recoveryCodesOnce: string[] }>('/api/saas/mfa/recovery-codes/rotate', {
+        method: 'POST',
+        body: JSON.stringify({ code }),
+      }),
+    mfaDisable: (code: string) => request<any>('/api/saas/mfa/disable', { method: 'POST', body: JSON.stringify({ code }) }),
+
+    // Runtime readiness probe
+    systemReady: () => request<any>('/api/ready'),
   };
 }
 

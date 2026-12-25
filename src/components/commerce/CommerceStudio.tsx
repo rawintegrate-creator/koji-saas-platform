@@ -166,7 +166,25 @@ export function CommerceStudio({ api, tenantSlug }: CommerceStudioProps) {
             Manage products, variants, collections, orders, customers, discounts, checkout rules, and analytics natively.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={async () => {
+              setError(null);
+              try {
+                const res = await api.syncMenuToCommerce();
+                setNotice(`Menu synced to KOJI Commerce: ${res.synced} added, ${res.updated} updated (${res.total} total).`);
+                setTab('products');
+                await load('products');
+              } catch (err) {
+                setError(err instanceof Error ? err.message : 'Menu sync failed.');
+              }
+            }}
+            className="koji-saas-btn-secondary px-3 py-2 text-xs inline-flex items-center gap-1.5"
+          >
+            <RefreshCw className="w-3.5 h-3.5 text-[#596B42]" />
+            Sync Menu → Commerce
+          </button>
           <button type="button" onClick={() => void load(tab)} className="koji-saas-btn-secondary px-3 py-2 text-xs inline-flex items-center gap-1.5">
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
