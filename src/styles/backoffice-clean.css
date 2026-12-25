@@ -1,0 +1,104 @@
+/* Koji Space Back Office — clean enterprise surface system.
+   Strictly scoped to the operational back-office root (.cc-root).
+   Customer-facing pages are intentionally unaffected. */
+
+.cc-root {
+  --cc-cream: #f7f8fa;
+  --cc-card: #ffffff;
+  --cc-line: #e7eaf0;
+  --cc-line-soft: #eef0f4;
+  --cc-text: #172033;
+  --cc-muted: #687386;
+  --cc-muted-soft: #8b95a5;
+  --cc-radius: 12px;
+  --cc-shadow: 0 1px 2px rgba(16, 24, 40, .035);
+  color: var(--cc-text);
+  background: #f7f8fa;
+  font-family: Inter, "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.01em;
+}
+.cc-root :is(button, input, select, textarea) { font: inherit; }
+.cc-root :is(button, [role="button"]) { transition: background-color .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease; }
+.cc-root :is(input, select, textarea) {
+  border-color: #dfe4ec;
+  border-radius: 9px;
+  background-color: #fff;
+  color: #172033;
+  min-height: 38px;
+}
+.cc-root :is(input, select, textarea):focus {
+  outline: 0;
+  border-color: #8da9d7;
+  box-shadow: 0 0 0 3px rgba(76, 116, 183, .12);
+}
+.cc-root :is(button):focus-visible,
+.cc-root :is(a):focus-visible {
+  outline: 3px solid rgba(76, 116, 183, .32);
+  outline-offset: 2px;
+}
+.cc-root :is(table) { border-collapse: separate; border-spacing: 0; }
+.cc-root :is(th) {
+  color: #667085;
+  background: #f8f9fb;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .055em;
+  text-transform: uppercase;
+}
+.cc-root :is(td, th) { border-color: #edf0f4; }
+.cc-root :is(.cc-panel, .cc-kpi, .cc-drawer, .cc-popover, .cc-card) {
+  border-color: var(--cc-line);
+  border-radius: var(--cc-radius);
+  box-shadow: var(--cc-shadow);
+}
+.cc-root :is(.cc-panel) { background: #fff; }
+.cc-root :is(.cc-panel-head) { border-color: var(--cc-line-soft); }
+.cc-root :is(.cc-panel-title) { color: #172033; font-weight: 700; letter-spacing: -.025em; }
+.cc-root :is(.cc-panel-sub, .cc-kpi-hint) { color: #687386; }
+.cc-root :is(.cc-kpi) {
+  min-height: 86px;
+  padding: 15px;
+  background: #fff;
+  border: 1px solid var(--cc-line);
+}
+.cc-root :is(.cc-kpi-icon) {
+  width: 34px; height: 34px; border-radius: 10px;
+  background: #eef3fb; color: #42679e;
+}
+.cc-root :is(.cc-kpi-value) { color: #172033; font-size: 22px; font-weight: 750; }
+.cc-root :is(.cc-kpi-label) { color: #687386; font-family: inherit; font-size: 10px; letter-spacing: .07em; }
+.cc-root :is(.cc-chip) {
+  border: 1px solid #e3e8ef;
+  border-radius: 8px;
+  background: #fff;
+  color: #596579;
+}
+.cc-root :is(.cc-chip.is-active) { background: #edf3fc; border-color: #d4e0f2; color: #315b93; }
+.cc-root :is(.cc-topbar) {
+  background: rgba(255,255,255,.97);
+  border-color: #e7eaf0;
+  box-shadow: 0 1px 2px rgba(16,24,40,.025);
+}
+.cc-root :is(.cc-status-pill) { border-radius: 6px; }
+.cc-root :is(.cc-drawer) { background: #fff; border-left: 1px solid #e7eaf0; }
+.cc-root :is(.cc-drawer-head) { border-color: #edf0f4; }
+.cc-root :is(.cc-drawer-title) { color: #172033; }
+.cc-root :is(.cc-icon-btn) { border-radius: 9px; border-color: #e5e9f0; }
+.cc-root :is(.cc-empty) { color: #687386; }
+.cc-root :is(.cc-empty-title) { color: #344054; }
+.cc-root :is(.cc-section-label) { color: #8993a3; font-family: inherit; letter-spacing: .07em; }
+@media (max-width: 768px) {
+  .cc-root { font-size: 14px; }
+  .cc-root :is(.cc-topbar) { padding-inline: 12px; }
+  .cc-root :is(.cc-panel) { border-radius: 11px; }
+  .cc-root :is(.cc-kpi) { min-height: 78px; padding: 11px; }
+  .cc-root :is(.cc-kpi-value) { font-size: 19px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cc-root *, .cc-root *::before, .cc-root *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
