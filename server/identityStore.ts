@@ -156,14 +156,16 @@ export async function migrateStaffAccountsToSaasDb(
 
   saasDb.transaction(() => {
     const insertAcc = saasDb.db.prepare(`
-      INSERT OR IGNORE INTO tenant_staff_accounts (
+      INSERT INTO tenant_staff_accounts (
         id, tenant_id, email, name, phone, password_hash, role, status, active, mfa_enabled, created_at, updated_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+      ON CONFLICT DO NOTHING
     `);
     const insertMem = saasDb.db.prepare(`
-      INSERT OR IGNORE INTO tenant_memberships (
+      INSERT INTO tenant_memberships (
         id, tenant_id, user_email, user_name, role, branch_scope, status, created_at, updated_at
       ) VALUES (?, ?, ?, ?, ?, 'all', 'active', ?, ?)
+      ON CONFLICT DO NOTHING
     `);
 
     for (const acc of list) {
@@ -363,7 +365,7 @@ export function registerIdentityRoutes(
       if (branchScope === 'restricted') {
         const memRow = db.prepare(`SELECT id FROM tenant_memberships WHERE tenant_id = ? AND user_email = ?`).get(tenantId, email) as { id: string };
         for (const bid of branchIds) {
-          db.prepare(`INSERT OR IGNORE INTO branch_grants (membership_id, tenant_id, branch_id, created_at) VALUES (?, ?, ?, ?)`).run(memRow.id, tenantId, bid, ts);
+          db.prepare(`INSERT INTO branch_grants (membership_id, tenant_id, branch_id, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING`).run(memRow.id, tenantId, bid, ts);
         }
       }
 

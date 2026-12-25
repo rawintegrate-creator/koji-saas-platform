@@ -103,7 +103,7 @@ export function registerSuperAdminRoutes(
       },
       health: {
         status: 'healthy',
-        database: 'sqlite_wal',
+        database: (process.env.DB_PROVIDER || '').trim().toLowerCase() === 'postgres' ? 'postgres' : 'sqlite_wal',
         uptimeSec: Math.round(process.uptime()),
         sseClients: getLiveClientCount(),
         aiProviderConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),

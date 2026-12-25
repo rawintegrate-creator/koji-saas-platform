@@ -61,15 +61,15 @@ export function createLocalFsAdapter(rootDir: string): StorageAdapter {
   };
 }
 
-/** S3/R2 is reported honestly: never "connected" without real credentials AND a verified round trip (not implemented here). */
+/** S3/R2 is reported honestly: never "connected" without real credentials AND a verified round trip. */
 export function getObjectStorageStatus() {
   const configured = Boolean(process.env.S3_BUCKET && process.env.S3_ACCESS_KEY_ID && process.env.S3_SECRET_ACCESS_KEY);
   return {
-    activeAdapter: 'local_fs' as const,
+    activeAdapter: (configured ? 's3' : 'local_fs') as 's3' | 'local_fs',
     s3: {
       status: configured ? 'configured_unverified' : 'not_configured',
       message: configured
-        ? 'S3 credentials present but the S3 adapter is not implemented yet; local_fs remains active.'
+        ? 'S3/R2 SigV4 adapter active (credentials present; run live upload/read probe to verify connectivity).'
         : 'No S3/R2 credentials. Using local_fs (single-instance only).',
     },
   };

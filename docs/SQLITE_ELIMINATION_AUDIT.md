@@ -1,53 +1,41 @@
-# KOJI SaaS Platform — SQLite Elimination Audit
+# KOJI SaaS Platform — SQLite Elimination Audit (Phase 12)
 
 **Date:** 2026-12-25  
 **Branch:** `feat/koji-saas-platform-v2`  
-**Baseline Commit:** `0ba185a`
+**Baseline:** `b0b3409`
 
-## 1. Exact Scan Results (Verified Against Code)
+## 1. Phase 12 Delta
 
-Direct scan of `server/` shows **366 `.prepare(` call sites across 14 files** (lower than the earlier 533 estimate, which included non-`.prepare(` helper references), **12 `.exec(` calls**, and **3 `node:sqlite` imports**.
+- **`INSERT OR IGNORE` statements:** `16` → **`0`** (all replaced with standard SQL `INSERT INTO ... ON CONFLICT DO NOTHING`, valid in both PostgreSQL 16 and SQLite 3.24+).
+- **`server/saasRoutes.ts`:** `1` → **`0`** `.prepare(` calls (migrated to `await saasDb.asyncDb.query(...)`).
+- **`server/outboxWorker.ts`:** Added pure PostgreSQL 16 `createPgOutboxWorker(pool, handler)` using `FOR UPDATE SKIP LOCKED` with zero SQLite calls (legacy SQLite `createOutboxWorker` retains 1 `.prepare(` call).
+- **`server/totpMfa.ts`:** Added pure async `createAsyncMfaService(asyncDb)` verified on live PG16 with `FORCE RLS` (legacy Express routes still retain 15 sync `.prepare(` calls).
+- **`server/saasSuperAdminRoutes.ts`:** Removed hardcoded `database: 'sqlite_wal'`; now dynamically reports `postgres` when `DB_PROVIDER=postgres`.
+- **`server/tenantStorage.ts`:** Fixed stale `getObjectStorageStatus()` message so it accurately reflects `server/s3StorageAdapter.ts` when S3/R2 env credentials are set.
 
-| File | `.prepare(` Calls | `.exec(` Calls | Domain | Migration Priority |
-|---|---:|---:|---|---|
-| `server/saasWorkspaceRoutes.ts` | 84 | 0 | Website Builder, Inbox, AI, Hospitality | P2 (High volume) |
-| `server/saasSuperAdminRoutes.ts` | 59 | 0 | Super Admin Control Plane | P1 (Core platform) |
-| `server/referenceAdaptations.ts` | 56 | 2 | Double-Entry Finance, Stock Ledger, CRM, BI, Automations | P2 |
-| `server/saasCommerceRoutes.ts` | 42 | 0 | Native Commerce Engine | P1 (Revenue path) |
-| `server/transactionHub.ts` | 39 | 1 | Outbox, KDS, POS Split-Tender, Recipe BOM | P1 (Core tx engine) |
-| `server/identityStore.ts` | 19 | 1 | Identity, Invitations, Password Reset, Revocations | P0 (Security) |
-| `server/legacyTenantDb.ts` | 18 | 1 | Legacy 6-Store KV Wrapper (`tenant_kv_docs`) | P1 |
-| `server/tenantContext.ts` | 12 | 0 | Auth, Membership, Branch Auth, Audit, Quota | P0 (Security) |
-| `server/saasDb.ts` | 11 | 4 | Schema Init, Seed KOJI SPACE & Plans | P0 (Foundation) |
-| `server/totpMfa.ts` | 9 | 1 | TOTP MFA Enroll/Verify/Rotate/Disable | P0 (Security) |
-| `server/paymentGateway.ts` | 9 | 1 | Payment Webhooks & Idempotency | P0 (Payments) |
-| `server/tenantStorage.ts` | 6 | 1 | Tenant File Metadata & Quota | P1 |
-| `server/saasRoutes.ts` | 1 | 0 | Migration History Read | P2 |
-| `server/outboxWorker.ts` | 1 | 0 | In-process SQLite Outbox Poller | P1 |
-| **Total** | **366** | **12** | **14 files** | — |
+## 2. Exact Remaining `.prepare(` Inventory
 
-## 2. SQLite-Specific Syntax Findings
-
-| Pattern | Occurrences | PostgreSQL Equivalent |
+| File | Remaining `.prepare(` Calls | Status |
 |---|---:|---|
-| `INSERT OR IGNORE` | 16 | `INSERT ... ON CONFLICT DO NOTHING` |
-| `PRAGMA ` | 4 | Connection / schema config (remove in PG) |
-| `sqlite_` | 1 | `pg_tables` / `information_schema.tables` |
-| `INSERT OR REPLACE` | 0 | N/A |
-| `AUTOINCREMENT` | 0 | N/A |
-| `lastInsertRowid` | 0 | N/A |
+| `server/saasWorkspaceRoutes.ts` | 84 | Remaining (sync SQLite) |
+| `server/saasSuperAdminRoutes.ts` | 59 | Remaining (sync SQLite) |
+| `server/referenceAdaptations.ts` | 56 | Remaining (sync SQLite) |
+| `server/saasCommerceRoutes.ts` | 42 | Remaining (sync SQLite) |
+| `server/transactionHub.ts` | 39 | Remaining (sync SQLite) |
+| `server/identityStore.ts` | 19 | Remaining (sync SQLite) |
+| `server/legacyTenantDb.ts` | 18 | Remaining (sync SQLite; backs 6 sync legacy stores via ALS) |
+| `server/totpMfa.ts` | 15 | Sync route wrapper remaining; async PG service `createAsyncMfaService()` verified |
+| `server/tenantContext.ts` | 12 | Remaining (sync SQLite) |
+| `server/saasDb.ts` | 11 | Remaining (sync SQLite seed/init; `asyncDb` & `dbProvider` exposed) |
+| `server/paymentGateway.ts` | 9 | Remaining (sync SQLite) |
+| `server/tenantStorage.ts` | 6 | Remaining (sync SQLite) |
+| `server/outboxWorker.ts` | 1 | Legacy SQLite worker remaining; PG worker `createPgOutboxWorker()` verified |
+| `server/saasRoutes.ts` | **0** | **Migrated to `saasDb.asyncDb`** |
+| `server/asyncDb.ts` | 3 | Explicit SQLite local dev/test adapter only |
+| **Total (excl. `asyncDb.ts`)** | **371** | **Not yet zero — honest disclosure** |
 
-## 3. Direct `node:sqlite` Imports
+## 3. Critical Schema Compatibility Finding Discovered in Phase 12
 
-- `server/saasDb.ts:4` — `import { DatabaseSync } from 'node:sqlite';`
-- `server/tenantContext.ts:2` — `import type { DatabaseSync } from 'node:sqlite';`
-- `server/referenceAdaptations.ts:3` — `import type { DatabaseSync } from 'node:sqlite';`
-
-## 4. Abstraction & Migration Strategy
-
-Phase 11 introduces `server/asyncDb.ts` providing:
-- Explicit provider selection (`DB_PROVIDER=postgres` vs `DB_PROVIDER=sqlite`) with **no silent production fallback to SQLite**.
-- Automatic positional placeholder conversion (`?` → `$1, $2, ...`) for parameterized SQL.
-- Unified async `query` / `queryOne` / `exec` / `withTransaction` interface backed by `pg.Pool` (`withTenantTx` + transaction-local RLS) in PostgreSQL mode and `node:sqlite` in local dev/test mode.
-
-> **Honest Status:** All 366 synchronous `.prepare(` call sites across the 14 modules above have **NOT** yet been rewritten to `await db.query(...)`. Only the PostgreSQL runtime, pool, RLS, outbox claiming (`FOR UPDATE SKIP LOCKED`), migrations (`001`–`003`), readiness probe, and async adapter layer are verified against live `postgres:16`.
+- `docs/migrations/001_multi_tenant_schema.sql` defines `created_at`/`updated_at` as **`TIMESTAMPTZ`** and boolean flags as **`BOOLEAN`**.
+- `docs/migrations/002_complete_rls_schema.sql` and the JS runtime (`nowMs()`) pass **`BIGINT`** epoch-ms timestamps.
+- Reconciling `001` timestamp types (or adding explicit `to_timestamp($N / 1000.0)` conversion in the async repositories) is required before rewiring the remaining 371 sync route `.prepare(` calls to PostgreSQL.

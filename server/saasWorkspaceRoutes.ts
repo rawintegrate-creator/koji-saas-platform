@@ -245,7 +245,7 @@ export function registerWorkspaceRoutes(
             if (!b) {
               throw new Error(`Branch ${bid} does not belong to tenant`);
             }
-            db.prepare(`INSERT OR IGNORE INTO branch_grants (membership_id, tenant_id, branch_id, created_at) VALUES (?, ?, ?, ?)`).run(id, access.tenantId, bid, ts);
+            db.prepare(`INSERT INTO branch_grants (membership_id, tenant_id, branch_id, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING`).run(id, access.tenantId, bid, ts);
           }
         }
       });

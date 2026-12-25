@@ -166,8 +166,9 @@ export function ensureReferenceAdaptationTables(saasDb: SaasDb): void {
 export function ensureDefaultChartOfAccounts(db: DatabaseSync, tenantId: string): void {
   const ts = nowMs();
   const ins = db.prepare(`
-    INSERT OR IGNORE INTO finance_accounts (id, tenant_id, code, name, account_type, created_at)
+    INSERT INTO finance_accounts (id, tenant_id, code, name, account_type, created_at)
     VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT DO NOTHING
   `);
   for (const a of DEFAULT_COA) {
     ins.run(`acc_${tenantId}_${a.code}`, tenantId, a.code, a.name, a.type, ts);

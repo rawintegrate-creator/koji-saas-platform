@@ -102,9 +102,9 @@ export function mountSaasPlatform(
   app.get('/api/super-admin/migrations', async (req: Request, res: Response) => {
     const actor = await ctx.requirePlatformOperator(req, res);
     if (!actor) return;
-    const runs = saasDb.db
-      .prepare(`SELECT * FROM legacy_migration_runs ORDER BY created_at DESC LIMIT 50`)
-      .all();
+    const runs = await saasDb.asyncDb.query(
+      `SELECT * FROM legacy_migration_runs ORDER BY created_at DESC LIMIT 50`
+    );
     res.json({ runs });
   });
 

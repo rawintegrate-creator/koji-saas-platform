@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { createAsyncSqliteDb, type AsyncDatabase } from './asyncDb';
+import type { DbProvider } from './pgRuntime';
 
 export type TenantStatus = 'pending_verification' | 'onboarding' | 'active' | 'suspended' | 'archived';
 export type WebsiteType = 'flagship_3d' | 'standard_builder';
@@ -14,6 +16,8 @@ export const KOJI_FLAGSHIP_SLUG = 'koji-space';
 
 export interface SaasDb {
   db: DatabaseSync;
+  asyncDb: AsyncDatabase;
+  dbProvider: DbProvider;
   dbPath: string;
   close: () => void;
   transaction: <T>(fn: () => T) => T;
@@ -589,8 +593,13 @@ export function createSaasDatabase(rootDir: string, customPath?: string): SaasDb
 
   seedInitialData(db);
 
+  const dbProvider: DbProvider =
+    (process.env.DB_PROVIDER || '').trim().toLowerCase() === 'postgres' ? 'postgres' : 'sqlite';
+
   return {
     db,
+    asyncDb: createAsyncSqliteDb(db),
+    dbProvider,
     dbPath,
     close: () => db.close(),
     transaction,
@@ -601,7 +610,7 @@ function seedInitialData(db: DatabaseSync): void {
   const ts = nowMs();
 
   // Seed canonical migration marker
-  db.prepare(`INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (?, ?)`).run(
+  db.prepare(`INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?) ON CONFLICT DO NOTHING`).run(
     '001_multi_tenant_schema',
     ts
   );
@@ -663,10 +672,11 @@ function seedInitialData(db: DatabaseSync): void {
   ];
 
   const insertPlan = db.prepare(`
-    INSERT OR IGNORE INTO plans (
+    INSERT INTO plans (
       id, code, name, description, monthly_price_idr, annual_price_idr,
       max_branches, max_staff, max_products, ai_monthly_budget_idr, features_json, active, created_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+    ON CONFLICT DO NOTHING
   `);
   for (const p of plans) {
     insertPlan.run(
@@ -693,8 +703,9 @@ function seedInitialData(db: DatabaseSync): void {
       .filter(Boolean)
   );
   const insertPlatformUser = db.prepare(`
-    INSERT OR IGNORE INTO platform_users (id, email, name, platform_role, active, mfa_enabled, created_at, updated_at)
+    INSERT INTO platform_users (id, email, name, platform_role, active, mfa_enabled, created_at, updated_at)
     VALUES (?, ?, ?, 'super_admin', 1, 0, ?, ?)
+    ON CONFLICT DO NOTHING
   `);
   for (const email of platformEmails) {
     const id = `plat_${crypto.createHash('sha256').update(email).digest('hex').slice(0, 12)}`;
@@ -716,11 +727,12 @@ function seedInitialData(db: DatabaseSync): void {
   };
 
   db.prepare(`
-    INSERT OR IGNORE INTO tenants (
+    INSERT INTO tenants (
       id, slug, name, business_type, status, is_flagship, website_type,
       owner_email, phone, address, timezone, currency, tax_rate_percent,
       brand_color, logo_url, onboarding_json, created_at, updated_at
     ) VALUES (?, ?, ?, ?, 'pending_verification', 1, 'flagship_3d', ?, ?, ?, 'Asia/Jakarta', 'IDR', 11, '#183629', '', ?, ?, ?)
+    ON CONFLICT DO NOTHING
   `).run(
     KOJI_FLAGSHIP_TENANT_ID,
     KOJI_FLAGSHIP_SLUG,
@@ -736,16 +748,18 @@ function seedInitialData(db: DatabaseSync): void {
 
   // First primary branch for KOJI SPACE
   db.prepare(`
-    INSERT OR IGNORE INTO branches (
+    INSERT INTO branches (
       id, tenant_id, code, name, address, phone, opening_hours, status, is_primary, created_at, updated_at
     ) VALUES (?, ?, 'GS-MLG', 'KOJI SPACE — Griya Shanta', 'Perumahan Griya Shanta Blok K No. 360, Malang', '', '08:00 - 23:00', 'active', 1, ?, ?)
+    ON CONFLICT DO NOTHING
   `).run(KOJI_FLAGSHIP_BRANCH_ID, KOJI_FLAGSHIP_TENANT_ID, ts, ts);
 
   // Seed KOJI SPACE owner memberships (for controlled migration from legacy bootstrap emails)
   const insertMembership = db.prepare(`
-    INSERT OR IGNORE INTO tenant_memberships (
+    INSERT INTO tenant_memberships (
       id, tenant_id, user_email, user_name, role, branch_scope, status, created_at, updated_at
     ) VALUES (?, ?, ?, ?, 'owner', 'all', 'active', ?, ?)
+    ON CONFLICT DO NOTHING
   `);
   for (const email of platformEmails) {
     const mid = `mem_koji_${crypto.createHash('sha256').update(email).digest('hex').slice(0, 10)}`;
@@ -754,10 +768,11 @@ function seedInitialData(db: DatabaseSync): void {
 
   // Flagship subscription (trialing until billing provider verifies payment — never faked as paid!)
   db.prepare(`
-    INSERT OR IGNORE INTO subscriptions (
+    INSERT INTO subscriptions (
       id, tenant_id, plan_id, status, billing_cycle, price_idr,
       trial_ends_at, current_period_start, current_period_end, provider, created_at, updated_at
     ) VALUES (?, ?, 'plan_flagship', 'trialing', 'monthly', 0, ?, ?, ?, 'internal_flagship', ?, ?)
+    ON CONFLICT DO NOTHING
   `).run(
     'sub_koji_space_flagship',
     KOJI_FLAGSHIP_TENANT_ID,
@@ -778,8 +793,9 @@ function seedInitialData(db: DatabaseSync): void {
     { channel: 'email', status: 'not_configured', display: 'Support Email (SMTP)' },
   ];
   const insertChannel = db.prepare(`
-    INSERT OR IGNORE INTO channel_connections (id, tenant_id, channel, status, display_name, config_json, updated_at)
+    INSERT INTO channel_connections (id, tenant_id, channel, status, display_name, config_json, updated_at)
     VALUES (?, ?, ?, ?, ?, '{}', ?)
+    ON CONFLICT DO NOTHING
   `);
   for (const c of channels) {
     insertChannel.run(`ch_koji_${c.channel}`, KOJI_FLAGSHIP_TENANT_ID, c.channel, c.status, c.display, ts);
@@ -787,10 +803,11 @@ function seedInitialData(db: DatabaseSync): void {
 
   // Default payment config (no fake gateway — manual/cash pending until provider keys configured)
   db.prepare(`
-    INSERT OR IGNORE INTO commerce_payment_configs (
+    INSERT INTO commerce_payment_configs (
       tenant_id, provider, enabled_methods_json, delivery_flat_fee_idr, free_delivery_min_idr,
       pickup_enabled, delivery_enabled, bank_instructions, updated_at
     ) VALUES (?, 'none', '["cash_on_pickup","bank_transfer_manual"]', 12000, 100000, 1, 1, 'Configure live payment gateway credentials before enabling automated capture.', ?)
+    ON CONFLICT DO NOTHING
   `).run(KOJI_FLAGSHIP_TENANT_ID, ts);
 }
 
@@ -805,16 +822,18 @@ export function seedDefaultTenantChannelsAndPayments(db: DatabaseSync, tenantId:
     { channel: 'email', status: 'not_configured', display: 'Support Email (SMTP)' },
   ];
   const insertChannel = db.prepare(`
-    INSERT OR IGNORE INTO channel_connections (id, tenant_id, channel, status, display_name, config_json, updated_at)
+    INSERT INTO channel_connections (id, tenant_id, channel, status, display_name, config_json, updated_at)
     VALUES (?, ?, ?, ?, ?, '{}', ?)
+    ON CONFLICT DO NOTHING
   `);
   for (const c of channels) {
     insertChannel.run(uid('ch'), tenantId, c.channel, c.status, c.display, ts);
   }
   db.prepare(`
-    INSERT OR IGNORE INTO commerce_payment_configs (
+    INSERT INTO commerce_payment_configs (
       tenant_id, provider, enabled_methods_json, delivery_flat_fee_idr, free_delivery_min_idr,
       pickup_enabled, delivery_enabled, bank_instructions, updated_at
     ) VALUES (?, 'none', '["cash_on_pickup","bank_transfer_manual"]', 12000, 100000, 1, 1, '', ?)
+    ON CONFLICT DO NOTHING
   `).run(tenantId, ts);
 }

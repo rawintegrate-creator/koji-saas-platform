@@ -382,3 +382,110 @@ export function registerTotpMfaRoutes(
     res.json({ ok: true, enabled: false });
   });
 }
+
+/**
+ * Pure async MFA service backed by `AsyncDatabase` (PostgreSQL 16 FORCE RLS compatible).
+ * Uses zero `node:sqlite` imports or synchronous calls.
+ */
+export function createAsyncMfaService(asyncDb: import('./asyncDb').AsyncDatabase) {
+  const parseRecoveryHashes = (val: unknown): string[] => {
+    if (Array.isArray(val)) return val.map(String);
+    if (typeof val === 'string') return safeJsonParse<string[]>(val, []);
+    return [];
+  };
+
+  return {
+    async enroll(email: string) {
+      const secret = base32Encode(crypto.randomBytes(20));
+      const { plain: recoveryCodes, hashes: recoveryHashes } = generateRecoveryCodes();
+      await asyncDb.withTransaction({ tenantId: null, userEmail: email }, async (tx) => {
+        await tx.execute(
+          `INSERT INTO mfa_enrollments (email, secret_base32, recovery_hashes_json, enabled, last_totp_step)
+           VALUES (?, ?, ?, ?, NULL)
+           ON CONFLICT (email) DO UPDATE SET
+             secret_base32 = EXCLUDED.secret_base32,
+             recovery_hashes_json = EXCLUDED.recovery_hashes_json,
+             enabled = EXCLUDED.enabled,
+             last_totp_step = NULL,
+             verified_at = NULL`,
+          [email, secret, JSON.stringify(recoveryHashes), false]
+        );
+      });
+      return {
+        secret,
+        otpauthUri: `otpauth://totp/KOJI:${encodeURIComponent(email)}?secret=${secret}&issuer=KOJI`,
+        recoveryCodesOnce: recoveryCodes,
+      };
+    },
+
+    async verify(email: string, code: string): Promise<MfaLoginCheckResult> {
+      return asyncDb.withTransaction({ tenantId: null, userEmail: email }, async (tx) => {
+        const row = await tx.queryOne<{
+          secret_base32: string;
+          recovery_hashes_json: unknown;
+          enabled: boolean | number;
+          last_totp_step: string | number | null;
+        }>(
+          `SELECT secret_base32, recovery_hashes_json, enabled, last_totp_step FROM mfa_enrollments WHERE lower(email) = lower(?)`,
+          [email]
+        );
+        if (!row) {
+          return { required: true, ok: false, code: 'MFA_INVALID', error: 'No MFA enrollment found.' };
+        }
+        const lastStep = row.last_totp_step === null || row.last_totp_step === undefined ? null : Number(row.last_totp_step);
+        const step = verifyTotpWithStep(row.secret_base32, code);
+        if (step !== null) {
+          if (lastStep !== null && step <= lastStep) {
+            return { required: true, ok: false, code: 'MFA_REPLAY', error: 'MFA code already used.' };
+          }
+          await tx.execute(
+            `UPDATE mfa_enrollments SET enabled = ?, last_totp_step = ? WHERE lower(email) = lower(?)`,
+            [true, step, email]
+          );
+          return { required: true, ok: true, method: 'totp' };
+        }
+        const hashes = parseRecoveryHashes(row.recovery_hashes_json);
+        const idx = hashes.indexOf(hashCode(code));
+        if (idx !== -1) {
+          hashes.splice(idx, 1);
+          await tx.execute(
+            `UPDATE mfa_enrollments SET recovery_hashes_json = ? WHERE lower(email) = lower(?)`,
+            [JSON.stringify(hashes), email]
+          );
+          return { required: true, ok: true, method: 'recovery_code' };
+        }
+        return { required: true, ok: false, code: 'MFA_INVALID', error: 'Invalid MFA verification code.' };
+      });
+    },
+
+    async rotateRecoveryCodes(email: string, code: string): Promise<{ ok: boolean; recoveryCodesOnce?: string[] }> {
+      return asyncDb.withTransaction({ tenantId: null, userEmail: email }, async (tx) => {
+        const row = await tx.queryOne<{ secret_base32: string; enabled: boolean | number }>(
+          `SELECT secret_base32, enabled FROM mfa_enrollments WHERE lower(email) = lower(?)`,
+          [email]
+        );
+        if (!row || !row.enabled || !verifyTotpCode(row.secret_base32, code)) {
+          return { ok: false };
+        }
+        const { plain, hashes } = generateRecoveryCodes();
+        await tx.execute(
+          `UPDATE mfa_enrollments SET recovery_hashes_json = ? WHERE lower(email) = lower(?)`,
+          [JSON.stringify(hashes), email]
+        );
+        return { ok: true, recoveryCodesOnce: plain };
+      });
+    },
+
+    async disable(email: string, code: string): Promise<boolean> {
+      return asyncDb.withTransaction({ tenantId: null, userEmail: email }, async (tx) => {
+        const row = await tx.queryOne<{ secret_base32: string; enabled: boolean | number }>(
+          `SELECT secret_base32, enabled FROM mfa_enrollments WHERE lower(email) = lower(?)`,
+          [email]
+        );
+        if (!row || !row.enabled || !verifyTotpCode(row.secret_base32, code)) return false;
+        await tx.execute(`DELETE FROM mfa_enrollments WHERE lower(email) = lower(?)`, [email]);
+        return true;
+      });
+    },
+  };
+}

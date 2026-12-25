@@ -1,21 +1,17 @@
-# KOJI SaaS Platform — PostgreSQL Cutover Report (Phase 11)
+# KOJI SaaS Platform — PostgreSQL Cutover Report (Phase 12)
 
 **Date:** 2026-12-25  
-**Branch:** `feat/koji-saas-platform-v2`  
-**Baseline:** `0ba185a`
+**Branch:** `feat/koji-saas-platform-v2`
 
-## 1. Completed & Verified
+## 1. Verified PostgreSQL 16 Components
 
-- **Exact SQLite audit ([SQLITE_ELIMINATION_AUDIT.md](SQLITE_ELIMINATION_AUDIT.md)):** Verified **366 `.prepare(` calls across 14 files**, 12 `.exec(` calls, 16 `INSERT OR IGNORE`, 4 `PRAGMA`, 1 `sqlite_`, and 3 `node:sqlite` imports.
-- **Async DB abstraction (`server/asyncDb.ts`):**
-  - Explicit `DB_PROVIDER=postgres` vs `DB_PROVIDER=sqlite` with **no silent production fallback**.
-  - Automatic parameterized SQL placeholder conversion (`?` → `$1, $2, ...`) ignoring string literals.
-  - Transaction-local RLS scoping (`app.current_tenant_id`, `app.is_platform_operator`, `app.current_user_email`).
-  - Transaction rollback verified on both SQLite and live PostgreSQL 16.
-- **Migrations `001`–`003`:** Verified idempotent on live `postgres:16` → **60 tables**, **44 `ENABLE` + `FORCE ROW LEVEL SECURITY` tables**.
-- **Multi-instance test:** Two independent `pg.Pool` instances (`instA`, `instB`) concurrently claimed 12 outbox events via `FOR UPDATE SKIP LOCKED` → `instA: 6`, `instB: 6`, `overlap: 0`.
-- **Backup & restore:** `pg_dump` (4,117 lines) restored cleanly into `koji_p11_restore` with **60 tables**.
+- **`server/pgRuntime.ts`**: Connection pool, transaction-local RLS `withTenantTx()`, idempotent migration runner `runPostgresMigrations()`, readiness probe `checkPgReadiness()`, and `FOR UPDATE SKIP LOCKED` outbox claimer `claimPgOutboxBatch()`.
+- **`server/asyncDb.ts`**: Explicit `DB_PROVIDER=postgres` vs `DB_PROVIDER=sqlite` with **no silent production fallback**, `?` → `$N` placeholder conversion, transaction rollback verified on both SQLite and PG16.
+- **`server/totpMfa.ts` (`createAsyncMfaService`)**: Verified end-to-end on live PG16 with `FORCE RLS` (`mfa_enrollments`).
+- **`server/outboxWorker.ts` (`createPgOutboxWorker`)**: Verified across 2 concurrent worker instances on live PG16 (`10` healthy delivered once, `1` poison dead-lettered, `0` duplicates).
+- **`server/saasRoutes.ts`**: Migrated `/api/super-admin/migrations` off `.prepare()` to `saasDb.asyncDb.query(...)`.
+- **`INSERT OR IGNORE` elimination**: All 16 replaced with `INSERT INTO ... ON CONFLICT DO NOTHING`.
 
-## 2. Not Yet Cut Over (Honest Status)
+## 2. Cutover Gate Status (Honest Assessment)
 
-All **366 synchronous `.prepare(` call sites across 14 server modules** remain on `node:sqlite` inside route handlers. Therefore KOJI is **NOT** yet fully cut over from SQLite to PostgreSQL for all synchronous production business paths.
+**Full PostgreSQL cutover is NOT yet complete.** While PG16 infrastructure, async MFA service, multi-instance outbox worker, RLS, and backup/restore are verified live, **371 synchronous `.prepare(` call sites across 13 remaining server modules** (excluding `asyncDb.ts`) still execute on `node:sqlite`, and `001_multi_tenant_schema.sql` uses `TIMESTAMPTZ` while the JS runtime passes epoch-ms `BIGINT`.
