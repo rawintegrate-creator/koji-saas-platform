@@ -64,6 +64,7 @@ import { AspectRatioOption, AssetLibrary } from '../shared/AssetLibrary';
 import { AssetLibraryView } from './AssetLibraryView';
 import { BackOffice } from '../backoffice/BackOffice';
 import { ErrorBoundary } from '../backoffice/ErrorBoundary';
+import { KojiSaasShell } from '../saas/KojiSaasShell';
 import {
   StaffPortalAuthGate,
   type PortalAuthMode,
@@ -2669,35 +2670,45 @@ export function BackOfficeView() {
   );
 
   return (
-    <div className="min-h-[100dvh] w-full overflow-x-hidden bg-koji-canvas text-koji-ink">
+    <div className="min-h-[100dvh] w-full overflow-x-hidden bg-[#F7F8FA] text-[#18181B]">
       <ErrorBoundary>
-        <BackOffice
-          user={opsUser}
-          isAdmin={isOpsAdmin}
-          staffRole={activePortalRole}
-          portalStaff={portalSession?.staff ?? null}
+        <KojiSaasShell
           portalToken={portalSession?.token ?? null}
-          onPortalSignOut={() => void handlePortalSignOut()}
-          products={mergedOpsProducts}
-          optionGroups={optionGroups}
-          productOptionGroupMap={productOptionGroupMap}
-          onSaveOptionGroup={saveOptionGroup}
-          onDeleteOptionGroup={deleteOptionGroup}
-          onAssignProductOptionGroups={setProductOptionGroups}
-          onSyncStorefrontProduct={handleSyncStorefrontProduct}
-          onDeleteStorefrontProduct={deleteStorefrontProduct}
-          qrTables={qrTables}
-          qrEntries={qrEntries}
-          storeConfig={mergedOpsStoreConfig}
-          hasFirestoreProducts={hasFirestoreProducts}
-          hasFirestoreQrTables={hasFirestoreQrTables}
-          initialPreviewOrders={initialPreviewOrders}
-          defaultPreviewMode={false}
-          workspace={isOwnerOnly ? workspace : 'ops'}
-          onChangeWorkspace={isOwnerOnly ? setWorkspace : undefined}
-          canAccessCms={isOwnerOnly}
-          cmsContent={isOwnerOnly ? cmsContentNode : undefined}
+          userEmail={portalSession?.staff?.email || opsUser?.email || 'staff@koji'}
+          userName={portalSession?.staff?.name || opsUser?.displayName || 'KOJI Team'}
+          onSignOut={() => void handlePortalSignOut()}
           onBackToStorefront={() => navigate('home')}
+          flagshipCmsNode={isOwnerOnly ? cmsContentNode : undefined}
+          operationsNode={
+            <BackOffice
+              user={opsUser}
+              isAdmin={isOpsAdmin}
+              staffRole={activePortalRole}
+              portalStaff={portalSession?.staff ?? null}
+              portalToken={portalSession?.token ?? null}
+              onPortalSignOut={() => void handlePortalSignOut()}
+              products={mergedOpsProducts}
+              optionGroups={optionGroups}
+              productOptionGroupMap={productOptionGroupMap}
+              onSaveOptionGroup={saveOptionGroup}
+              onDeleteOptionGroup={deleteOptionGroup}
+              onAssignProductOptionGroups={setProductOptionGroups}
+              onSyncStorefrontProduct={handleSyncStorefrontProduct}
+              onDeleteStorefrontProduct={deleteStorefrontProduct}
+              qrTables={qrTables}
+              qrEntries={qrEntries}
+              storeConfig={mergedOpsStoreConfig}
+              hasFirestoreProducts={hasFirestoreProducts}
+              hasFirestoreQrTables={hasFirestoreQrTables}
+              initialPreviewOrders={initialPreviewOrders}
+              defaultPreviewMode={false}
+              workspace={isOwnerOnly ? workspace : 'ops'}
+              onChangeWorkspace={isOwnerOnly ? setWorkspace : undefined}
+              canAccessCms={isOwnerOnly}
+              cmsContent={isOwnerOnly ? cmsContentNode : undefined}
+              onBackToStorefront={() => navigate('home')}
+            />
+          }
         />
       </ErrorBoundary>
     </div>

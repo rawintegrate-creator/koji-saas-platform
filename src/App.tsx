@@ -42,6 +42,16 @@ import { OfflineIndicator } from './components/shared/PWAInstallPrompt';
 import { QrScannerModal } from './components/shared/QrScannerModal';
 import { LandingKnowledgeWidget } from './components/shared/LandingKnowledgeWidget';
 import { KojiFrontLanding } from './components/public/KojiFrontLanding';
+import { TenantPublicSite } from './components/storefront/TenantPublicSite';
+
+function resolveTenantSlugFromUrl(): string | null {
+  if (typeof window === 'undefined') return null;
+  const pathMatch = window.location.pathname.match(/^\/t\/([a-z0-9-]+)\/?$/i);
+  if (pathMatch) return pathMatch[1].toLowerCase();
+  const params = new URLSearchParams(window.location.search);
+  const qSlug = params.get('tenant')?.trim().toLowerCase();
+  return qSlug && /^[a-z0-9-]+$/.test(qSlug) ? qSlug : null;
+}
 
 function GuestGateModal() {
   const { guestGateFeature, closeGuestGate, openOnboarding, logout } = useKoji();
@@ -115,7 +125,20 @@ function KojiRouter() {
   const isGuestRestricted = customer.isGuest || !customer.isAuthenticated;
   const [showFrontLanding, setShowFrontLanding] = useState(true);
   const [lang, setLang] = useState<'ID' | 'EN'>('ID');
+  const [forceFlagship3d, setForceFlagship3d] = useState(false);
   const toggleLang = () => setLang((prev) => (prev === 'ID' ? 'EN' : 'ID'));
+
+  // Multi-tenant public storefront route: /t/:slug or /?tenant=:slug
+  // KOJI SPACE ('koji-space') always preserves its dedicated 3D flagship experience.
+  const urlTenantSlug = resolveTenantSlugFromUrl();
+  if (urlTenantSlug && urlTenantSlug !== 'koji-space' && !forceFlagship3d) {
+    return (
+      <TenantPublicSite
+        slug={urlTenantSlug}
+        onFlagshipDetected={() => setForceFlagship3d(true)}
+      />
+    );
+  }
 
   // Dedicated 100% full-page Internal Staff & Back Office Portal (strictly RBAC-gated inside BackOfficeView)
   if (route === 'back_office') {

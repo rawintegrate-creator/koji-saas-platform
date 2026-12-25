@@ -28,6 +28,7 @@ import { registerKnowledgeStoreRoutes } from './server/knowledgeStore';
 import { registerMemberStoreRoutes } from './server/memberStore';
 import { createNotificationStore } from './server/notificationsStore';
 import { createStaffAuthModule } from './server/staffAuth';
+import { mountSaasPlatform } from './server/saasRoutes';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -195,7 +196,7 @@ async function startServer() {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Access-Control-Allow-Credentials', 'true');
       res.setHeader('Vary', 'Origin');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-Order-Number, X-Sender-Uid');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-Order-Number, X-Sender-Uid, X-Tenant-Id, X-Branch-Id');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
       if (req.method === 'OPTIONS') {
         res.status(204).end();
@@ -216,9 +217,15 @@ async function startServer() {
     });
   });
 
-  registerLiveStreamRoute(app);
   const staffAuth = createStaffAuthModule(__dirname);
   staffAuth.registerRoutes(app);
+  const saasPlatform = mountSaasPlatform(
+    app,
+    __dirname,
+    staffAuth.resolveAuthenticatedCaller,
+    staffAuth.verifyCsrfForCookieMutation
+  );
+  registerLiveStreamRoute(app, saasPlatform.resolveStreamScope);
   const notificationStore = createNotificationStore(
     __dirname,
     staffAuth.resolveAuthenticatedCaller,
