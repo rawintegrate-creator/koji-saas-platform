@@ -30,7 +30,7 @@ const mk = (email: string, role: any): ResolvedStaffCaller => ({
 });
 
 const TEST_TOKENS: Record<string, ResolvedStaffCaller> = {
-  platform: mk('kojispace@gmail.com', 'owner'),
+  platform: mk('rawintegrate@gmail.com', 'owner'),
   a_owner: mk('owner@refa.test', 'owner'),
   b_owner: mk('owner@refb.test', 'owner'),
 };

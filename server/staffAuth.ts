@@ -64,7 +64,7 @@ export interface ResolvedStaffCaller {
 
 const STAFF_COOKIE_NAME = 'koji_staff_session';
 
-const OWNER_BOOTSTRAP_EMAILS = new Set(['kojispace@gmail.com','adhibbagusnf009@gmail.com','cultureterate@gmail.com']);
+const OWNER_BOOTSTRAP_EMAILS = new Set(['rawintegrate@gmail.com', 'kojispace@gmail.com']);
 
 const VALID_REQUEST_ROLES = new Set<PortalStaffRole>([
   'barista',
@@ -386,7 +386,7 @@ export function createStaffAuthModule(rootDir: string) {
           tokenIat: portalPayload.iat,
           account: {
             id: portalPayload.sub,
-            name: email === 'adhibbagusnf009@gmail.com' ? 'Owner Adhib' : 'Owner Koji Space',
+            name: email === 'rawintegrate@gmail.com' ? 'RAW DIGITAL TECH Super Admin' : 'Owner KOJI SPACE',
             phone: '-',
             email,
             authMethod: 'gmail',
@@ -506,7 +506,7 @@ export function createStaffAuthModule(rootDir: string) {
     const now = Date.now();
     const record: StaffAccountRecord = {
       id: existing?.id || `owner-${crypto.randomBytes(6).toString('hex')}`,
-      name: name || (email === 'adhibbagusnf009@gmail.com' ? 'Owner Adhib' : 'Owner Koji Space'),
+      name: name || (email === 'rawintegrate@gmail.com' ? 'RAW DIGITAL TECH Super Admin' : 'Owner KOJI SPACE'),
       phone: existing?.phone || '-',
       email,
       passwordHash: hashPassword(password),
@@ -644,7 +644,7 @@ export function createStaffAuthModule(rootDir: string) {
         ? sanitizeAccount({ ...record, role: 'owner', status: 'approved', active: true })
         : {
             id: `env-owner-${crypto.createHash('sha256').update(email).digest('hex').slice(0, 10)}`,
-            name: email === 'adhibbagusnf009@gmail.com' ? 'Owner Adhib' : 'Owner Koji Space',
+            name: email === 'rawintegrate@gmail.com' ? 'RAW DIGITAL TECH Super Admin' : 'Owner KOJI SPACE',
             phone: '-',
             email,
             authMethod: 'gmail',

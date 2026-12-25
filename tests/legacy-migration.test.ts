@@ -24,11 +24,21 @@ import type { ResolvedStaffCaller } from '../server/staffAuth';
 
 const TOKENS: Record<string, ResolvedStaffCaller> = {
   platform_owner: {
+    email: 'rawintegrate@gmail.com',
+    role: 'owner',
+    authSource: 'bearer',
+    account: {
+      id: 'acc_plat', name: 'RAW DIGITAL TECH Super Admin', phone: '', email: 'rawintegrate@gmail.com',
+      authMethod: 'email', requestedRole: 'owner', role: 'owner', area: 'hq',
+      status: 'approved', active: true, createdAt: Date.now(), updatedAt: Date.now(),
+    },
+  },
+  koji_owner: {
     email: 'kojispace@gmail.com',
     role: 'owner',
     authSource: 'bearer',
     account: {
-      id: 'acc_plat', name: 'KOJI Owner', phone: '', email: 'kojispace@gmail.com',
+      id: 'acc_koji', name: 'Owner KOJI SPACE', phone: '', email: 'kojispace@gmail.com',
       authMethod: 'email', requestedRole: 'owner', role: 'owner', area: 'hq',
       status: 'approved', active: true, createdAt: Date.now(), updatedAt: Date.now(),
     },
@@ -255,7 +265,7 @@ describe('Legacy Backend Multi-Tenant Migration (all 6 stores + rollback)', () =
   it('isolates opsStore orders between KOJI SPACE, Tenant A, and Tenant B', async () => {
     // KOJI SPACE sees its migrated legacy order
     const kojiOrders = await reqJson(baseUrl, 'GET', '/api/ops/orders', {
-      token: 'platform_owner',
+      token: 'koji_owner',
       tenantId: KOJI_FLAGSHIP_TENANT_ID,
     });
     assert.equal(kojiOrders.status, 200);
@@ -305,7 +315,7 @@ describe('Legacy Backend Multi-Tenant Migration (all 6 stores + rollback)', () =
   it('isolates backofficeStore, erpStore, memberStore, chatStore, and knowledgeStore across tenants', async () => {
     // backofficeStore
     const kojiBo = await reqJson(baseUrl, 'GET', '/api/backoffice/state', {
-      token: 'platform_owner',
+      token: 'koji_owner',
       tenantId: KOJI_FLAGSHIP_TENANT_ID,
     });
     assert.equal(kojiBo.status, 200);
@@ -338,7 +348,7 @@ describe('Legacy Backend Multi-Tenant Migration (all 6 stores + rollback)', () =
 
     // chatStore (KOJI SPACE sees its migrated chat; Tenant B gets 0 messages / null orderStatus)
     const kojiChat = await reqJson(baseUrl, 'GET', '/api/chat/legacy-ord-1/messages', {
-      token: 'platform_owner',
+      token: 'koji_owner',
       tenantId: KOJI_FLAGSHIP_TENANT_ID,
     });
     assert.equal(kojiChat.status, 200);

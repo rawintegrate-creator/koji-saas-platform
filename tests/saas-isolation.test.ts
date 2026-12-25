@@ -19,12 +19,31 @@ interface TestServer {
 
 const TEST_TOKENS: Record<string, ResolvedStaffCaller> = {
   platform_owner: {
-    email: 'kojispace@gmail.com',
+    email: 'rawintegrate@gmail.com',
     role: 'owner',
     authSource: 'bearer',
     account: {
       id: 'acc_plat',
       name: 'RAW Platform Admin',
+      phone: '',
+      email: 'rawintegrate@gmail.com',
+      authMethod: 'email',
+      requestedRole: 'owner',
+      role: 'owner',
+      area: 'hq',
+      status: 'approved',
+      active: true,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    },
+  },
+  koji_owner: {
+    email: 'kojispace@gmail.com',
+    role: 'owner',
+    authSource: 'bearer',
+    account: {
+      id: 'acc_koji',
+      name: 'Owner KOJI SPACE',
       phone: '',
       email: 'kojispace@gmail.com',
       authMethod: 'email',
@@ -287,7 +306,7 @@ describe('KOJI Multi-Tenant SaaS Security, Website Builder & Native Commerce', (
 
   it('protects KOJI SPACE flagship 3D website from standard builder overwrite', async () => {
     const res = await api(srv.baseUrl, 'PUT', '/api/website/draft', {
-      token: 'platform_owner',
+      token: 'koji_owner',
       tenantId: KOJI_FLAGSHIP_TENANT_ID,
       body: { draft: { templateId: 'fast_food' } },
     });

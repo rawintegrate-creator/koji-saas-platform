@@ -609,7 +609,7 @@ export function StaffPortalAuthGate({
                 <label className="block text-xs font-semibold text-[#14261C] mb-1">
                   Email Owner Terdaftar *
                 </label>
-                <input type="email" name="email" autoComplete="email" inputMode="email" required maxLength={120} value={claimEmail} onChange={(e)=>setClaimEmail(e.target.value)} placeholder="kojispace@gmail.com" className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#14261C]/15 focus:outline-none focus:border-[#14261C] text-sm font-mono" />
+                <input type="email" name="email" autoComplete="email" inputMode="email" required maxLength={120} value={claimEmail} onChange={(e)=>setClaimEmail(e.target.value)} placeholder="rawintegrate@gmail.com" className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#14261C]/15 focus:outline-none focus:border-[#14261C] text-sm font-mono" />
               </div>
 
               <div>

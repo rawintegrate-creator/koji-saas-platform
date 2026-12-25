@@ -301,7 +301,7 @@ export function StaffManagementTab({
               <ShieldCheck className="w-4 h-4" /> Owner Utama (Super Admin RBAC)
             </div>
             <div className="font-mono text-emerald-900 break-all">
-              kojispace@gmail.com · {BOOTSTRAP_ADMIN_EMAIL} · cultureterate@gmail.com
+              {BOOTSTRAP_ADMIN_EMAIL} · kojispace@gmail.com
             </div>
             <div className="text-emerald-800">
               Akses penuh: Approval Tim, Laporan Shift, Katalog, Order Management, QR Meja &amp; CMS Studio.

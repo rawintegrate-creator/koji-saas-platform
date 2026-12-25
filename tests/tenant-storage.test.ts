@@ -13,7 +13,7 @@ const mk = (email: string, role: any): ResolvedStaffCaller => ({
   account: { id: email, name: email, phone: '', email, authMethod: 'email', requestedRole: role, role, area: 'all', status: 'approved', active: true, createdAt: 1, updatedAt: 1 },
 });
 const TOKENS: Record<string, ResolvedStaffCaller> = {
-  platform: mk('kojispace@gmail.com', 'owner'),
+  platform: mk('rawintegrate@gmail.com', 'owner'),
   a_owner: mk('owner@fa.test', 'owner'),
   b_owner: mk('owner@fb.test', 'owner'),
   a_runner: mk('runner@fa.test', 'runner'),

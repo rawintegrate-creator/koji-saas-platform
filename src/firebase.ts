@@ -3,11 +3,10 @@ import { GoogleAuthProvider, getAuth } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from './firebase-applet-config.json';
 
-export const BOOTSTRAP_ADMIN_EMAIL = 'adhibbagusnf009@gmail.com';
+export const BOOTSTRAP_ADMIN_EMAIL = 'rawintegrate@gmail.com';
 export const OWNER_BOOTSTRAP_EMAILS = [
+  'rawintegrate@gmail.com',
   'kojispace@gmail.com',
-  'adhibbagusnf009@gmail.com',
-  'cultureterate@gmail.com',
 ] as const;
 
 export function isBootstrapOwnerEmail(email?: string | null): boolean {

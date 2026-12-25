@@ -695,13 +695,21 @@ function seedInitialData(db: DatabaseSync): void {
     );
   }
 
-  // Seed RAW DIGITAL TECH bootstrap platform operator (from env or legacy owner allowlist during migration)
+  // Seed RAW DIGITAL TECH bootstrap platform operator (Platform Owner is strictly separated from KOJI SPACE tenant)
   const platformEmails = new Set<string>(
-    (process.env.PLATFORM_ADMIN_EMAILS || 'kojispace@gmail.com,adhibbagusnf009@gmail.com,cultureterate@gmail.com')
+    (process.env.PLATFORM_ADMIN_EMAILS || 'rawintegrate@gmail.com')
       .split(',')
       .map((s) => s.trim().toLowerCase())
       .filter(Boolean)
   );
+  // Clean up legacy bootstrap emails from existing databases without touching tenant business records
+  db.prepare(
+    `DELETE FROM platform_users WHERE lower(email) IN ('adhibbagusnf009@gmail.com', 'cultureterate@gmail.com', 'kojispace@gmail.com')`
+  ).run();
+  db.prepare(
+    `DELETE FROM tenant_memberships WHERE tenant_id = ? AND lower(user_email) IN ('adhibbagusnf009@gmail.com', 'cultureterate@gmail.com')`
+  ).run(KOJI_FLAGSHIP_TENANT_ID);
+
   const insertPlatformUser = db.prepare(`
     INSERT INTO platform_users (id, email, name, platform_role, active, mfa_enabled, created_at, updated_at)
     VALUES (?, ?, ?, 'super_admin', 1, 0, ?, ?)
@@ -709,7 +717,7 @@ function seedInitialData(db: DatabaseSync): void {
   `);
   for (const email of platformEmails) {
     const id = `plat_${crypto.createHash('sha256').update(email).digest('hex').slice(0, 12)}`;
-    insertPlatformUser.run(id, email, email.split('@')[0], ts, ts);
+    insertPlatformUser.run(id, email, email === 'rawintegrate@gmail.com' ? 'RAW DIGITAL TECH Super Admin' : email.split('@')[0], ts, ts);
   }
 
   // Register KOJI SPACE as the first flagship persistent tenant.
@@ -754,17 +762,21 @@ function seedInitialData(db: DatabaseSync): void {
     ON CONFLICT DO NOTHING
   `).run(KOJI_FLAGSHIP_BRANCH_ID, KOJI_FLAGSHIP_TENANT_ID, ts, ts);
 
-  // Seed KOJI SPACE owner memberships (for controlled migration from legacy bootstrap emails)
-  const insertMembership = db.prepare(`
+  // Seed KOJI SPACE flagship tenant owner membership (strictly separated from platform_users)
+  const flagshipOwnerEmail = 'kojispace@gmail.com';
+  db.prepare(`
     INSERT INTO tenant_memberships (
       id, tenant_id, user_email, user_name, role, branch_scope, status, created_at, updated_at
     ) VALUES (?, ?, ?, ?, 'owner', 'all', 'active', ?, ?)
     ON CONFLICT DO NOTHING
-  `);
-  for (const email of platformEmails) {
-    const mid = `mem_koji_${crypto.createHash('sha256').update(email).digest('hex').slice(0, 10)}`;
-    insertMembership.run(mid, KOJI_FLAGSHIP_TENANT_ID, email, email.split('@')[0], ts, ts);
-  }
+  `).run(
+    `mem_koji_${crypto.createHash('sha256').update(flagshipOwnerEmail).digest('hex').slice(0, 10)}`,
+    KOJI_FLAGSHIP_TENANT_ID,
+    flagshipOwnerEmail,
+    'Owner KOJI SPACE',
+    ts,
+    ts
+  );
 
   // Flagship subscription (trialing until billing provider verifies payment — never faked as paid!)
   db.prepare(`
