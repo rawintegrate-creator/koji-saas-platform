@@ -39,3 +39,25 @@
 - **Production Scaling:** Deploy PostgreSQL and apply `docs/migrations/001_multi_tenant_schema.sql` with RLS when scaling beyond a single Node instance.
 - **Staff Auth Accounts:** `staff-accounts.json` remains intentionally global until full identity-table migration so existing flagship owner login is never broken; `backofficeStore.ts` backup export now excludes `staffDirectory` for all non-flagship tenants.
 - **Remote CI:** Committed locally on `feat/koji-saas-platform-v2`; `main` and `origin/main` remain untouched at `34db138`.
+
+---
+
+## Deep-Work Pass 3 — Tenant-Isolated File Storage (Phase 3)
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Tenant-prefixed storage keys, `tenant_files` ownership metadata, audit events | **VERIFIED** | `tests/tenant-storage.test.ts` (5/5) |
+| MIME allow-list + magic-byte validation (HTML/SVG disguised as PNG rejected), per-kind size limits, safe names, quota | **VERIFIED** | same |
+| Public vs private visibility; private files need verified tenant membership (401/403/200) | **VERIFIED** | same |
+| Cross-tenant upload/list/delete and tenant-id-swapped URL blocked | **VERIFIED** | same |
+| Role permissions (`files:write`; any staff may upload `attendance` only) | **VERIFIED** | same |
+| Delete removes content + soft-deletes row; usage tracking endpoint | **VERIFIED** | same |
+| Legacy `/uploads/attendance` was publicly served statically (finding) — now requires authenticated staff | **IMPLEMENTED** (no dedicated test; legacy route in `server.ts`) | code review only |
+| Legacy upload endpoints (`/api/products/process-png`, wifi-qr, qris-static, attendance-photo) still write to flat `uploads/` | **IN PROGRESS** | not yet rewired to `/api/files`; legacy files remain flat |
+| S3/R2 adapter | **BLOCKED / NOT STARTED** | interface exists; no S3 adapter, no credentials. Status reported `not_configured`. |
+| Malware scanning, signed URLs, per-tenant file backup | **NOT STARTED** | |
+
+Verification run: `npm run lint` 0 errors; `npm test` **22/22 pass** (11 + 6 + 5); `npm run build` OK (3.36s).
+
+## Not done in this pass (honest status)
+Phases 2 (identity/`staff-accounts.json`, sessions, invite/reset, MFA), 5 (PostgreSQL + RLS actually deployed), 6–12 deepening (full Super Admin analytics/feature flags, per-module CRUD completeness, POS split payments/KDS, Inventory/Procurement/Finance depth, real inbox & AI provider adapters, payment gateway + signed webhooks, subscription enforcement), 13–15 (browser E2E, accessibility, Docker/CI deploy validation): **NOT STARTED or only partially implemented as described in earlier sections.** No browser-based E2E test has been executed. The reference repository named in the request was never specified in this conversation, so no external reference comparison was performed.

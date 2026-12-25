@@ -8,6 +8,8 @@ import {
 } from './legacyTenantDb';
 import { bindLegacyTenantDb } from './opsStore';
 import { registerCommerceRoutes } from './saasCommerceRoutes';
+import { createLocalFsAdapter, registerTenantStorageRoutes } from './tenantStorage';
+import path from 'node:path';
 import { registerSuperAdminRoutes } from './saasSuperAdminRoutes';
 import { registerWorkspaceRoutes } from './saasWorkspaceRoutes';
 import {
@@ -69,6 +71,12 @@ export function mountSaasPlatform(
   registerSuperAdminRoutes(app, saasDb, ctx);
   registerCommerceRoutes(app, saasDb, ctx);
   registerWorkspaceRoutes(app, saasDb, ctx);
+  registerTenantStorageRoutes(
+    app,
+    saasDb,
+    ctx,
+    createLocalFsAdapter(process.env.TENANT_STORAGE_DIR || path.resolve(rootDir, 'storage'))
+  );
 
   // Super Admin Legacy Data Migration & Rollback APIs
   app.get('/api/super-admin/migrations', async (req: Request, res: Response) => {

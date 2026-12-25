@@ -172,7 +172,19 @@ async function startServer() {
   await fs.mkdir(path.join(UPLOADS_DIR, 'attendance'), { recursive: true });
 
   app.use(express.json({ limit: '16mb' }));
-  app.use('/uploads', express.static(UPLOADS_DIR));
+  // Legacy flat uploads. Private evidence (attendance selfies) must never be served statically;
+  // new uploads go through tenant-isolated POST /api/files and GET /files/:tenantId/:id.
+  let legacyPrivateAuth: ((req: express.Request) => Promise<unknown>) | null = null;
+  app.use('/uploads/attendance', async (req, res, next) => {
+    const caller = legacyPrivateAuth ? await legacyPrivateAuth(req) : null;
+    if (!caller) {
+      res.status(401).json({ error: 'Private files require authenticated staff access.', code: 'FILE_ACCESS_DENIED' });
+      return;
+    }
+    res.setHeader('Cache-Control', 'private, no-store');
+    next();
+  });
+  app.use('/uploads', express.static(UPLOADS_DIR, { dotfiles: 'deny', index: false, setHeaders: (r) => r.setHeader('X-Content-Type-Options', 'nosniff') }));
 
   const allowedOrigins = new Set(
     (process.env.ALLOWED_ORIGINS || '')
@@ -216,6 +228,7 @@ async function startServer() {
 
   const staffAuth = createStaffAuthModule(__dirname);
   staffAuth.registerRoutes(app);
+  legacyPrivateAuth = (r) => staffAuth.resolveAuthenticatedCaller(r);
   const saasPlatform = mountSaasPlatform(
     app,
     __dirname,
