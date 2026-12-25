@@ -233,4 +233,58 @@ describe('Multi-tenant Identity, Invitations, Password Reset, Session Revocation
     assert.equal(ok.status, 200);
     assert.equal(ok.json.outcomeType, 'ignored');
   });
+
+  it('allows self-serve client registration via POST /api/public/tenants/register with reserved slug & duplicate guards', async () => {
+    const reserved = await call(base, 'POST', '/api/public/tenants/register', {
+      body: {
+        businessName: 'Fake Koji',
+        slug: 'koji-space',
+        ownerName: 'Spoofer',
+        ownerEmail: 'spoof@example.test',
+        password: 'password123',
+      },
+    });
+    assert.equal(reserved.status, 400);
+
+    const created = await call(base, 'POST', '/api/public/tenants/register', {
+      body: {
+        businessName: 'Marwa Coffee & Bistro',
+        slug: 'marwa-bistro',
+        ownerName: 'Marwa Vogue',
+        ownerEmail: 'marwa@marwabistro.test',
+        password: 'securePassword123!',
+        businessType: 'cafe',
+        templateId: 'cafe',
+        planCode: 'growth',
+      },
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.json.ok, true);
+    assert.equal(created.json.tenant.slug, 'marwa-bistro');
+    assert.equal(created.json.tenant.websiteType, 'standard_builder');
+
+    const dupSlug = await call(base, 'POST', '/api/public/tenants/register', {
+      body: {
+        businessName: 'Another Marwa',
+        slug: 'marwa-bistro',
+        ownerName: 'Other',
+        ownerEmail: 'other@marwabistro.test',
+        password: 'securePassword123!',
+      },
+    });
+    assert.equal(dupSlug.status, 409);
+
+    // Verify staff account with scrypt password hash & default Chart of Accounts were provisioned
+    const stf = mounted.saasDb.db
+      .prepare(`SELECT role, status, password_hash FROM tenant_staff_accounts WHERE lower(email) = 'marwa@marwabistro.test'`)
+      .get() as any;
+    assert.equal(stf?.role, 'owner');
+    assert.equal(stf?.status, 'approved');
+    assert.ok(String(stf?.password_hash || '').startsWith('scrypt$'));
+
+    const coaCount = mounted.saasDb.db
+      .prepare(`SELECT count(*) AS c FROM finance_accounts WHERE tenant_id = ?`)
+      .get(created.json.tenant.id) as { c: number };
+    assert.ok(coaCount.c >= 5);
+  });
 });

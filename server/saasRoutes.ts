@@ -80,6 +80,7 @@ export function mountSaasPlatform(
   const publicCheckoutLimiter = createRateLimiter({ windowMs: 60_000, max: 30, name: 'public_checkout' });
   app.use('/api/public/sites/:slug/checkout', publicCheckoutLimiter);
   app.use('/api/public/sites/:slug/reservations', publicCheckoutLimiter);
+  app.use('/api/public/tenants/register', createRateLimiter({ windowMs: 60_000, max: 10, name: 'public_tenant_signup' }));
 
   // Enforce verified tenant context across ALL legacy store route prefixes
   legacyTenantDb.registerTenantMiddleware(app, LEGACY_TENANT_ROUTE_PREFIXES);

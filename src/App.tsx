@@ -44,6 +44,7 @@ import { LandingKnowledgeWidget } from './components/shared/LandingKnowledgeWidg
 import { KojiFrontLanding } from './components/public/KojiFrontLanding';
 import { TenantPublicSite } from './components/storefront/TenantPublicSite';
 import { KojiSaasLanding } from './components/saas/KojiSaasLanding';
+import { TenantSignupPage } from './components/saas/TenantSignupPage';
 
 function resolveTenantSlugFromUrl(): string | null {
   if (typeof window === 'undefined') return null;
@@ -125,6 +126,9 @@ function KojiRouter() {
   const { route, customer, siteConfig, navigate } = useKoji();
   const isGuestRestricted = customer.isGuest || !customer.isAuthenticated;
   const [showFrontLanding, setShowFrontLanding] = useState(true);
+  const [showTenantSignup, setShowTenantSignup] = useState(() =>
+    typeof window !== 'undefined' ? /^\/(signup|register)\/?$/i.test(window.location.pathname) : false
+  );
   const [lang, setLang] = useState<'ID' | 'EN'>('ID');
   const [forceFlagship3d, setForceFlagship3d] = useState(false);
   const toggleLang = () => setLang((prev) => (prev === 'ID' ? 'EN' : 'ID'));
@@ -148,6 +152,25 @@ function KojiRouter() {
       <TenantPublicSite
         slug={urlTenantSlug}
         onFlagshipDetected={() => setForceFlagship3d(true)}
+      />
+    );
+  }
+
+  if (showTenantSignup) {
+    return (
+      <TenantSignupPage
+        onBackToLanding={() => {
+          if (typeof window !== 'undefined') window.history.pushState({}, '', '/');
+          setShowTenantSignup(false);
+        }}
+        onGoToLogin={() => {
+          if (typeof window !== 'undefined') window.history.pushState({}, '', '/backoffice');
+          setShowTenantSignup(false);
+          navigate('back_office');
+        }}
+        onRegisteredAndLoggedIn={() => {
+          if (typeof window !== 'undefined') window.location.href = '/backoffice';
+        }}
       />
     );
   }
@@ -186,6 +209,10 @@ function KojiRouter() {
         }
         return (
           <KojiSaasLanding
+            onOpenSignup={() => {
+              if (typeof window !== 'undefined') window.history.pushState({}, '', '/signup');
+              setShowTenantSignup(true);
+            }}
             onOpenBackoffice={() => {
               if (typeof window !== 'undefined') window.history.pushState({}, '', '/backoffice');
               navigate('back_office');

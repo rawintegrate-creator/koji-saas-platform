@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 
 interface KojiSaasLandingProps {
+  onOpenSignup: () => void;
   onOpenBackoffice: () => void;
   onOpenFlagship3d: () => void;
   onOpenMemberPortal: () => void;
@@ -91,6 +92,7 @@ const PLANS = [
 ];
 
 export function KojiSaasLanding({
+  onOpenSignup,
   onOpenBackoffice,
   onOpenFlagship3d,
   onOpenMemberPortal,
@@ -136,17 +138,17 @@ export function KojiSaasLanding({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={onOpenFlagship3d}
+              onClick={onOpenBackoffice}
               className="hidden items-center gap-1.5 rounded-full border border-[#DCE0DC] bg-white/80 px-3.5 py-2 text-xs font-semibold text-[#34432D] shadow-xs transition hover:border-[#A6B392] hover:bg-white sm:inline-flex"
             >
-              <span>KOJI SPACE 3D</span>
+              <span>Masuk</span>
             </button>
             <button
               type="button"
-              onClick={onOpenBackoffice}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#34432D] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#26382B]"
+              onClick={onOpenSignup}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#1E3D28] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#142B1C]"
             >
-              <span>Masuk Back Office</span>
+              <span>Daftar Bisnis Gratis</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -175,11 +177,18 @@ export function KojiSaasLanding({
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <button
                 type="button"
-                onClick={onOpenBackoffice}
-                className="inline-flex items-center gap-2 rounded-2xl bg-[#34432D] px-6 py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-[#26382B]"
+                onClick={onOpenSignup}
+                className="inline-flex items-center gap-2 rounded-2xl bg-[#1E3D28] px-6 py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-[#142B1C]"
               >
-                <span>Buka Super Admin &amp; Back Office</span>
+                <span>Daftar Bisnis Sekarang (Trial 14 Hari)</span>
                 <ArrowRight className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={onOpenBackoffice}
+                className="inline-flex items-center gap-2 rounded-2xl border border-[#A6B392]/80 bg-white/80 px-5 py-3.5 text-sm font-semibold text-[#34432D] backdrop-blur-md transition hover:bg-white"
+              >
+                <span>Masuk Back Office</span>
               </button>
               <a
                 href="/t/koji-space"
@@ -187,10 +196,10 @@ export function KojiSaasLanding({
                   e.preventDefault();
                   onOpenFlagship3d();
                 }}
-                className="inline-flex items-center gap-2 rounded-2xl border border-[#A6B392]/80 bg-white/80 px-5 py-3.5 text-sm font-semibold text-[#34432D] backdrop-blur-md transition hover:bg-white"
+                className="inline-flex items-center gap-2 rounded-2xl border border-[#DCE0DC] bg-white/65 px-4 py-3.5 text-sm font-semibold text-[#34432D] backdrop-blur-md transition hover:bg-white"
               >
                 <Store className="h-4 w-4 text-[#596B42]" />
-                <span>Demo Tenant: KOJI SPACE</span>
+                <span>Demo: KOJI SPACE</span>
               </a>
             </div>
 
@@ -374,14 +383,14 @@ export function KojiSaasLanding({
 
                 <button
                   type="button"
-                  onClick={onOpenBackoffice}
+                  onClick={onOpenSignup}
                   className={`mt-6 w-full rounded-2xl px-4 py-2.5 text-xs font-bold transition ${
                     plan.highlight
-                      ? 'bg-[#34432D] text-white hover:bg-[#26382B]'
+                      ? 'bg-[#1E3D28] text-white hover:bg-[#142B1C]'
                       : 'border border-[#DCE0DC] bg-[#F3F5F0] text-[#34432D] hover:border-[#596B42]'
                   }`}
                 >
-                  Mulai dari Back Office
+                  Daftar Trial 14 Hari
                 </button>
               </div>
             ))}

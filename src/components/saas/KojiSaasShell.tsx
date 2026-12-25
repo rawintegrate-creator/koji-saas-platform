@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowRight,
   BarChart3,
   BedDouble,
+  Bell,
   CalendarClock,
   ChefHat,
-  ChevronRight,
+  ChevronDown,
   ClipboardCheck,
   Coffee,
   Cpu,
@@ -20,13 +22,16 @@ import {
   Package,
   PanelLeftClose,
   PanelLeftOpen,
+  RefreshCw,
   Search,
   Settings,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
   Store,
+  TrendingUp,
   Truck,
+  Users,
   Wallet,
   X,
 } from 'lucide-react';
@@ -89,11 +94,8 @@ interface KojiSaasShellProps {
   userName: string;
   onSignOut: () => void;
   onBackToStorefront: () => void;
-  /** Unified renderer for operational ERP modules without duplicate sidebar/header */
   renderOperations?: (tab: AdminTab) => React.ReactNode;
-  /** Legacy fallback node */
   operationsNode?: React.ReactNode;
-  /** Existing KOJI SPACE CMS node preserved for flagship 3D tenant */
   flagshipCmsNode?: React.ReactNode;
 }
 
@@ -102,7 +104,6 @@ export function KojiSaasShell({
   userEmail,
   userName,
   onSignOut,
-  onBackToStorefront,
   renderOperations,
   operationsNode,
   flagshipCmsNode,
@@ -112,9 +113,11 @@ export function KojiSaasShell({
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [context, setContext] = useState<SaasContextResponse | null>(null);
   const [activeTenantId, setActiveTenantId] = useState<string | null>(null);
   const [activeBranchId, setActiveBranchId] = useState<string | null>(null);
+  const [unreadBadge, setUnreadBadge] = useState(0);
 
   const api = useMemo(
     () =>
@@ -137,8 +140,14 @@ export function KojiSaasShell({
       setContext(res);
       if (res.activeTenant) {
         setActiveTenantId(res.activeTenant.id);
+        client
+          .getDashboard()
+          .then((d: any) => {
+            const k = d?.kpis;
+            setUnreadBadge(Number(k?.openInboxCount || 0) + Number(k?.pendingApprovals || 0));
+          })
+          .catch(() => undefined);
       } else if (res.actor?.isPlatformOperator) {
-        // Platform Owner (e.g. rawintegrate@gmail.com) with no tenant membership lands directly in Super Admin
         setModuleId('super_admin');
       }
       if (res.branches?.length && !overrideTenantId) {
@@ -186,97 +195,62 @@ export function KojiSaasShell({
         role: 'owner',
       });
 
-  const navGroups: Array<{ label: string; items: Array<{ id: SaasModuleId; label: string; icon: React.ComponentType<any>; badge?: string }> }> =
+  const navItems: Array<{ id: SaasModuleId; label: string; icon: React.ComponentType<any>; badge?: string | number }> =
     isPlatform && !hasTenantWorkspace
-      ? [
-          {
-            label: 'Platform Control Plane',
-            items: [{ id: 'super_admin', label: 'Super Admin Console', icon: ShieldCheck, badge: 'RDT' }],
-          },
-        ]
+      ? [{ id: 'super_admin', label: 'Super Admin', icon: ShieldCheck, badge: 'RDT' }]
       : [
-          {
-            label: 'Overview',
-            items: [
-              { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-              { id: 'ops_reports', label: 'Reports & Analytics', icon: BarChart3 },
-            ],
-          },
-          {
-            label: 'POS & Kitchen',
-            items: [
-              { id: 'tx_engine', label: 'Transaction Engine', icon: Cpu, badge: 'LIVE' },
-              { id: 'ops_pos', label: 'Kasir / POS', icon: MonitorCheck },
-              { id: 'ops_kds', label: 'Dapur & Bar (KDS)', icon: ChefHat },
-              { id: 'ops_floor', label: 'Denah Meja', icon: MapPin },
-              { id: 'ops_menu', label: 'Menu & Harga', icon: Coffee },
-            ],
-          },
-          {
-            label: 'Commerce & Website',
-            items: [
-              { id: 'website', label: activeTenant.websiteType === 'flagship_3d' ? 'Flagship 3D Site' : 'Website Builder', icon: Globe },
-              { id: 'commerce', label: 'Commerce & Orders', icon: ShoppingBag },
-            ],
-          },
-          {
-            label: 'Inventory & Finance',
-            items: [
-              { id: 'ops_warehouse', label: 'Stok & Gudang', icon: Package },
-              { id: 'ops_procurement', label: 'Supplier & PO', icon: Truck },
-              { id: 'finance_ledger', label: 'Finance & Ledger', icon: Landmark },
-              { id: 'ops_cashbook', label: 'Cashbook', icon: Wallet },
-            ],
-          },
-          {
-            label: 'Team & HR',
-            items: [
-              { id: 'ops_attendance', label: 'Roster & Absensi', icon: CalendarClock },
-              { id: 'ops_payroll', label: 'Payroll & Tim', icon: ClipboardCheck },
-            ],
-          },
-          {
-            label: 'Customer & AI',
-            items: [
-              { id: 'inbox', label: 'Unified Inbox', icon: MessageSquare },
-              { id: 'bi_automations', label: 'CRM, BI & Automations', icon: Store },
-              { id: 'hospitality', label: 'Hospitality', icon: BedDouble },
-              { id: 'ai', label: 'KOJI AI', icon: Sparkles },
-            ],
-          },
-          {
-            label: 'Administration',
-            items: [
-              { id: 'billing', label: 'Subscription', icon: CreditCard },
-              { id: 'settings', label: 'Team & Security', icon: Settings },
-              ...(isPlatform
-                ? [{ id: 'super_admin' as SaasModuleId, label: 'Super Admin', icon: ShieldCheck, badge: 'RDT' }]
-                : []),
-            ],
-          },
+          { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+          { id: 'website', label: activeTenant.websiteType === 'flagship_3d' ? 'Flagship 3D Site' : 'Website Studio', icon: Globe },
+          { id: 'commerce', label: 'Commerce', icon: ShoppingBag },
+          { id: 'ops_pos', label: 'POS & Operations', icon: MonitorCheck },
+          { id: 'tx_engine', label: 'Kitchen & Engine', icon: ChefHat },
+          { id: 'ops_warehouse', label: 'Inventory', icon: Package },
+          { id: 'ops_procurement', label: 'Procurement', icon: Truck },
+          { id: 'finance_ledger', label: 'Finance', icon: Landmark },
+          { id: 'ops_attendance', label: 'HR & Shifts', icon: CalendarClock },
+          { id: 'bi_automations', label: 'CRM & Automations', icon: Users },
+          { id: 'inbox', label: 'Inbox', icon: MessageSquare, badge: unreadBadge > 0 ? unreadBadge : undefined },
+          { id: 'ai', label: 'AI Assistant', icon: Sparkles },
+          { id: 'ops_reports', label: 'Analytics', icon: BarChart3 },
+          { id: 'hospitality', label: 'Hospitality', icon: BedDouble },
+          { id: 'ops_floor', label: 'Floor & Menu', icon: MapPin },
+          { id: 'ops_cashbook', label: 'Cashbook & Payroll', icon: Wallet },
+          { id: 'settings', label: 'Settings', icon: Settings },
+          ...(isPlatform ? [{ id: 'super_admin' as SaasModuleId, label: 'Super Admin', icon: ShieldCheck, badge: 'RDT' }] : []),
         ];
 
-  const allNavItems = navGroups.flatMap((g) => g.items);
-  const activeNav = allNavItems.find((i) => i.id === moduleId);
-  const searchMatches = allNavItems.filter((i) => i.label.toLowerCase().includes(searchQuery.trim().toLowerCase()));
+  const extraSearchItems: Array<{ id: SaasModuleId; label: string; icon: React.ComponentType<any> }> = [
+    { id: 'ops_kds', label: 'Dapur & Bar (KDS Legacy)', icon: ChefHat },
+    { id: 'ops_menu', label: 'Menu & Harga', icon: Coffee },
+    { id: 'ops_payroll', label: 'Payroll & Tim', icon: ClipboardCheck },
+    { id: 'billing', label: 'Subscription & Plans', icon: CreditCard },
+  ];
+
+  const allSearchItems = [...navItems, ...extraSearchItems];
+  const searchMatches = allSearchItems.filter((i) => i.label.toLowerCase().includes(searchQuery.trim().toLowerCase()));
+  const initials = (userName || userEmail || 'KJ')
+    .split(/\s+/)
+    .map((p) => p[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
 
   const sidebarContent = (
     <div className="flex flex-col h-full">
-      <div className="h-14 px-3.5 border-b border-zinc-200 flex items-center justify-between gap-2 shrink-0">
-        {!collapsed && (
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-[#596B42]" />
-              <span className="font-bold text-sm tracking-tight text-zinc-900">KOJI</span>
-              <span className="text-[10px] font-medium text-zinc-400">SaaS</span>
-            </div>
-            <div className="text-[10px] text-zinc-400 truncate">by RAW DIGITAL TECH</div>
+      {/* Top Geometric KOJI Brand Mark */}
+      <div className="h-16 px-4 flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-xl bg-[#1A3A24] text-white flex items-center justify-center font-black text-sm tracking-tighter shadow-sm shrink-0">
+            K
           </div>
-        )}
+          {!collapsed && (
+            <span className="text-lg font-extrabold tracking-tight text-[#1A3A24] truncate">KOJI</span>
+          )}
+        </div>
         <button
           type="button"
           onClick={() => setCollapsed((v) => !v)}
-          className="hidden md:flex p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-100"
+          className="hidden md:flex p-1.5 rounded-full text-[#5A6A5C] hover:bg-white/60 transition"
           aria-label="Toggle sidebar"
         >
           {collapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
@@ -284,160 +258,279 @@ export function KojiSaasShell({
         <button
           type="button"
           onClick={() => setMobileNavOpen(false)}
-          className="md:hidden p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-100"
+          className="md:hidden p-1.5 rounded-full text-[#5A6A5C] hover:bg-white/60"
           aria-label="Close sidebar"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-5">
-        {navGroups.map((group) => (
-          <div key={group.label}>
-            {!collapsed && (
-              <div className="px-2.5 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                {group.label}
-              </div>
-            )}
-            <div className="space-y-0.5">
-              {group.items.map((item) => {
-                const active = moduleId === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => { setModuleId(item.id); setMobileNavOpen(false); }}
-                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors relative ${
-                      active
-                        ? 'bg-[#596B42]/10 text-[#26382B]'
-                        : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'
-                    }`}
-                  >
-                    {active && <span className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-r bg-[#596B42]" />}
-                    <item.icon className="w-4 h-4 shrink-0" />
-                    {!collapsed && <span className="truncate flex-1 text-left">{item.label}</span>}
-                    {!collapsed && item.badge && (
-                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-zinc-900 text-white">{item.badge}</span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-      </nav>
-
-      <div className="p-3 border-t border-zinc-200 space-y-1.5">
+      {/* Main Navigation */}
+      <nav className="flex-1 overflow-y-auto px-3 pb-3 space-y-1">
         {!collapsed && (
-          <div className="px-2 py-1">
-            <div className="text-xs font-semibold text-zinc-900 truncate">{userName}</div>
-            <div className="text-[11px] text-zinc-500 truncate">{userEmail}</div>
+          <div className="px-2.5 pb-1.5 pt-1 text-[10px] font-bold uppercase tracking-[0.1em] text-[#5A6A5C]">
+            {isPlatform && !hasTenantWorkspace ? 'PLATFORM CONTROL' : 'MAIN NAVIGATION'}
           </div>
         )}
-        <button
-          type="button"
-          onClick={onSignOut}
-          className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs text-zinc-600 hover:bg-zinc-100 hover:text-red-700"
-        >
-          <LogOut className="w-4 h-4 shrink-0" />
-          {!collapsed && <span>Sign Out</span>}
-        </button>
-      </div>
+        {navItems.map((item) => {
+          const active = moduleId === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setModuleId(item.id);
+                setMobileNavOpen(false);
+              }}
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-full text-[13px] font-medium transition-all ${
+                active
+                  ? 'koji-nav-active font-semibold'
+                  : 'text-[#2E3F30] hover:bg-white/55 hover:text-[#1A3A24]'
+              }`}
+            >
+              <item.icon className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-[#3D523E]'}`} />
+              {!collapsed && <span className="truncate flex-1 text-left">{item.label}</span>}
+              {!collapsed && item.badge !== undefined && (
+                <span
+                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                    active ? 'bg-white/25 text-white' : 'bg-[#1A3A24] text-white'
+                  }`}
+                >
+                  {item.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Bottom Active Tenant + Upgrade Plan Liquid Glass Cards */}
+      {!collapsed && (
+        <div className="p-3 space-y-2.5 shrink-0">
+          {/* Active Tenant Pill Card */}
+          <div className="koji-saas-card p-3 space-y-2 rounded-[18px]">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#274C32] to-[#596B42] text-white flex items-center justify-center text-xs font-bold shrink-0">
+                {activeTenant.name.slice(0, 2).toUpperCase()}
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-[#1B281D] truncate">{activeTenant.name}</div>
+                <div className="flex items-center gap-1 text-[10px] font-semibold text-emerald-700">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  <span>{isPlatform && !hasTenantWorkspace ? 'Platform Owner' : 'Active Tenant'}</span>
+                </div>
+              </div>
+            </div>
+            {(context?.memberships?.length || 0) > 1 ? (
+              <select
+                className="w-full text-[11px] font-semibold text-[#1A3A24] bg-white/75 border border-white rounded-full px-2.5 py-1 outline-none"
+                value={activeTenant.id}
+                onChange={(e) => void refreshContext(e.target.value)}
+              >
+                {context!.memberships.map((m) => (
+                  <option key={m.tenantId} value={m.tenantId}>
+                    Switch: {m.tenantName}
+                  </option>
+                ))}
+              </select>
+            ) : hasTenantWorkspace ? (
+              <a
+                href={`/t/${activeTenant.slug}`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-[11px] font-semibold text-[#34432D] hover:text-[#1A3A24] inline-flex items-center gap-1"
+              >
+                <span>Open Storefront</span>
+                <ArrowRight className="w-3 h-3" />
+              </a>
+            ) : null}
+          </div>
+
+          {/* Upgrade Your Plan Glass Card */}
+          {hasTenantWorkspace && (
+            <div className="koji-saas-card p-3.5 rounded-[18px] space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-[#1B281D]">Upgrade Your Plan</span>
+                <TrendingUp className="w-3.5 h-3.5 text-[#596B42]" />
+              </div>
+              <p className="text-[11px] leading-snug text-[#5A6A5C]">
+                Unlock more outlets, staff &amp; AI capacity for your business.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setModuleId('billing');
+                  setMobileNavOpen(false);
+                }}
+                className="koji-saas-btn-primary px-3 py-1.5 text-[11px] inline-flex items-center gap-1"
+              >
+                <span>View Plans</span>
+                <ArrowRight className="w-3 h-3" />
+              </button>
+            </div>
+          )}
+
+          <div className="px-1 text-[10px] text-[#5A6A5C]">
+            © {new Date().getFullYear()} KOJI. Powered by <strong>RAW DIGITAL TECH</strong>
+          </div>
+        </div>
+      )}
     </div>
   );
 
   return (
     <div className="koji-saas-root min-h-[100dvh] flex">
-      {/* Desktop & Tablet Sidebar (Glass Chrome) */}
-      <aside className={`hidden md:flex flex-col bg-white/80 backdrop-blur-xl border-r border-[#DCE0DC] shrink-0 transition-all shadow-[1px_0_0_rgba(255,255,255,0.8)] ${collapsed ? 'w-[64px]' : 'w-[238px]'}`}>
+      {/* Desktop & Tablet Liquid Glass Sidebar */}
+      <aside
+        className={`hidden md:flex flex-col koji-glass-sidebar shrink-0 transition-all sticky top-0 h-[100dvh] ${
+          collapsed ? 'w-[68px]' : 'w-[242px]'
+        }`}
+      >
         {sidebarContent}
       </aside>
 
       {/* Mobile Drawer */}
       {mobileNavOpen && (
         <div className="fixed inset-0 z-50 md:hidden flex">
-          <div className="fixed inset-0 bg-[#26382B]/40 backdrop-blur-[2px]" onClick={() => setMobileNavOpen(false)} />
-          <aside className="relative z-10 w-[264px] max-w-[85vw] bg-white/95 backdrop-blur-xl h-full shadow-2xl border-r border-[#DCE0DC]">
+          <div className="fixed inset-0 bg-[#1A3A24]/35 backdrop-blur-xs" onClick={() => setMobileNavOpen(false)} />
+          <aside className="relative z-10 w-[264px] max-w-[85vw] koji-glass-sidebar h-full shadow-2xl">
             {sidebarContent}
           </aside>
         </div>
       )}
 
-      {/* Main Content */}
+      {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Topbar (Glass Chrome iOS) */}
-        <header className="h-14 bg-white/75 backdrop-blur-xl border-b border-[#DCE0DC] px-3 sm:px-6 flex items-center justify-between gap-3 sticky top-0 z-20 shadow-[0_1px_0_rgba(255,255,255,0.85)]">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <button type="button" onClick={() => setMobileNavOpen(true)} className="md:hidden p-1.5 rounded-lg hover:bg-zinc-100" aria-label="Open menu">
-              <Menu className="w-5 h-5 text-zinc-700" />
+        {/* Liquid Glass Chrome Top Bar */}
+        <header className="px-4 sm:px-6 pt-3.5 pb-2 flex items-center justify-between gap-3 sticky top-0 z-20">
+          <div className="flex items-center gap-2.5 flex-1 max-w-xl">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              className="md:hidden koji-glass-pill p-2 text-[#1A3A24]"
+              aria-label="Open menu"
+            >
+              <Menu className="w-4 h-4" />
             </button>
-            <div className="hidden sm:flex items-center gap-1.5 text-xs text-zinc-500">
-              <span className="font-medium text-zinc-900 truncate max-w-[140px]">{activeTenant.name}</span>
-              <ChevronRight className="w-3.5 h-3.5 text-zinc-400" />
-              <span className="text-zinc-600">{activeNav?.label}</span>
-            </div>
-          </div>
 
-          <div className="flex items-center gap-2">
-            {/* Global Search Trigger */}
+            {/* Full-Pill Frosted Glass Search Trigger */}
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              className="koji-saas-btn-secondary px-2.5 py-1.5 text-xs inline-flex items-center gap-2 text-zinc-500"
+              className="koji-glass-pill flex-1 flex items-center justify-between gap-2 px-4 py-2 text-xs text-[#5A6A5C] hover:text-[#1A3A24] transition"
             >
-              <Search className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">Search modules...</span>
-              <kbd className="hidden md:inline text-[10px] px-1 rounded bg-zinc-100 border border-zinc-200">⌘K</kbd>
+              <span className="inline-flex items-center gap-2 truncate">
+                <Search className="w-3.5 h-3.5 text-[#3D523E]" />
+                <span className="truncate">Search anything...</span>
+              </span>
+              <kbd className="hidden sm:inline text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-white/75 border border-white text-[#34432D]">
+                ⌘K
+              </kbd>
             </button>
+          </div>
 
-            {/* Tenant Switcher */}
-            {(context?.memberships?.length || 0) > 1 && (
+          {/* Right Chrome Controls */}
+          <div className="flex items-center gap-2">
+            {(context?.branches?.length || 0) > 0 && hasTenantWorkspace && (
               <select
-                className="koji-saas-input text-xs py-1.5 w-auto max-w-[160px]"
-                value={activeTenant.id}
-                onChange={(e) => void refreshContext(e.target.value)}
-              >
-                {context!.memberships.map((m) => (
-                  <option key={m.tenantId} value={m.tenantId}>{m.tenantName}</option>
-                ))}
-              </select>
-            )}
-
-            {/* Branch Switcher */}
-            {(context?.branches?.length || 0) > 0 && (
-              <select
-                className="hidden sm:block koji-saas-input text-xs py-1.5 w-auto max-w-[180px]"
+                className="hidden lg:block koji-glass-pill text-xs font-semibold text-[#1B281D] px-3.5 py-2 outline-none max-w-[190px]"
                 value={activeBranchId || ''}
                 onChange={(e) => setActiveBranchId(e.target.value)}
               >
                 {context!.branches.map((b) => (
-                  <option key={b.id} value={b.id}>{b.name}</option>
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
                 ))}
               </select>
             )}
 
-            {hasTenantWorkspace && (
-              <a
-                href={`/t/${activeTenant.slug}`}
-                onClick={(e) => {
-                  if (activeTenant.slug === 'koji-space') {
-                    e.preventDefault();
-                    window.location.href = '/t/koji-space';
-                  }
-                }}
-                className="koji-saas-btn-secondary px-2.5 py-1.5 text-xs hidden sm:inline-flex items-center gap-1"
+            <button
+              type="button"
+              onClick={() => void refreshContext()}
+              title="Refresh workspace"
+              className="koji-glass-pill w-9 h-9 inline-flex items-center justify-center text-[#2E3F30] hover:text-[#1A3A24]"
+            >
+              <RefreshCw className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setModuleId(hasTenantWorkspace ? 'inbox' : 'super_admin')}
+              title="Notifications & Inbox"
+              className="koji-glass-pill relative w-9 h-9 inline-flex items-center justify-center text-[#2E3F30] hover:text-[#1A3A24]"
+            >
+              <Bell className="w-4 h-4" />
+              {unreadBadge > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-red-600 text-white text-[9px] font-bold inline-flex items-center justify-center">
+                  {unreadBadge}
+                </span>
+              )}
+            </button>
+
+            {/* User Profile Glass Pill */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setProfileMenuOpen((v) => !v)}
+                className="koji-glass-pill pl-1.5 pr-3 py-1 inline-flex items-center gap-2 text-left"
               >
-                <Globe className="w-3.5 h-3.5" />Storefront
-              </a>
-            )}
+                <span className="w-7 h-7 rounded-full bg-gradient-to-br from-[#1A3A24] to-[#596B42] text-white text-[11px] font-bold inline-flex items-center justify-center">
+                  {initials}
+                </span>
+                <span className="hidden sm:block leading-tight">
+                  <span className="block text-xs font-bold text-[#1B281D] max-w-[120px] truncate">{userName}</span>
+                  <span className="block text-[10px] text-[#5A6A5C] capitalize">{activeTenant.role}</span>
+                </span>
+                <ChevronDown className="w-3.5 h-3.5 text-[#5A6A5C]" />
+              </button>
+
+              {profileMenuOpen && (
+                <div className="absolute right-0 mt-2 w-56 koji-saas-card p-2 z-50 space-y-1">
+                  <div className="px-3 py-2 border-b border-[#DCE0DC]/70">
+                    <div className="text-xs font-bold text-[#1B281D] truncate">{userName}</div>
+                    <div className="text-[11px] text-[#5A6A5C] truncate">{userEmail}</div>
+                  </div>
+                  {hasTenantWorkspace && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setModuleId('settings');
+                        setProfileMenuOpen(false);
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-[#2E3F30] hover:bg-white/70"
+                    >
+                      <Settings className="w-3.5 h-3.5" />
+                      <span>Team, TOTP MFA &amp; Security</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      onSignOut();
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-red-700 hover:bg-red-50"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>Sign Out</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 
         {/* Module Body */}
-        <main className={`flex-1 min-w-0 ${OPS_TAB_BY_MODULE[moduleId] ? 'p-0' : 'p-4 sm:p-6 max-w-[1440px] w-full mx-auto'}`}>
+        <main
+          className={`flex-1 min-w-0 ${
+            OPS_TAB_BY_MODULE[moduleId] ? 'p-3 sm:p-5' : 'px-4 sm:px-6 py-4 max-w-[1440px] w-full mx-auto'
+          }`}
+        >
           {moduleId === 'dashboard' && (
             <DashboardOverview
               api={api}
+              userName={userName}
               tenantName={activeTenant.name}
               tenantSlug={activeTenant.slug}
               websiteType={activeTenant.websiteType}
@@ -456,72 +549,76 @@ export function KojiSaasShell({
               flagshipCmsNode={flagshipCmsNode}
             />
           )}
-          {moduleId === 'commerce' && (
-            <CommerceStudio api={api} tenantSlug={activeTenant.slug} />
-          )}
+          {moduleId === 'commerce' && <CommerceStudio api={api} tenantSlug={activeTenant.slug} />}
           {moduleId === 'tx_engine' && (
-            <TransactionEngineStudio
-              api={api}
-              tenantSlug={activeTenant.slug}
-              activeBranchId={activeBranchId}
-            />
+            <TransactionEngineStudio api={api} tenantSlug={activeTenant.slug} activeBranchId={activeBranchId} />
           )}
-          {moduleId === 'finance_ledger' && (
-            <FinanceLedgerStudio api={api} tenantSlug={activeTenant.slug} />
-          )}
+          {moduleId === 'finance_ledger' && <FinanceLedgerStudio api={api} tenantSlug={activeTenant.slug} />}
           {OPS_TAB_BY_MODULE[moduleId] && (
-            <div className="w-full min-h-[calc(100dvh-56px)]">
+            <div className="koji-saas-card overflow-hidden min-h-[calc(100dvh-96px)]">
               {renderOperations ? renderOperations(OPS_TAB_BY_MODULE[moduleId]!) : operationsNode}
             </div>
           )}
-          {moduleId === 'inbox' && (
-            <UnifiedInboxStudio api={api} tenantSlug={activeTenant.slug} />
-          )}
-          {moduleId === 'bi_automations' && (
-            <BiCrmAutomationStudio api={api} tenantSlug={activeTenant.slug} />
-          )}
-          {moduleId === 'ai' && (
-            <KojiAiStudio api={api} tenantSlug={activeTenant.slug} />
-          )}
-          {moduleId === 'hospitality' && (
-            <HospitalityStudio api={api} tenantSlug={activeTenant.slug} />
-          )}
-          {moduleId === 'billing' && (
-            <SubscriptionBillingPanel api={api} tenantSlug={activeTenant.slug} />
-          )}
-          {moduleId === 'settings' && (
-            <SettingsSecurityPanel api={api} tenantSlug={activeTenant.slug} />
-          )}
+          {moduleId === 'inbox' && <UnifiedInboxStudio api={api} tenantSlug={activeTenant.slug} />}
+          {moduleId === 'bi_automations' && <BiCrmAutomationStudio api={api} tenantSlug={activeTenant.slug} />}
+          {moduleId === 'ai' && <KojiAiStudio api={api} tenantSlug={activeTenant.slug} />}
+          {moduleId === 'hospitality' && <HospitalityStudio api={api} tenantSlug={activeTenant.slug} />}
+          {moduleId === 'billing' && <SubscriptionBillingPanel api={api} tenantSlug={activeTenant.slug} />}
+          {moduleId === 'settings' && <SettingsSecurityPanel api={api} tenantSlug={activeTenant.slug} />}
         </main>
       </div>
 
+      {/* Floating Bottom-Right Quick AI / Inbox Glass Bubble (matches mockup) */}
+      {hasTenantWorkspace && (
+        <button
+          type="button"
+          onClick={() => setModuleId('ai')}
+          title="Open KOJI AI Assistant"
+          className="fixed bottom-5 right-5 z-30 w-12 h-12 rounded-full bg-[#1A3A24] text-white shadow-[0_12px_28px_-6px_rgba(26,58,36,0.6)] border border-white/30 flex items-center justify-center hover:scale-105 transition"
+        >
+          <MessageSquare className="w-5 h-5" />
+        </button>
+      )}
+
       {/* Cmd+K Search Palette */}
       {searchOpen && (
-        <div className="fixed inset-0 z-50 bg-zinc-900/40 backdrop-blur-[2px] flex items-start justify-center pt-20 p-4" onClick={() => setSearchOpen(false)}>
-          <div className="koji-saas-card w-full max-w-md overflow-hidden shadow-xl" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center gap-2 px-3.5 py-2.5 border-b border-zinc-200">
-              <Search className="w-4 h-4 text-zinc-400" />
+        <div
+          className="fixed inset-0 z-50 bg-[#1A3A24]/30 backdrop-blur-xs flex items-start justify-center pt-20 p-4"
+          onClick={() => setSearchOpen(false)}
+        >
+          <div className="koji-saas-card w-full max-w-md overflow-hidden shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center gap-2 px-4 py-3 border-b border-[#DCE0DC]">
+              <Search className="w-4 h-4 text-[#596B42]" />
               <input
                 autoFocus
-                className="flex-1 text-sm outline-none bg-transparent"
-                placeholder="Jump to module..."
+                className="flex-1 text-sm outline-none bg-transparent text-[#1B281D]"
+                placeholder="Jump to any module..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
-              <button type="button" onClick={() => setSearchOpen(false)}><X className="w-4 h-4 text-zinc-400" /></button>
+              <button type="button" onClick={() => setSearchOpen(false)}>
+                <X className="w-4 h-4 text-[#5A6A5C]" />
+              </button>
             </div>
-            <div className="max-h-72 overflow-y-auto p-1.5">
+            <div className="max-h-72 overflow-y-auto p-2 space-y-0.5">
               {searchMatches.map((item) => (
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => { setModuleId(item.id); setSearchOpen(false); setSearchQuery(''); }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+                  onClick={() => {
+                    setModuleId(item.id);
+                    setSearchOpen(false);
+                    setSearchQuery('');
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#2E3F30] hover:bg-white/80"
                 >
-                  <item.icon className="w-4 h-4 text-zinc-500" />
+                  <item.icon className="w-4 h-4 text-[#596B42]" />
                   <span>{item.label}</span>
                 </button>
               ))}
+              {searchMatches.length === 0 && (
+                <div className="text-center py-6 text-xs text-[#5A6A5C]">No matching modules.</div>
+              )}
             </div>
           </div>
         </div>

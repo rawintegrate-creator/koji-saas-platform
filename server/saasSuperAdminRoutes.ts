@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import type { Express, Request, Response } from 'express';
 import { broadcastLiveEvent, getLiveClientCount } from './liveHub';
+import { ensureDefaultChartOfAccounts } from './referenceAdaptations';
+import { ensureIdentityTables, hashPasswordScrypt } from './identityStore';
 import {
   nowMs,
   safeJsonParse,
@@ -288,6 +290,168 @@ export function registerSuperAdminRoutes(
     broadcastLiveEvent('saas:tenants_updated', { tenantId, action: 'created' }, { platformOnly: true });
     const created = db.prepare(`SELECT * FROM tenants WHERE id = ?`).get(tenantId);
     res.status(201).json({ tenant: created, primaryBranchId: branchId });
+  });
+
+  // Public self-serve tenant registration (for onboarding new F&B / hospitality clients immediately)
+  const RESERVED_SLUGS = new Set([
+    'koji-space',
+    'admin',
+    'super-admin',
+    'backoffice',
+    'back-office',
+    'api',
+    'login',
+    'signup',
+    'register',
+    'app',
+    'platform',
+    'raw-digital-tech',
+  ]);
+
+  app.post('/api/public/tenants/register', async (req: Request, res: Response) => {
+    ensureIdentityTables(saasDb);
+    const businessName = String(req.body?.businessName || req.body?.name || '').trim().slice(0, 80);
+    const rawSlug = String(req.body?.slug || businessName);
+    const slug = slugify(rawSlug);
+    const ownerName = String(req.body?.ownerName || '').trim().slice(0, 80);
+    const ownerEmail = String(req.body?.ownerEmail || '').trim().toLowerCase();
+    const password = String(req.body?.password || '');
+    const businessType = String(req.body?.businessType || 'cafe').trim();
+    const planCode = ['starter', 'growth', 'enterprise'].includes(String(req.body?.planCode || '').trim())
+      ? String(req.body.planCode).trim()
+      : 'starter';
+    const templateId = (String(req.body?.templateId || businessType || 'cafe').trim() || 'cafe') as WebsiteTemplateId;
+    const phone = String(req.body?.phone || '').trim().slice(0, 32);
+    const address = String(req.body?.address || '').trim().slice(0, 200);
+    const brandColor = String(req.body?.brandColor || '#596B42').trim();
+
+    if (businessName.length < 2) {
+      res.status(400).json({ error: 'Nama bisnis minimal 2 karakter.' });
+      return;
+    }
+    if (!slug || slug.length < 2 || RESERVED_SLUGS.has(slug)) {
+      res.status(400).json({ error: `URL slug "${slug}" tidak tersedia. Pilih nama unik lain.` });
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail)) {
+      res.status(400).json({ error: 'Alamat email owner tidak valid.' });
+      return;
+    }
+    if (password.length < 8) {
+      res.status(400).json({ error: 'Password minimal 8 karakter.' });
+      return;
+    }
+
+    const existingSlug = db.prepare(`SELECT id FROM tenants WHERE slug = ?`).get(slug);
+    if (existingSlug) {
+      res.status(409).json({ error: `Slug "${slug}" sudah dipakai tenant lain.` });
+      return;
+    }
+    const existingAccount = db
+      .prepare(`SELECT id FROM tenant_staff_accounts WHERE lower(email) = lower(?)`)
+      .get(ownerEmail);
+    if (existingAccount) {
+      res.status(409).json({ error: 'Email tersebut sudah terdaftar. Silakan login di /backoffice.' });
+      return;
+    }
+
+    const plan = db.prepare(`SELECT * FROM plans WHERE code = ? AND active = 1`).get(planCode) as
+      | { id: string; monthly_price_idr: number }
+      | undefined;
+    if (!plan) {
+      res.status(400).json({ error: `Paket "${planCode}" tidak ditemukan.` });
+      return;
+    }
+
+    const ts = nowMs();
+    const tenantId = uid('tnt');
+    const branchId = uid('br');
+    const staffId = uid('stf');
+    const displayOwner = ownerName || ownerEmail.split('@')[0];
+    const branchName = `${businessName} — Outlet Utama`;
+    const passwordHash = hashPasswordScrypt(password);
+
+    const onboarding = {
+      businessProfile: true,
+      primaryBranch: true,
+      ownerMembership: true,
+      websiteInitialized: true,
+      commerceInitialized: true,
+      paymentProviderVerified: false,
+      channelsConnected: false,
+      dbInvariantsVerified: true,
+    };
+
+    saasDb.transaction(() => {
+      db.prepare(`
+        INSERT INTO tenants (
+          id, slug, name, business_type, status, is_flagship, website_type,
+          owner_email, phone, address, timezone, currency, tax_rate_percent,
+          brand_color, logo_url, onboarding_json, verified_at, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, 'active', 0, 'standard_builder', ?, ?, ?, 'Asia/Jakarta', 'IDR', 11, ?, '', ?, ?, ?, ?)
+      `).run(tenantId, slug, businessName, businessType, ownerEmail, phone, address, brandColor, JSON.stringify(onboarding), ts, ts, ts);
+
+      db.prepare(`
+        INSERT INTO branches (
+          id, tenant_id, code, name, address, phone, opening_hours, status, is_primary, created_at, updated_at
+        ) VALUES (?, ?, 'MAIN', ?, ?, ?, '08:00 - 22:00', 'active', 1, ?, ?)
+      `).run(branchId, tenantId, branchName, address, phone, ts, ts);
+
+      db.prepare(`
+        INSERT INTO tenant_memberships (
+          id, tenant_id, user_email, user_name, role, branch_scope, status, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, 'owner', 'all', 'active', ?, ?)
+      `).run(uid('mem'), tenantId, ownerEmail, displayOwner, ts, ts);
+
+      db.prepare(`
+        INSERT INTO tenant_staff_accounts (
+          id, tenant_id, email, name, phone, password_hash, role, status, active, mfa_enabled, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, 'owner', 'approved', 1, 0, ?, ?)
+      `).run(staffId, tenantId, ownerEmail, displayOwner, phone, passwordHash, ts, ts);
+
+      db.prepare(`
+        INSERT INTO subscriptions (
+          id, tenant_id, plan_id, status, billing_cycle, price_idr,
+          trial_ends_at, current_period_start, current_period_end, provider, created_at, updated_at
+        ) VALUES (?, ?, ?, 'trialing', 'monthly', ?, ?, ?, ?, 'self_serve_trial', ?, ?)
+      `).run(uid('sub'), tenantId, plan.id, plan.monthly_price_idr, ts + 14 * 86400_000, ts, ts + 14 * 86400_000, ts, ts);
+
+      const defaultSite = buildDefaultWebsiteConfig(templateId, businessName, {
+        address,
+        phone,
+        email: ownerEmail,
+        brandColor,
+      });
+      db.prepare(`
+        INSERT INTO website_configs (tenant_id, template_id, draft_json, published_json, published_version, updated_by, updated_at)
+        VALUES (?, ?, ?, NULL, 0, ?, ?)
+      `).run(tenantId, templateId, JSON.stringify(defaultSite), ownerEmail, ts);
+
+      seedDefaultTenantChannelsAndPayments(db, tenantId);
+      ensureDefaultChartOfAccounts(db, tenantId);
+
+      logAuditEvent(db, {
+        tenantId,
+        branchId,
+        actorType: 'tenant',
+        actorEmail: ownerEmail,
+        action: 'tenant.self_registered',
+        targetType: 'tenant',
+        targetId: tenantId,
+        metadata: { slug, planCode, templateId, websiteType: 'standard_builder' },
+        ipAddress: getClientIp(req),
+      });
+    });
+
+    broadcastLiveEvent('saas:tenants_updated', { tenantId, action: 'self_registered' }, { platformOnly: true });
+    res.status(201).json({
+      ok: true,
+      tenant: { id: tenantId, slug, name: businessName, status: 'active', websiteType: 'standard_builder' },
+      primaryBranchId: branchId,
+      ownerEmail,
+      storefrontUrl: `/t/${slug}`,
+      backofficeUrl: '/backoffice',
+    });
   });
 
   // Verify real DB invariants before activating any tenant (including KOJI SPACE!)

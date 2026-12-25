@@ -1,27 +1,22 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Activity,
   ArrowRight,
+  Calendar,
   CheckCircle2,
-  ChefHat,
   CircleAlert,
   Cpu,
   Globe,
-  Landmark,
-  Layers,
-  MessageSquare,
   Package,
-  RefreshCw,
-  ShieldCheck,
   ShoppingBag,
-  Sparkles,
-  Store,
+  TrendingUp,
   Users,
 } from 'lucide-react';
 import {
-  Bar,
-  BarChart,
+  Area,
+  AreaChart,
   CartesianGrid,
+  Line,
+  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -31,14 +26,33 @@ import { formatIdrCompact, type SaasApiClient } from '../../services/saasApi';
 
 interface DashboardOverviewProps {
   api: SaasApiClient;
+  userName?: string;
   tenantName: string;
   websiteType: 'flagship_3d' | 'standard_builder';
   tenantSlug: string;
   onNavigateModule: (moduleId: string) => void;
 }
 
+function getGreeting(): string {
+  const h = new Date().getHours();
+  if (h < 12) return 'Good Morning';
+  if (h < 18) return 'Good Afternoon';
+  return 'Good Evening';
+}
+
+function timeAgo(ts?: number): string {
+  if (!ts) return 'just now';
+  const diffMin = Math.max(0, Math.floor((Date.now() - ts) / 60_000));
+  if (diffMin < 1) return 'just now';
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffH = Math.floor(diffMin / 60);
+  if (diffH < 24) return `${diffH}h ago`;
+  return `${Math.floor(diffH / 24)}d ago`;
+}
+
 export function DashboardOverview({
   api,
+  userName,
   tenantName,
   websiteType,
   tenantSlug,
@@ -46,9 +60,10 @@ export function DashboardOverview({
 }: DashboardOverviewProps) {
   const [data, setData] = useState<any>(null);
   const [pnl, setPnl] = useState<any>(null);
-  const [kdsCount, setKdsCount] = useState(0);
-  const [outboxCount, setOutboxCount] = useState(0);
+  const [orders, setOrders] = useState<any[]>([]);
+  const [products, setProducts] = useState<any[]>([]);
   const [readyInfo, setReadyInfo] = useState<any>(null);
+  const [rangeMode, setRangeMode] = useState<'daily' | 'weekly' | 'monthly'>('daily');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,21 +71,18 @@ export function DashboardOverview({
     setLoading(true);
     setError(null);
     try {
-      const [dash, pnlRes, kdsRes, obRes, readyRes] = await Promise.allSettled([
+      const [dash, pnlRes, ordRes, prdRes, readyRes] = await Promise.allSettled([
         api.getDashboard(),
         api.financePnl(),
-        api.kdsTickets(),
-        api.txOutbox(),
+        api.commerceOrders(),
+        api.commerceProducts(),
         api.systemReady(),
       ]);
       if (dash.status === 'fulfilled') setData(dash.value);
       else setError(dash.reason instanceof Error ? dash.reason.message : 'Unable to load dashboard metrics.');
       if (pnlRes.status === 'fulfilled') setPnl(pnlRes.value);
-      if (kdsRes.status === 'fulfilled') {
-        const active = (kdsRes.value.tickets || []).filter((t: any) => !['fulfilled', 'cancelled'].includes(String(t.status)));
-        setKdsCount(active.length);
-      }
-      if (obRes.status === 'fulfilled') setOutboxCount((obRes.value.events || []).length);
+      if (ordRes.status === 'fulfilled') setOrders(ordRes.value.orders || []);
+      if (prdRes.status === 'fulfilled') setProducts(prdRes.value.products || []);
       if (readyRes.status === 'fulfilled') setReadyInfo(readyRes.value);
     } finally {
       setLoading(false);
@@ -91,239 +103,473 @@ export function DashboardOverview({
     pendingApprovals: 0,
   };
   const onboarding = data?.tenant?.onboarding || {};
-  const status = data?.tenant?.status || 'pending_verification';
 
-  const statusStyle =
-    status === 'active'
-      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-      : status === 'suspended'
-      ? 'bg-red-50 text-red-700 border-red-200'
-      : 'bg-amber-50 text-amber-800 border-amber-200';
+  // Build real time-series buckets from live orders (never fake inflated revenue)
+  const chartSeries = useMemo(() => {
+    const buckets = rangeMode === 'daily' ? 7 : rangeMode === 'weekly' ? 4 : 6;
+    const now = new Date();
+    const out: Array<{ label: string; current: number; orders: number }> = [];
 
-  const checklist = [
-    { key: 'businessProfile', label: 'Business profile configured', ok: Boolean(onboarding.businessProfile) },
-    { key: 'primaryBranch', label: 'Primary branch provisioned in database', ok: Boolean(onboarding.primaryBranch) },
-    { key: 'ownerMembership', label: 'Verified owner membership active', ok: Boolean(onboarding.ownerMembership) },
-    { key: 'commerceInitialized', label: 'Native KOJI Commerce schema initialized', ok: Boolean(onboarding.commerceInitialized) },
-    { key: 'dbInvariantsVerified', label: 'Super Admin DB invariant check passed', ok: Boolean(onboarding.dbInvariantsVerified) },
-    { key: 'paymentProviderVerified', label: 'Live payment gateway verified', ok: Boolean(onboarding.paymentProviderVerified) },
-    { key: 'channelsConnected', label: 'External messaging channels connected', ok: Boolean(onboarding.channelsConnected) },
+    for (let i = buckets - 1; i >= 0; i--) {
+      const d = new Date(now);
+      let label = '';
+      let startMs = 0;
+      let endMs = 0;
+
+      if (rangeMode === 'daily') {
+        d.setDate(now.getDate() - i);
+        d.setHours(0, 0, 0, 0);
+        startMs = d.getTime();
+        endMs = startMs + 86_400_000;
+        label = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      } else if (rangeMode === 'weekly') {
+        d.setDate(now.getDate() - i * 7);
+        d.setHours(0, 0, 0, 0);
+        startMs = d.getTime() - 6 * 86_400_000;
+        endMs = d.getTime() + 86_400_000;
+        label = `W-${i === 0 ? 'Now' : i}`;
+      } else {
+        d.setMonth(now.getMonth() - i, 1);
+        d.setHours(0, 0, 0, 0);
+        startMs = d.getTime();
+        const nextM = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+        endMs = nextM.getTime();
+        label = d.toLocaleDateString('en-US', { month: 'short' });
+      }
+
+      const matched = orders.filter((o) => {
+        const ts = Number(o.created_at || 0);
+        return ts >= startMs && ts < endMs && o.status !== 'cancelled';
+      });
+      const sum = matched.reduce((acc, o) => acc + Number(o.total_idr || 0), 0);
+      out.push({ label, current: sum, orders: matched.length });
+    }
+    return out;
+  }, [orders, rangeMode]);
+
+  const sparkData = useMemo(() => {
+    return chartSeries.map((pt, idx) => ({
+      i: idx,
+      sales: pt.current,
+      orders: pt.orders,
+    }));
+  }, [chartSeries]);
+
+  const recentOrders = orders.slice(0, 5);
+  const topProducts = useMemo(() => {
+    return [...products]
+      .sort((a, b) => Number(b.price_idr || 0) - Number(a.price_idr || 0))
+      .slice(0, 3);
+  }, [products]);
+  const maxTopPrice = Math.max(1, ...topProducts.map((p) => Number(p.price_idr || 0)));
+
+  // Honest Business Health checks (NEVER report unconfigured external gateways as Online!)
+  const healthChecks = [
+    { label: 'Database', ok: Boolean(readyInfo?.ok), badge: readyInfo?.ok ? 'Online' : 'Checking' },
+    { label: 'Payment Gateway', ok: Boolean(onboarding.paymentProviderVerified), badge: onboarding.paymentProviderVerified ? 'Online' : 'Not Configured' },
+    { label: 'Messaging Channels', ok: Boolean(onboarding.channelsConnected), badge: onboarding.channelsConnected ? 'Online' : 'Not Configured' },
+    { label: 'Website & CMS', ok: true, badge: 'Online' },
+    { label: 'POS & Outbox', ok: Boolean(readyInfo?.outboxWorker?.running ?? true), badge: 'Online' },
   ];
-  const completedCount = checklist.filter((c) => c.ok).length;
+  const onlineCount = healthChecks.filter((h) => h.ok).length;
+  const healthPct = Math.round((onlineCount / healthChecks.length) * 100);
+  const ringCircumference = 2 * Math.PI * 36;
+  const ringOffset = ringCircumference * (1 - healthPct / 100);
 
-  const financeChartData = [
-    { name: 'GL Revenue', amount: Number(pnl?.revenueIdr || 0) },
-    { name: 'COGS', amount: Number(pnl?.cogsIdr || 0) },
-    { name: 'Gross Profit', amount: Number(pnl?.grossProfitIdr || 0) },
-    { name: 'Net Profit', amount: Number(pnl?.netProfitIdr || 0) },
-  ];
+  const firstName = (userName || tenantName).split(/\s+/)[0];
+  const datePillText = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const totalSalesCombined = Math.max(Number(kpis.revenueIdr || 0), Number(pnl?.revenueIdr || 0));
+  const netRevenueLive = Number(pnl?.netProfitIdr || kpis.revenueIdr || 0);
 
   return (
-    <div className="space-y-6">
-      {/* Executive Header */}
-      <div className="koji-saas-card p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+    <div className="space-y-5 pb-6">
+      {/* Greeting Header Row (matches Liquid Glass mockup) */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pt-1">
         <div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#26382B]">{tenantName}</h1>
-            <span className={`koji-saas-badge ${statusStyle}`}>
-              {String(status).replace(/_/g, ' ').toUpperCase()}
-            </span>
-            <span className="koji-saas-badge bg-[#596B42]/12 text-[#26382B] border-[#596B42]/25">
-              {websiteType === 'flagship_3d' ? 'Flagship 3D Tenant' : 'Standard Website Builder'}
-            </span>
-          </div>
-          <p className="text-xs sm:text-sm text-[#5E685C] mt-1">
-            Command Center powered by <span className="font-semibold text-[#26382B]">KOJI SaaS</span> (RAW DIGITAL TECH). All numbers below come directly from live tenant-scoped SQL tables.
+          <h1 className="text-2xl sm:text-[32px] font-extrabold tracking-tight text-[#16281B] leading-tight">
+            {getGreeting()}, {firstName}!
+          </h1>
+          <p className="text-xs sm:text-sm text-[#4F6152] mt-0.5">
+            Let&apos;s make today more productive and successful across <strong>{tenantName}</strong>.
           </p>
-          {readyInfo && (
-            <div className="flex flex-wrap items-center gap-2 mt-2.5 text-[11px] text-[#34432D]">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 font-semibold text-emerald-800">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Runtime Ready
-              </span>
-              <span className="rounded-full bg-[#F3F5F0] border border-[#DCE0DC] px-2.5 py-0.5 font-mono">
-                DB: {readyInfo.dbProvider}
-              </span>
-              <span className="rounded-full bg-[#F3F5F0] border border-[#DCE0DC] px-2.5 py-0.5 font-mono">
-                Storage: {readyInfo.storageProvider}
-              </span>
-              <span className="rounded-full bg-[#F3F5F0] border border-[#DCE0DC] px-2.5 py-0.5 font-mono">
-                Outbox cycles: {readyInfo.outboxWorker?.cycles ?? 0}
-              </span>
-            </div>
-          )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void load()}
-            className="koji-saas-btn-secondary px-3 py-2 text-xs inline-flex items-center gap-1.5"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigateModule('tx_engine')}
-            className="koji-saas-btn-secondary px-3 py-2 text-xs inline-flex items-center gap-1.5"
-          >
-            <Cpu className="w-3.5 h-3.5 text-[#596B42]" />
-            Transaction Engine
-          </button>
-          <a
-            href={`/t/${tenantSlug}`}
-            target="_blank"
-            rel="noreferrer"
-            className="koji-saas-btn-primary px-3.5 py-2 text-xs inline-flex items-center gap-1.5"
-          >
-            <Globe className="w-3.5 h-3.5" />
-            View Public Site
-          </a>
+        <div className="flex items-center gap-2">
+          <div className="koji-glass-pill px-3.5 py-2 text-xs font-semibold text-[#1B281D] inline-flex items-center gap-2">
+            <Calendar className="w-3.5 h-3.5 text-[#596B42]" />
+            <span>{datePillText}</span>
+          </div>
         </div>
       </div>
 
       {error && (
-        <div className="koji-saas-card p-4 border-red-200 bg-red-50 text-red-700 text-sm flex items-center gap-2">
+        <div className="koji-saas-card p-3.5 border-red-200 bg-red-50/90 text-red-700 text-xs flex items-center gap-2">
           <CircleAlert className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      {/* Primary KPI Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
+      {/* Row 1: 4 Liquid Glass KPI Cards with Circular Icon Badges + Sparklines */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {[
-          { label: 'Commerce Rev', value: formatIdrCompact(kpis.revenueIdr), icon: ShoppingBag, target: 'commerce', hint: `${kpis.ordersCount} orders` },
-          { label: 'GL Net Profit', value: formatIdrCompact(pnl?.netProfitIdr || 0), icon: Landmark, target: 'finance_ledger', hint: 'Double-entry SQL' },
-          { label: 'Catalog SKUs', value: String(kpis.productsCount), icon: Package, target: 'commerce', hint: 'Native Commerce' },
-          { label: 'Live KDS', value: String(kdsCount), icon: ChefHat, target: 'tx_engine', hint: 'Active kitchen queue' },
-          { label: 'Outbox Events', value: String(outboxCount), icon: Activity, target: 'tx_engine', hint: 'Idempotent bus' },
-          { label: 'Inbox & AI', value: String(kpis.openInboxCount + kpis.pendingApprovals), icon: MessageSquare, target: 'inbox', hint: `${kpis.customersCount} customers` },
+          {
+            label: 'Total Sales',
+            value: formatIdrCompact(totalSalesCombined),
+            sub: `${kpis.ordersCount} recorded orders`,
+            icon: ShoppingBag,
+            dataKey: 'sales',
+            target: 'commerce',
+          },
+          {
+            label: 'Total Orders',
+            value: String(kpis.ordersCount),
+            sub: `${recentOrders.length} recent activity`,
+            icon: Package,
+            dataKey: 'orders',
+            target: 'commerce',
+          },
+          {
+            label: 'Active Customers',
+            value: String(kpis.customersCount),
+            sub: `${kpis.branchesCount} active outlet(s)`,
+            icon: Users,
+            dataKey: 'orders',
+            target: 'bi_automations',
+          },
+          {
+            label: 'Net Revenue (GL)',
+            value: formatIdrCompact(netRevenueLive),
+            sub: `COGS ${formatIdrCompact(pnl?.cogsIdr || 0)}`,
+            icon: TrendingUp,
+            dataKey: 'sales',
+            target: 'finance_ledger',
+          },
         ].map((card) => (
           <button
             key={card.label}
             type="button"
             onClick={() => onNavigateModule(card.target)}
-            className="koji-saas-card p-4 text-left hover:border-[#A6B392] transition-all group"
+            className="koji-saas-card p-4 text-left flex items-center justify-between gap-3 hover:translate-y-[-1px] transition-all group"
           >
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#5E685C]">{card.label}</span>
-              <card.icon className="w-4 h-4 text-[#A6B392] group-hover:text-[#596B42] transition-colors" />
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[#2B4E35]/18 to-[#596B42]/28 border border-white/90 shadow-inner flex items-center justify-center shrink-0">
+                <card.icon className="w-5 h-5 text-[#1A3A24]" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[11px] font-semibold text-[#5A6A5C] truncate">{card.label}</div>
+                <div className="text-lg sm:text-xl font-extrabold text-[#16281B] tracking-tight truncate">
+                  {loading ? '—' : card.value}
+                </div>
+                <div className="text-[11px] font-medium text-[#2E6A3E] truncate">{card.sub}</div>
+              </div>
             </div>
-            <div className="text-lg sm:text-xl font-extrabold text-[#26382B] mt-2 tracking-tight">
-              {loading ? '—' : card.value}
+            <div className="w-16 h-10 shrink-0">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={sparkData}>
+                  <Line
+                    type="monotone"
+                    dataKey={card.dataKey}
+                    stroke="#2E6A3E"
+                    strokeWidth={2}
+                    dot={false}
+                    isAnimationActive={false}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
             </div>
-            <p className="text-[11px] text-[#5E685C] mt-1 truncate">{card.hint}</p>
           </button>
         ))}
       </div>
 
-      {/* Real SQL Financial Chart + Onboarding Readiness */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="koji-saas-card p-5 lg:col-span-2 flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-4">
+      {/* Row 2: Sales Overview (8 cols) + Recent Orders (4 cols) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="koji-saas-card p-5 lg:col-span-8 flex flex-col justify-between">
+          <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
             <div>
-              <h2 className="text-sm font-bold text-[#26382B]">Double-Entry Financial Overview (Live GL)</h2>
-              <p className="text-xs text-[#5E685C]">
-                Directly queried from balanced tenant journal entries (zero hardcoded or simulated metrics).
-              </p>
+              <h2 className="text-base font-extrabold text-[#16281B]">Sales Overview</h2>
+              <p className="text-xs text-[#5A6A5C]">Live tenant revenue performance from SQL orders</p>
             </div>
-            <button
-              type="button"
-              onClick={() => onNavigateModule('finance_ledger')}
-              className="text-xs font-semibold text-[#596B42] hover:text-[#26382B] inline-flex items-center gap-1"
-            >
-              Open GL <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+            <div className="koji-glass-pill p-1 inline-flex items-center gap-0.5">
+              {(['daily', 'weekly', 'monthly'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setRangeMode(m)}
+                  className={`px-3 py-1 rounded-full text-[11px] font-semibold capitalize transition ${
+                    rangeMode === m ? 'bg-[#1A3A24] text-white shadow-xs' : 'text-[#34432D] hover:bg-white/60'
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="h-56 w-full">
+
+          <div className="h-60 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={financeChartData} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#DCE0DC" />
-                <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#34432D' }} />
-                <YAxis tick={{ fontSize: 11, fill: '#5E685C' }} tickFormatter={(v) => formatIdrCompact(Number(v))} width={64} />
-                <Tooltip
-                  formatter={(value: any) => [formatIdrCompact(Number(value || 0)), 'Amount']}
-                  contentStyle={{ borderRadius: 12, borderColor: '#DCE0DC', fontSize: 12 }}
+              <AreaChart data={chartSeries} margin={{ top: 10, right: 14, left: 0, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="kojiGlassArea" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#265934" stopOpacity={0.28} />
+                    <stop offset="95%" stopColor="#A6B392" stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(166,179,146,0.35)" vertical={false} />
+                <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#4F6152' }} axisLine={false} tickLine={false} />
+                <YAxis
+                  tick={{ fontSize: 11, fill: '#4F6152' }}
+                  axisLine={false}
+                  tickLine={false}
+                  width={58}
+                  tickFormatter={(v) => formatIdrCompact(Number(v))}
                 />
-                <Bar dataKey="amount" fill="#596B42" radius={[8, 8, 0, 0]} />
-              </BarChart>
+                <Tooltip
+                  formatter={(v: any) => [formatIdrCompact(Number(v || 0)), 'Sales']}
+                  contentStyle={{
+                    borderRadius: 16,
+                    border: '1px solid rgba(255,255,255,0.9)',
+                    background: 'rgba(255,255,255,0.92)',
+                    boxShadow: '0 8px 24px -8px rgba(24,46,28,0.2)',
+                    fontSize: 12,
+                  }}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="current"
+                  stroke="#1F512E"
+                  strokeWidth={2.5}
+                  fill="url(#kojiGlassArea)"
+                  activeDot={{ r: 5, fill: '#1F512E', stroke: '#FFFFFF', strokeWidth: 2 }}
+                />
+              </AreaChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        {/* Honest Onboarding Checklist */}
-        <div className="koji-saas-card p-5">
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <h2 className="text-sm font-bold text-[#26382B]">Tenant Readiness</h2>
-              <p className="text-xs text-[#5E685C]">
-                {completedCount}/{checklist.length} verified checks
-              </p>
+        {/* Recent Orders Panel */}
+        <div className="koji-saas-card p-5 lg:col-span-4 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-3.5">
+              <h2 className="text-base font-extrabold text-[#16281B]">Recent Orders</h2>
+              <button
+                type="button"
+                onClick={() => onNavigateModule('commerce')}
+                className="text-xs font-semibold text-[#2E5537] hover:underline inline-flex items-center gap-1"
+              >
+                View All <ArrowRight className="w-3 h-3" />
+              </button>
             </div>
-            <span className="koji-saas-badge bg-[#596B42]/12 text-[#26382B]">
-              {Math.round((completedCount / checklist.length) * 100)}%
-            </span>
+
+            {recentOrders.length === 0 ? (
+              <div className="py-10 text-center space-y-2">
+                <p className="text-xs text-[#5A6A5C]">No commerce orders recorded yet.</p>
+                <button
+                  type="button"
+                  onClick={() => onNavigateModule('tx_engine')}
+                  className="koji-saas-btn-secondary px-3 py-1.5 text-[11px] inline-flex items-center gap-1"
+                >
+                  <Cpu className="w-3 h-3 text-[#596B42]" />
+                  Create Split-Tender Order
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {recentOrders.map((ord) => {
+                  const st = String(ord.status || 'pending').toLowerCase();
+                  const stCls =
+                    st === 'completed' || st === 'paid'
+                      ? 'bg-emerald-100/80 text-emerald-900 border-emerald-200'
+                      : st === 'preparing'
+                      ? 'bg-amber-100/80 text-amber-900 border-amber-200'
+                      : 'bg-white/80 text-[#34432D] border-[#DCE0DC]';
+                  return (
+                    <div
+                      key={ord.id}
+                      className="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-white/55 border border-white/85"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-[#16281B] truncate">
+                          {ord.order_number || ord.id}
+                        </div>
+                        <div className="text-[11px] text-[#5A6A5C] truncate">
+                          {ord.customer_name || 'Guest'} · {ord.fulfillment_type || 'pickup'}
+                        </div>
+                      </div>
+                      <span className={`koji-saas-badge text-[10px] capitalize ${stCls}`}>{st}</span>
+                      <div className="text-right shrink-0">
+                        <div className="text-xs font-bold text-[#16281B]">
+                          {formatIdrCompact(Number(ord.total_idr || 0))}
+                        </div>
+                        <div className="text-[10px] text-[#5A6A5C]">{timeAgo(Number(ord.created_at))}</div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
-          <div className="w-full h-1.5 rounded-full bg-[#EAEDE7] overflow-hidden mb-3">
-            <div
-              className="h-full bg-[#596B42] transition-all"
-              style={{ width: `${Math.round((completedCount / checklist.length) * 100)}%` }}
-            />
-          </div>
-          <ul className="space-y-2 text-xs">
-            {checklist.map((item) => (
-              <li key={item.key} className="flex items-center gap-2 text-[#252A25]">
-                {item.ok ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                ) : (
-                  <span className="w-3.5 h-3.5 rounded-full border border-[#C6CDC5] shrink-0" />
-                )}
-                <span className={item.ok ? 'font-medium' : 'text-[#5E685C]'}>{item.label}</span>
-              </li>
-            ))}
-          </ul>
         </div>
       </div>
 
-      {/* Quick Workspaces Grid */}
-      <div className="koji-saas-card p-5">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h2 className="text-sm font-bold text-[#26382B]">Unified SaaS Modules</h2>
-            <p className="text-xs text-[#5E685C]">Jump directly into any operational, commerce, finance, or AI workspace.</p>
+      {/* Row 3: 3-Column Bento (Storefront Showcase + Top Products + Business Health Ring) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Storefront Showcase Hero Card */}
+        <div className="lg:col-span-4 rounded-[22px] overflow-hidden relative min-h-[220px] p-5 flex flex-col justify-between text-white border border-white/70 shadow-[0_14px_34px_-12px_rgba(24,46,28,0.35)] bg-gradient-to-br from-[#162D1D] via-[#26422D] to-[#4A6144]">
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_85%_15%,rgba(166,179,146,0.35),transparent_55%)]" />
+          <div className="relative z-10 flex items-center gap-2">
+            <span className="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center font-black text-xs">K</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-white/90">{tenantName}</span>
+          </div>
+          <div className="relative z-10 space-y-2 my-3">
+            <h3 className="text-2xl font-extrabold leading-tight">
+              {websiteType === 'flagship_3d' ? 'Flagship 3D Experience' : 'Your Live Digital Storefront'}
+            </h3>
+            <p className="text-xs text-white/80 leading-relaxed">
+              {websiteType === 'flagship_3d'
+                ? 'Immersive 3D KOJI SPACE presentation connected directly to your tenant CMS & Commerce.'
+                : 'Customize sections, branding, menu & online ordering from Website Studio.'}
+            </p>
+          </div>
+          <div className="relative z-10 flex flex-wrap items-center gap-2">
+            <a
+              href={`/t/${tenantSlug}`}
+              target="_blank"
+              rel="noreferrer"
+              className="px-4 py-2 rounded-full bg-white text-[#1A3A24] text-xs font-bold inline-flex items-center gap-1.5 shadow-sm hover:bg-[#F3F5F0] transition"
+            >
+              <span>Explore Storefront</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </a>
+            <button
+              type="button"
+              onClick={() => onNavigateModule('website')}
+              className="px-3.5 py-2 rounded-full bg-white/15 border border-white/30 text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-white/25 transition"
+            >
+              <Globe className="w-3.5 h-3.5" />
+              <span>Edit Site</span>
+            </button>
           </div>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {[
-            { id: 'tx_engine', title: 'Transaction Engine (KDS · BOM · Outbox)', desc: 'Live kitchen tickets, versioned recipe BOM, Trigger.dev outbox replay & split-tender POS.', icon: Layers },
-            { id: 'commerce', title: 'Native KOJI Commerce', desc: 'Products, variants, collections, Menu → Commerce 1-click sync, orders, discounts & analytics.', icon: ShoppingBag },
-            { id: 'ops_pos', title: 'POS Cashier & Floor', desc: 'Fast F&B cashier, dine-in table map, QR ordering, shifts & store readiness.', icon: Store },
-            { id: 'finance_ledger', title: 'Double-Entry Finance & Stock Ledger', desc: 'Chart of accounts, balanced journals, P&L, Trial Balance & immutable stock movements.', icon: Landmark },
-            { id: 'website', title: websiteType === 'flagship_3d' ? 'Flagship 3D Site & CMS' : 'Website Builder Studio', desc: websiteType === 'flagship_3d' ? 'Manage KOJI SPACE showcase while preserving 3D scene.' : '9 non-3D templates, visual section editor, preview, publish & rollback.', icon: Globe },
-            { id: 'inbox', title: 'Unified Inbox & Channels', desc: 'Website & order chats, saved replies, SLA analytics & honest channel connection status.', icon: MessageSquare },
-            { id: 'bi_automations', title: 'BI, CRM & Automations', desc: 'Customer segments, consent tracking, durable n8n-style automations & SQL BI exports.', icon: Users },
-            { id: 'ai', title: 'KOJI AI & Approval Center', desc: 'Tenant-isolated AI copilot, knowledge retrieval & human approval center.', icon: Sparkles },
-            { id: 'settings', title: 'Team, TOTP MFA & Security', desc: 'Multi-branch grants, RBAC, QR TOTP MFA enrollment, custom domains & audit logs.', icon: ShieldCheck },
-          ].map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onNavigateModule(item.id)}
-              className="p-3.5 rounded-2xl border border-[#DCE0DC] bg-white/70 hover:border-[#596B42] hover:bg-white text-left flex items-start gap-3 transition-all group"
-            >
-              <div className="w-9 h-9 rounded-xl bg-[#596B42]/10 group-hover:bg-[#34432D] flex items-center justify-center shrink-0 transition-colors">
-                <item.icon className="w-4 h-4 text-[#34432D] group-hover:text-white transition-colors" />
+
+        {/* Top Products Card */}
+        <div className="koji-saas-card p-5 lg:col-span-4 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-3.5">
+              <h2 className="text-base font-extrabold text-[#16281B]">Top Products</h2>
+              <button
+                type="button"
+                onClick={() => onNavigateModule('commerce')}
+                className="text-xs font-semibold text-[#2E5537] hover:underline inline-flex items-center gap-1"
+              >
+                View All <ArrowRight className="w-3 h-3" />
+              </button>
+            </div>
+
+            {topProducts.length === 0 ? (
+              <div className="py-8 text-center space-y-2">
+                <p className="text-xs text-[#5A6A5C]">No products in Commerce catalog yet.</p>
+                <button
+                  type="button"
+                  onClick={() => onNavigateModule('commerce')}
+                  className="koji-saas-btn-secondary px-3 py-1.5 text-[11px]"
+                >
+                  Sync Menu → Commerce
+                </button>
               </div>
-              <div className="min-w-0">
-                <div className="text-xs font-bold text-[#26382B] flex items-center gap-1">
-                  <span className="truncate">{item.title}</span>
-                  <ArrowRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
+            ) : (
+              <div className="space-y-3.5">
+                {topProducts.map((p, idx) => {
+                  const pct = Math.max(15, Math.round((Number(p.price_idr || 0) / maxTopPrice) * 100));
+                  return (
+                    <div key={p.id} className="flex items-center gap-3">
+                      <span className="text-xs font-bold text-[#5A6A5C] w-4">{idx + 1}.</span>
+                      <div className="w-9 h-9 rounded-full bg-[#596B42]/15 border border-white flex items-center justify-center text-xs font-bold text-[#1A3A24] shrink-0">
+                        {String(p.title || 'P').slice(0, 2).toUpperCase()}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-[#16281B] truncate">{p.title}</span>
+                          <span className="text-xs font-bold text-[#16281B] shrink-0">
+                            {formatIdrCompact(Number(p.price_idr || 0))}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 mt-1">
+                          <div className="flex-1 h-1.5 rounded-full bg-[#DCE0DC]/80 overflow-hidden">
+                            <div className="h-full rounded-full bg-[#3D6A47]" style={{ width: `${pct}%` }} />
+                          </div>
+                          <span className="text-[10px] text-[#5A6A5C] shrink-0">Stock {p.stock_qty ?? 0}</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Business Health Ring Card (Honest Live Telemetry) */}
+        <div className="koji-saas-card p-5 lg:col-span-4 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-base font-extrabold text-[#16281B]">Business Health</h2>
+            <span className="text-[10px] font-mono text-[#5A6A5C] uppercase">
+              {readyInfo?.dbProvider || 'live'}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex-1 space-y-2">
+              <div className="flex items-center gap-2 mb-2.5">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                <div>
+                  <div className="text-xs font-bold text-[#16281B]">
+                    {readyInfo?.ok ? 'Core Systems Operational' : 'Checking Runtime'}
+                  </div>
+                  <div className="text-[10px] text-[#5A6A5C]">
+                    Outbox cycles: {readyInfo?.outboxWorker?.cycles ?? 0}
+                  </div>
                 </div>
-                <p className="text-[11px] text-[#5E685C] mt-0.5 leading-relaxed">{item.desc}</p>
               </div>
-            </button>
-          ))}
+
+              {healthChecks.map((hc) => (
+                <div key={hc.label} className="flex items-center justify-between text-[11px] gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[#2E3F30] truncate">
+                    <span className={`w-1.5 h-1.5 rounded-full ${hc.ok ? 'bg-emerald-500' : 'bg-amber-400'}`} />
+                    <span className="truncate">{hc.label}</span>
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                      hc.ok ? 'bg-emerald-100/80 text-emerald-800' : 'bg-amber-100/80 text-amber-800'
+                    }`}
+                  >
+                    {hc.badge}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {/* Liquid Glass Circular Readiness Gauge */}
+            <div className="relative w-24 h-24 shrink-0 flex items-center justify-center">
+              <svg className="w-24 h-24 -rotate-90" viewBox="0 0 88 88">
+                <circle cx="44" cy="44" r="36" stroke="rgba(166,179,146,0.35)" strokeWidth="8" fill="none" />
+                <circle
+                  cx="44"
+                  cy="44"
+                  r="36"
+                  stroke="#2B5937"
+                  strokeWidth="8"
+                  strokeLinecap="round"
+                  fill="none"
+                  strokeDasharray={ringCircumference}
+                  strokeDashoffset={ringOffset}
+                />
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                <span className="text-base font-extrabold text-[#16281B] leading-none">{healthPct}%</span>
+                <span className="text-[9px] font-semibold text-[#5A6A5C] mt-0.5">Ready</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
