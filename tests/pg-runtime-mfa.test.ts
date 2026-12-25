@@ -7,7 +7,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { createSaasDatabase } from '../server/saasDb';
 import { createTenantContextResolver } from '../server/tenantContext';
-import { base32Decode, base32Encode, generateTotpCode, registerTotpMfaRoutes, verifyTotpCode } from '../server/totpMfa';
+import {
+  base32Decode,
+  base32Encode,
+  createPlatformMfaLoginHook,
+  generateTotpCode,
+  registerTotpMfaRoutes,
+  verifyTotpCode,
+} from '../server/totpMfa';
+import { createAsyncSqliteDb, toPostgresPlaceholders } from '../server/asyncDb';
 import { computeBackoffMs, createOutboxWorker } from '../server/outboxWorker';
 import { emitOutboxEvent } from '../server/transactionHub';
 import { createS3StorageAdapter, resolveS3ConfigFromEnv } from '../server/s3StorageAdapter';
@@ -175,4 +183,119 @@ test('S3/R2 adapter & DB provider config helpers fail safely without env credent
 
   const cfg = resolveDbProviderConfig();
   assert.equal(cfg.provider === 'sqlite' || cfg.provider === 'postgres', true);
+});
+
+test('asyncDb placeholder conversion, no silent PG fallback & SQLite transaction rollback', async () => {
+  assert.equal(
+    toPostgresPlaceholders("SELECT * FROM t WHERE a = ? AND b = 'what?' AND c = ?"),
+    "SELECT * FROM t WHERE a = $1 AND b = 'what?' AND c = $2"
+  );
+
+  const prevEnv = process.env.NODE_ENV;
+  const prevProv = process.env.DB_PROVIDER;
+  const prevUrl = process.env.DATABASE_URL;
+  process.env.NODE_ENV = 'production';
+  process.env.DB_PROVIDER = 'postgres';
+  delete process.env.DATABASE_URL;
+  assert.throws(() => resolveDbProviderConfig(), /DATABASE_URL is required/);
+  process.env.NODE_ENV = prevEnv;
+  if (prevProv === undefined) delete process.env.DB_PROVIDER;
+  else process.env.DB_PROVIDER = prevProv;
+  if (prevUrl === undefined) delete process.env.DATABASE_URL;
+  else process.env.DATABASE_URL = prevUrl;
+
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'koji-asyncdb-test-'));
+  const saasDb = createSaasDatabase(tmpDir, path.join(tmpDir, 'koji.db'));
+  try {
+    const adb = createAsyncSqliteDb(saasDb.db);
+    await adb.execute(`CREATE TABLE IF NOT EXISTS _tx_test (id TEXT PRIMARY KEY)`);
+    await assert.rejects(
+      () =>
+        adb.withTransaction({ tenantId: null }, async (tx) => {
+          await tx.execute(`INSERT INTO _tx_test (id) VALUES (?)`, ['rollback_1']);
+          throw new Error('force rollback');
+        }),
+      /force rollback/
+    );
+    const row = await adb.queryOne(`SELECT id FROM _tx_test WHERE id = ?`, ['rollback_1']);
+    assert.equal(row, null);
+  } finally {
+    saasDb.db.close();
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('MFA login hook enforces platform_operator MFA, blocks replay & supports recovery rotation', async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'koji-mfa-hook-test-'));
+  const saasDb = createSaasDatabase(tmpDir, path.join(tmpDir, 'koji.db'));
+  const prevEnforce = process.env.MFA_ENFORCE_PLATFORM_OPERATORS;
+  process.env.MFA_ENFORCE_PLATFORM_OPERATORS = 'true';
+  try {
+    const now = Date.now();
+    saasDb.db.prepare(
+      `INSERT OR IGNORE INTO platform_users (id, email, name, platform_role, active, mfa_enabled, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 1, 0, ?, ?)`
+    ).run('pu_test_op', 'op@rawdigital.tech', 'Operator', 'super_admin', now, now);
+
+    const hook = createPlatformMfaLoginHook(saasDb);
+    // Unenrolled operator blocked when MFA_ENFORCE_PLATFORM_OPERATORS=true
+    const unenrolled = hook('op@rawdigital.tech', '');
+    assert.equal(unenrolled.ok, false);
+    assert.equal(unenrolled.code, 'MFA_REQUIRED');
+
+    // Enroll and enable via routes
+    const app = express();
+    app.use(express.json());
+    const ctx = createTenantContextResolver(
+      saasDb.db,
+      async () => ({ email: 'op@rawdigital.tech', role: 'owner', name: 'Op', sessionId: 's_op' } as never),
+      () => true
+    );
+    registerTotpMfaRoutes(app, saasDb, ctx);
+    const { url, close } = await startServer(app);
+    try {
+      const enr = (await (await fetch(`${url}/api/saas/mfa/enroll`, { method: 'POST' })).json()) as {
+        secret: string;
+        recoveryCodesOnce: string[];
+      };
+      const t0 = Date.now();
+      const code0 = generateTotpCode(enr.secret, t0);
+      const ver = await fetch(`${url}/api/saas/mfa/verify`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ code: code0 }),
+      });
+      assert.equal(ver.status, 200);
+
+      // Replaying the same 30s TOTP code MUST be blocked
+      const replay = hook('op@rawdigital.tech', code0);
+      assert.equal(replay.ok, false);
+      assert.equal(replay.code, 'MFA_REPLAY');
+
+      // Rotate recovery codes requires valid TOTP
+      const rot = await fetch(`${url}/api/saas/mfa/recovery-codes/rotate`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ code: code0 }),
+      });
+      assert.equal(rot.status, 200);
+      const rotBody = (await rot.json()) as { recoveryCodesOnce: string[] };
+      assert.equal(rotBody.recoveryCodesOnce.length, 8);
+      assert.notDeepEqual(rotBody.recoveryCodesOnce, enr.recoveryCodesOnce);
+
+      // New recovery code works once for login hook
+      const recOk = hook('op@rawdigital.tech', rotBody.recoveryCodesOnce[0]);
+      assert.equal(recOk.ok, true);
+      assert.equal(recOk.method, 'recovery_code');
+      const recReplay = hook('op@rawdigital.tech', rotBody.recoveryCodesOnce[0]);
+      assert.equal(recReplay.ok, false);
+    } finally {
+      await close();
+    }
+  } finally {
+    if (prevEnforce === undefined) delete process.env.MFA_ENFORCE_PLATFORM_OPERATORS;
+    else process.env.MFA_ENFORCE_PLATFORM_OPERATORS = prevEnforce;
+    saasDb.db.close();
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
 });

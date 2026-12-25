@@ -257,6 +257,14 @@ export function createStaffAuthModule(rootDir: string) {
   function setExternalAccountLookup(fn: (email: string) => StaffAccountRecord | null) {
     externalAccountLookup = fn;
   }
+  let loginMfaHook:
+    | ((email: string, mfaCode?: string) => { required: boolean; ok: boolean; code?: string; error?: string })
+    | null = null;
+  function setLoginMfaHook(
+    fn: (email: string, mfaCode?: string) => { required: boolean; ok: boolean; code?: string; error?: string }
+  ) {
+    loginMfaHook = fn;
+  }
   const STAFF_FILE = path.resolve(rootDir, 'data', 'staff-accounts.json');
   const REVOKED_FILE = path.resolve(rootDir, 'data', 'staff-revoked-tokens.json');
   async function readRevoked(): Promise<Record<string, number>> {
@@ -700,6 +708,18 @@ export function createStaffAuthModule(rootDir: string) {
       return;
     }
 
+    if (loginMfaHook) {
+      const mfaCode = String(req.body?.mfaCode || req.headers['x-mfa-code'] || '').trim();
+      const mfaResult = loginMfaHook(record.email, mfaCode);
+      if (mfaResult.required && !mfaResult.ok) {
+        res.status(401).json({
+          error: mfaResult.error || 'MFA verification required.',
+          code: mfaResult.code || 'MFA_REQUIRED',
+        });
+        return;
+      }
+    }
+
     const effectiveRole: PortalStaffRole = isBootstrapOwnerEmail(record.email) ? 'owner' : record.role;
     const now = Date.now();
     const token = signToken({
@@ -1077,6 +1097,7 @@ export function createStaffAuthModule(rootDir: string) {
     resolveAuthenticatedCaller,
     verifyCsrfForCookieMutation,
     setExternalAccountLookup,
+    setLoginMfaHook,
   };
 }
 

@@ -63,14 +63,29 @@ export function generateTotpCode(secretBase32: string, timestampMs = Date.now(),
 }
 
 export function verifyTotpCode(secretBase32: string, token: string, window = 1, timestampMs = Date.now()): boolean {
+  return verifyTotpWithStep(secretBase32, token, window, timestampMs) !== null;
+}
+
+/**
+ * Returns the matched 30-second TOTP time step when valid, or null when invalid.
+ * Callers persist this step to block same-window replay attacks.
+ */
+export function verifyTotpWithStep(
+  secretBase32: string,
+  token: string,
+  window = 1,
+  timestampMs = Date.now()
+): number | null {
   const normalized = String(token || '').replace(/\s+/g, '');
-  if (!/^\d{6}$/.test(normalized)) return false;
+  if (!/^\d{6}$/.test(normalized)) return null;
   const targetBuf = Buffer.from(normalized, 'utf8');
+  const baseStep = Math.floor(timestampMs / 1000 / 30);
   for (let delta = -window; delta <= window; delta++) {
-    const candidate = generateTotpCode(secretBase32, timestampMs + delta * 30_000);
-    if (crypto.timingSafeEqual(Buffer.from(candidate, 'utf8'), targetBuf)) return true;
+    const step = baseStep + delta;
+    const candidate = generateTotpCode(secretBase32, step * 30_000);
+    if (crypto.timingSafeEqual(Buffer.from(candidate, 'utf8'), targetBuf)) return step;
   }
-  return false;
+  return null;
 }
 
 function hashCode(raw: string): string {
@@ -84,10 +99,152 @@ export function ensureMfaTables(saasDb: SaasDb): void {
       secret_base32 TEXT NOT NULL,
       recovery_hashes_json TEXT NOT NULL,
       enabled INTEGER NOT NULL DEFAULT 0,
+      last_totp_step INTEGER,
       verified_at INTEGER,
       updated_at INTEGER NOT NULL
     );
   `);
+  // Safe additive migration for pre-Phase-11 SQLite databases
+  try {
+    saasDb.db.exec(`ALTER TABLE mfa_enrollments ADD COLUMN last_totp_step INTEGER`);
+  } catch {
+    // Column already exists
+  }
+}
+
+function generateRecoveryCodes(): { plain: string[]; hashes: string[] } {
+  const plain = Array.from({ length: 8 }, () =>
+    `${crypto.randomBytes(2).toString('hex').toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`
+  );
+  return { plain, hashes: plain.map(hashCode) };
+}
+
+export interface MfaLoginCheckResult {
+  required: boolean;
+  ok: boolean;
+  code?: 'MFA_REQUIRED' | 'MFA_INVALID' | 'MFA_REPLAY';
+  method?: 'totp' | 'recovery_code';
+  error?: string;
+}
+
+/**
+ * Enforces TOTP MFA during login whenever:
+ *  - The user has MFA enabled in `mfa_enrollments`, OR
+ *  - The user is a `platform_operator` with an active enrollment (or `MFA_ENFORCE_PLATFORM_OPERATORS=true`).
+ */
+export function createPlatformMfaLoginHook(saasDb: SaasDb) {
+  ensureMfaTables(saasDb);
+  const { db } = saasDb;
+
+  return (email: string, suppliedCode?: string): MfaLoginCheckResult => {
+    const enrollment = db
+      .prepare(`SELECT secret_base32, recovery_hashes_json, enabled, last_totp_step FROM mfa_enrollments WHERE lower(email) = lower(?)`)
+      .get(email) as { secret_base32: string; recovery_hashes_json: string; enabled: number; last_totp_step: number | null } | undefined;
+
+    const platformUser = db
+      .prepare(`SELECT platform_role, active FROM platform_users WHERE lower(email) = lower(?)`)
+      .get(email) as { platform_role: string; active: number } | undefined;
+
+    const isOperator = Boolean(platformUser && platformUser.active === 1 && platformUser.platform_role !== 'none');
+    const requireOperatorEnrollment = isOperator && process.env.MFA_ENFORCE_PLATFORM_OPERATORS === 'true';
+
+    if (!enrollment?.enabled && !requireOperatorEnrollment) {
+      return { required: false, ok: true };
+    }
+
+    if (!enrollment?.enabled && requireOperatorEnrollment) {
+      logAuditEvent(db, {
+        actorType: 'platform',
+        actorEmail: email,
+        action: 'security.mfa_login_blocked_unenrolled',
+        targetType: 'user',
+        targetId: email,
+      });
+      return {
+        required: true,
+        ok: false,
+        code: 'MFA_REQUIRED',
+        error: 'Platform operator account requires TOTP MFA enrollment before signing in.',
+      };
+    }
+
+    const code = String(suppliedCode || '').trim();
+    if (!code) {
+      return {
+        required: true,
+        ok: false,
+        code: 'MFA_REQUIRED',
+        error: 'TOTP MFA verification code required.',
+      };
+    }
+
+    const matchedStep = verifyTotpWithStep(enrollment!.secret_base32, code);
+    if (matchedStep !== null) {
+      if (enrollment!.last_totp_step !== null && matchedStep <= enrollment!.last_totp_step) {
+        logAuditEvent(db, {
+          actorType: isOperator ? 'platform' : 'tenant',
+          actorEmail: email,
+          action: 'security.mfa_replay_blocked',
+          targetType: 'user',
+          targetId: email,
+        });
+        return {
+          required: true,
+          ok: false,
+          code: 'MFA_REPLAY',
+          error: 'MFA code was already used. Wait for the next 30-second code.',
+        };
+      }
+      db.prepare(`UPDATE mfa_enrollments SET last_totp_step = ?, updated_at = ? WHERE lower(email) = lower(?)`).run(
+        matchedStep,
+        nowMs(),
+        email
+      );
+      logAuditEvent(db, {
+        actorType: isOperator ? 'platform' : 'tenant',
+        actorEmail: email,
+        action: 'security.mfa_login_verified',
+        targetType: 'user',
+        targetId: email,
+        metadata: { method: 'totp' },
+      });
+      return { required: true, ok: true, method: 'totp' };
+    }
+
+    const hashes = safeJsonParse<string[]>(enrollment!.recovery_hashes_json, []);
+    const idx = hashes.indexOf(hashCode(code));
+    if (idx !== -1) {
+      hashes.splice(idx, 1);
+      db.prepare(`UPDATE mfa_enrollments SET recovery_hashes_json = ?, updated_at = ? WHERE lower(email) = lower(?)`).run(
+        JSON.stringify(hashes),
+        nowMs(),
+        email
+      );
+      logAuditEvent(db, {
+        actorType: isOperator ? 'platform' : 'tenant',
+        actorEmail: email,
+        action: 'security.mfa_login_verified',
+        targetType: 'user',
+        targetId: email,
+        metadata: { method: 'recovery_code', remaining: hashes.length },
+      });
+      return { required: true, ok: true, method: 'recovery_code' };
+    }
+
+    logAuditEvent(db, {
+      actorType: isOperator ? 'platform' : 'tenant',
+      actorEmail: email,
+      action: 'security.mfa_login_failed',
+      targetType: 'user',
+      targetId: email,
+    });
+    return {
+      required: true,
+      ok: false,
+      code: 'MFA_INVALID',
+      error: 'Invalid MFA verification code.',
+    };
+  };
 }
 
 export function registerTotpMfaRoutes(
@@ -118,18 +275,16 @@ export function registerTotpMfaRoutes(
       return;
     }
     const secret = base32Encode(crypto.randomBytes(20));
-    const recoveryCodes = Array.from({ length: 8 }, () =>
-      `${crypto.randomBytes(2).toString('hex').toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`
-    );
-    const recoveryHashes = recoveryCodes.map(hashCode);
+    const { plain: recoveryCodes, hashes: recoveryHashes } = generateRecoveryCodes();
 
     db.prepare(`
-      INSERT INTO mfa_enrollments (email, secret_base32, recovery_hashes_json, enabled, updated_at)
-      VALUES (?, ?, ?, 0, ?)
+      INSERT INTO mfa_enrollments (email, secret_base32, recovery_hashes_json, enabled, last_totp_step, updated_at)
+      VALUES (?, ?, ?, 0, NULL, ?)
       ON CONFLICT(email) DO UPDATE SET
         secret_base32 = excluded.secret_base32,
         recovery_hashes_json = excluded.recovery_hashes_json,
         enabled = 0,
+        last_totp_step = NULL,
         verified_at = NULL,
         updated_at = excluded.updated_at
     `).run(actor.email, secret, JSON.stringify(recoveryHashes), nowMs());
@@ -146,16 +301,22 @@ export function registerTotpMfaRoutes(
     }
     const code = String(req.body?.code || '').trim();
     const row = db
-      .prepare(`SELECT secret_base32, recovery_hashes_json, enabled FROM mfa_enrollments WHERE lower(email) = lower(?)`)
-      .get(actor.email) as { secret_base32: string; recovery_hashes_json: string; enabled: number } | undefined;
+      .prepare(`SELECT secret_base32, recovery_hashes_json, enabled, last_totp_step FROM mfa_enrollments WHERE lower(email) = lower(?)`)
+      .get(actor.email) as { secret_base32: string; recovery_hashes_json: string; enabled: number; last_totp_step: number | null } | undefined;
     if (!row) {
       res.status(404).json({ error: 'No MFA enrollment found for this account.' });
       return;
     }
 
-    if (verifyTotpCode(row.secret_base32, code)) {
+    const matchedStep = verifyTotpWithStep(row.secret_base32, code);
+    if (matchedStep !== null) {
+      if (row.last_totp_step !== null && matchedStep <= row.last_totp_step) {
+        logAuditEvent(db, { actorType: actor.isPlatformOperator ? 'platform' : 'tenant', actorEmail: actor.email, action: 'security.mfa_replay_blocked', targetType: 'user', targetId: actor.email, ipAddress: getClientIp(req) });
+        res.status(401).json({ error: 'MFA code was already used. Wait for the next 30-second code.', code: 'MFA_REPLAY' });
+        return;
+      }
       const ts = nowMs();
-      db.prepare(`UPDATE mfa_enrollments SET enabled = 1, verified_at = ?, updated_at = ? WHERE lower(email) = lower(?)`).run(ts, ts, actor.email);
+      db.prepare(`UPDATE mfa_enrollments SET enabled = 1, last_totp_step = ?, verified_at = ?, updated_at = ? WHERE lower(email) = lower(?)`).run(matchedStep, ts, ts, actor.email);
       db.prepare(`UPDATE platform_users SET mfa_enabled = 1 WHERE lower(email) = lower(?)`).run(actor.email);
       logAuditEvent(db, { actorType: actor.isPlatformOperator ? 'platform' : 'tenant', actorEmail: actor.email, action: 'security.mfa_verified', targetType: 'user', targetId: actor.email, ipAddress: getClientIp(req) });
       res.json({ ok: true, method: 'totp', enabled: true });
@@ -175,6 +336,30 @@ export function registerTotpMfaRoutes(
     }
 
     res.status(401).json({ error: 'Invalid MFA verification code.', code: 'MFA_INVALID' });
+  });
+
+  app.post('/api/saas/mfa/recovery-codes/rotate', async (req: Request, res: Response) => {
+    const actor = await ctx.resolveActor(req);
+    if (!actor) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+    const code = String(req.body?.code || '').trim();
+    const row = db
+      .prepare(`SELECT secret_base32 FROM mfa_enrollments WHERE lower(email) = lower(?) AND enabled = 1`)
+      .get(actor.email) as { secret_base32: string } | undefined;
+    if (!row || !verifyTotpCode(row.secret_base32, code)) {
+      res.status(401).json({ error: 'Valid current TOTP code required to rotate recovery codes.' });
+      return;
+    }
+    const { plain: recoveryCodes, hashes: recoveryHashes } = generateRecoveryCodes();
+    db.prepare(`UPDATE mfa_enrollments SET recovery_hashes_json = ?, updated_at = ? WHERE lower(email) = lower(?)`).run(
+      JSON.stringify(recoveryHashes),
+      nowMs(),
+      actor.email
+    );
+    logAuditEvent(db, { actorType: actor.isPlatformOperator ? 'platform' : 'tenant', actorEmail: actor.email, action: 'security.mfa_recovery_rotated', targetType: 'user', targetId: actor.email, ipAddress: getClientIp(req) });
+    res.json({ ok: true, recoveryCodesOnce: recoveryCodes });
   });
 
   app.post('/api/saas/mfa/disable', async (req: Request, res: Response) => {

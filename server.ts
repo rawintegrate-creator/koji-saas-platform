@@ -33,6 +33,7 @@ import { createStaffAuthModule } from './server/staffAuth';
 import { mountSaasPlatform } from './server/saasRoutes';
 import { checkPgReadiness, createPgPool, resolveDbProviderConfig } from './server/pgRuntime';
 import { createOutboxWorker } from './server/outboxWorker';
+import { createPlatformMfaLoginHook } from './server/totpMfa';
 import { migrateLegacyJsonFilesToTenant } from './server/legacyTenantDb';
 import { createExternalStaffAccountLookup, migrateStaffAccountsToSaasDb } from './server/identityStore';
 import { KOJI_FLAGSHIP_TENANT_ID } from './server/saasDb';
@@ -239,6 +240,7 @@ async function startServer() {
     staffAuth.verifyCsrfForCookieMutation
   );
   staffAuth.setExternalAccountLookup(createExternalStaffAccountLookup(saasPlatform.saasDb));
+  staffAuth.setLoginMfaHook(createPlatformMfaLoginHook(saasPlatform.saasDb));
 
   // Optional PostgreSQL pool (used when DB_PROVIDER=postgres)
   const dbCfg = resolveDbProviderConfig();
