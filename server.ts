@@ -17,6 +17,8 @@ import {
 } from './server/liveHub';
 import {
   createGroupOrderStore,
+  deleteJsonSafe,
+  readJsonSafe,
   registerOpsStoreRoutes,
   writeJsonAtomic,
   type ServerGroupOrder,
@@ -29,6 +31,8 @@ import { registerMemberStoreRoutes } from './server/memberStore';
 import { createNotificationStore } from './server/notificationsStore';
 import { createStaffAuthModule } from './server/staffAuth';
 import { mountSaasPlatform } from './server/saasRoutes';
+import { migrateLegacyJsonFilesToTenant } from './server/legacyTenantDb';
+import { KOJI_FLAGSHIP_TENANT_ID } from './server/saasDb';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -46,30 +50,24 @@ function getMapsApiKey(): string {
 }
 
 const groupOrderStore = createGroupOrderStore(__dirname);
-let groupOrders = new Map<string, ServerGroupOrder>();
 
 async function readSiteConfig(): Promise<Record<string, unknown> | null> {
-  try {
-    const raw = await fs.readFile(SITE_CONFIG_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
-  } catch {
-    return null;
-  }
+  const parsed = await readJsonSafe<Record<string, unknown> | null>(SITE_CONFIG_FILE, null);
+  return parsed && typeof parsed === 'object' ? parsed : null;
 }
 
 async function writeSiteConfig(config: Record<string, unknown>): Promise<void> {
   await writeJsonAtomic(SITE_CONFIG_FILE, config);
 }
 
-function generateGroupCode(): string {
+function generateGroupCode(existing: Map<string, ServerGroupOrder>): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let suffix = '';
   for (let i = 0; i < 4; i++) {
     suffix += chars[Math.floor(Math.random() * chars.length)];
   }
   const code = `KJ-${suffix}`;
-  return groupOrders.has(code) ? generateGroupCode() : code;
+  return existing.has(code) ? generateGroupCode(existing) : code;
 }
 
 async function removeBorderBackgroundRgba(
@@ -172,7 +170,6 @@ async function startServer() {
   await fs.mkdir(path.join(UPLOADS_DIR, 'wifi'), { recursive: true });
   await fs.mkdir(path.join(UPLOADS_DIR, 'qris'), { recursive: true });
   await fs.mkdir(path.join(UPLOADS_DIR, 'attendance'), { recursive: true });
-  groupOrders = await groupOrderStore.readAll();
 
   app.use(express.json({ limit: '16mb' }));
   app.use('/uploads', express.static(UPLOADS_DIR));
@@ -225,6 +222,10 @@ async function startServer() {
     staffAuth.resolveAuthenticatedCaller,
     staffAuth.verifyCsrfForCookieMutation
   );
+  // Safe, idempotent migration of any existing KOJI SPACE legacy JSON data into tenant-scoped SQLite
+  await migrateLegacyJsonFilesToTenant(saasPlatform.saasDb, __dirname, KOJI_FLAGSHIP_TENANT_ID).catch((err) => {
+    console.warn('[KOJI SaaS] Legacy migration warning:', err instanceof Error ? err.message : err);
+  });
   registerLiveStreamRoute(app, saasPlatform.resolveStreamScope);
   const notificationStore = createNotificationStore(
     __dirname,
@@ -526,7 +527,7 @@ async function startServer() {
       return;
     }
     try {
-      await fs.unlink(SITE_CONFIG_FILE).catch(() => undefined);
+      await deleteJsonSafe(SITE_CONFIG_FILE);
       broadcastLiveEvent('site-config:updated', { reason: 'admin_reset', by: caller.email });
       res.json({ ok: true });
     } catch {
@@ -534,13 +535,14 @@ async function startServer() {
     }
   });
 
-  // Group Order collaboration endpoints (persistent JSON store + SSE live broadcast)
+  // Group Order collaboration endpoints (tenant-scoped via saasDb + SSE live broadcast)
   app.post('/api/group-orders', async (req, res) => {
+    const groupOrders = await groupOrderStore.readAll();
     const groupName = String(req.body?.groupName || '').trim().slice(0, 60) || 'Kerja Kelompok Koji';
     const hostName = String(req.body?.hostName || '').trim().slice(0, 40) || 'Teman Koji';
     const fulfillmentLabel = String(req.body?.fulfillmentLabel || '').trim().slice(0, 80) || 'Dine In · Griya Shanta';
 
-    const code = generateGroupCode();
+    const code = generateGroupCode(groupOrders);
     const session: ServerGroupOrder = {
       code,
       groupName,
@@ -556,7 +558,8 @@ async function startServer() {
     res.status(201).json({ session });
   });
 
-  app.get('/api/group-orders/:code', (req, res) => {
+  app.get('/api/group-orders/:code', async (req, res) => {
+    const groupOrders = await groupOrderStore.readAll();
     const code = String(req.params.code || '').trim().toUpperCase();
     const session = groupOrders.get(code);
     if (!session) {
@@ -567,6 +570,7 @@ async function startServer() {
   });
 
   app.post('/api/group-orders/:code/items', async (req, res) => {
+    const groupOrders = await groupOrderStore.readAll();
     const code = String(req.params.code || '').trim().toUpperCase();
     const session = groupOrders.get(code);
     if (!session) {
@@ -623,6 +627,7 @@ async function startServer() {
   });
 
   app.patch('/api/group-orders/:code/items/:itemId', async (req, res) => {
+    const groupOrders = await groupOrderStore.readAll();
     const code = String(req.params.code || '').trim().toUpperCase();
     const itemId = String(req.params.itemId || '');
     const session = groupOrders.get(code);
@@ -640,6 +645,7 @@ async function startServer() {
   });
 
   app.delete('/api/group-orders/:code/items/:itemId', async (req, res) => {
+    const groupOrders = await groupOrderStore.readAll();
     const code = String(req.params.code || '').trim().toUpperCase();
     const itemId = String(req.params.itemId || '');
     const session = groupOrders.get(code);
@@ -654,6 +660,7 @@ async function startServer() {
   });
 
   app.post('/api/group-orders/:code/checkout', async (req, res) => {
+    const groupOrders = await groupOrderStore.readAll();
     const code = String(req.params.code || '').trim().toUpperCase();
     const session = groupOrders.get(code);
     if (!session) {

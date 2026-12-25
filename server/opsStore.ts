@@ -3,9 +3,45 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { Express, Request, Response } from 'express';
 import { broadcastLiveEvent } from './liveHub';
+import {
+  filePathToLegacyKey,
+  getActiveTenantIdOrNull,
+  getTenantRequestContext,
+  LEGACY_DOC_KEYS,
+  type LegacyTenantDbHandle,
+} from './legacyTenantDb';
 import type { ResolvedStaffCaller } from './staffAuth';
 
+const LEGACY_KEY_SET = new Set<string>(LEGACY_DOC_KEYS);
+let boundTenantDb: LegacyTenantDbHandle | null = null;
+
+/**
+ * Binds the multi-tenant SQLite `saasDb` handle to all legacy stores.
+ * Once bound, every read/write/delete for canonical legacy keys inside a verified
+ * tenant request context routes directly to `tenant_kv_docs` scoped by `tenant_id`.
+ */
+export function bindLegacyTenantDb(handle: LegacyTenantDbHandle | null): void {
+  boundTenantDb = handle;
+}
+
+export function isTenantDbBound(): boolean {
+  return boundTenantDb !== null;
+}
+
+function shouldRouteToTenantDb(filePath: string): { tenantId: string; key: string } | null {
+  if (!boundTenantDb) return null;
+  const tenantId = getActiveTenantIdOrNull();
+  if (!tenantId) return null;
+  const key = filePathToLegacyKey(filePath);
+  if (!LEGACY_KEY_SET.has(key)) return null;
+  return { tenantId, key };
+}
+
 export async function readJsonSafe<T>(filePath: string, fallback: T): Promise<T> {
+  const routed = shouldRouteToTenantDb(filePath);
+  if (routed && boundTenantDb) {
+    return boundTenantDb.readDoc<T>(routed.tenantId, routed.key, fallback);
+  }
   try {
     const raw = await fs.readFile(filePath, 'utf8');
     const parsed = JSON.parse(raw) as T;
@@ -16,12 +52,27 @@ export async function readJsonSafe<T>(filePath: string, fallback: T): Promise<T>
 }
 
 export async function writeJsonAtomic(filePath: string, data: unknown): Promise<void> {
+  const routed = shouldRouteToTenantDb(filePath);
+  if (routed && boundTenantDb) {
+    const ctx = getTenantRequestContext();
+    boundTenantDb.writeDoc(routed.tenantId, routed.key, data, ctx?.actorEmail);
+    return;
+  }
   const dir = path.dirname(filePath);
   await fs.mkdir(dir, { recursive: true });
   const tmpPath = `${filePath}.${crypto.randomBytes(6).toString('hex')}.tmp`;
   const payload = JSON.stringify(data, null, 2);
   await fs.writeFile(tmpPath, payload, 'utf8');
   await fs.rename(tmpPath, filePath);
+}
+
+export async function deleteJsonSafe(filePath: string): Promise<void> {
+  const routed = shouldRouteToTenantDb(filePath);
+  if (routed && boundTenantDb) {
+    boundTenantDb.deleteDoc(routed.tenantId, routed.key);
+    return;
+  }
+  await fs.unlink(filePath).catch(() => undefined);
 }
 
 export type ServerOrderStatus = 'pending' | 'preparing' | 'ready' | 'completed' | 'cancelled';

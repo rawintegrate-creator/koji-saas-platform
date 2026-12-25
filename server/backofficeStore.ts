@@ -3,7 +3,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { Express, Request, Response } from 'express';
 import { broadcastLiveEvent } from './liveHub';
-import { readJsonSafe, writeJsonAtomic, type ServerOrderRecord } from './opsStore';
+import { deleteJsonSafe, readJsonSafe, writeJsonAtomic, type ServerOrderRecord } from './opsStore';
+import { getTenantRequestContext } from './legacyTenantDb';
 import type { ResolvedStaffCaller } from './staffAuth';
 
 export interface ServerCashMovement {
@@ -970,13 +971,18 @@ export function registerBackofficeStoreRoutes(
       const fallback = ARRAY_BACKUP_KEYS.has(key) ? [] : key === 'chatMessages' ? {} : null;
       out[key] = await readJsonSafe<unknown>(filePath, fallback);
     }
-    const rawStaff = await readJsonSafe<Array<Record<string, unknown>>>(
-      path.resolve(DATA_DIR, 'staff-accounts.json'),
-      []
-    );
-    out.staffDirectory = Array.isArray(rawStaff)
-      ? rawStaff.map(({ passwordHash: _hash, ...safe }) => safe)
-      : [];
+    const tenantCtx = getTenantRequestContext();
+    if (!tenantCtx || tenantCtx.access?.isFlagship) {
+      const rawStaff = await readJsonSafe<Array<Record<string, unknown>>>(
+        path.resolve(DATA_DIR, 'staff-accounts.json'),
+        []
+      );
+      out.staffDirectory = Array.isArray(rawStaff)
+        ? rawStaff.map(({ passwordHash: _hash, ...safe }) => safe)
+        : [];
+    } else {
+      out.staffDirectory = [];
+    }
     return out;
   }
 
@@ -1072,7 +1078,7 @@ export function registerBackofficeStoreRoutes(
           await writeJsonAtomic(targetPath, val);
           restoredCollections.push(key);
         } else if (val === null) {
-          await fs.unlink(targetPath).catch(() => undefined);
+          await deleteJsonSafe(targetPath);
           restoredCollections.push(key);
         } else if (typeof val === 'object' && !Array.isArray(val)) {
           const toWrite =

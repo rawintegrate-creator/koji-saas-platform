@@ -1,5 +1,12 @@
-import type { Express, Request } from 'express';
-import { createSaasDatabase, type SaasDb } from './saasDb';
+import type { Express, Request, Response } from 'express';
+import { createSaasDatabase, KOJI_FLAGSHIP_TENANT_ID, type SaasDb } from './saasDb';
+import {
+  createLegacyTenantDb,
+  migrateLegacyJsonFilesToTenant,
+  rollbackLegacyMigration,
+  type LegacyTenantDbHandle,
+} from './legacyTenantDb';
+import { bindLegacyTenantDb } from './opsStore';
 import { registerCommerceRoutes } from './saasCommerceRoutes';
 import { registerSuperAdminRoutes } from './saasSuperAdminRoutes';
 import { registerWorkspaceRoutes } from './saasWorkspaceRoutes';
@@ -12,8 +19,20 @@ import type { ResolvedStaffCaller } from './staffAuth';
 
 export interface MountedSaasPlatform {
   saasDb: SaasDb;
+  legacyTenantDb: LegacyTenantDbHandle;
   resolveStreamScope: (req: Request) => Promise<{ tenantId: string | null; isPlatform: boolean }>;
 }
+
+export const LEGACY_TENANT_ROUTE_PREFIXES = [
+  '/api/ops',
+  '/api/backoffice',
+  '/api/erp',
+  '/api/chat',
+  '/api/members',
+  '/api/knowledge',
+  '/api/site-config',
+  '/api/group-orders',
+];
 
 export function mountSaasPlatform(
   app: Express,
@@ -24,6 +43,10 @@ export function mountSaasPlatform(
 ): MountedSaasPlatform {
   const saasDb = createSaasDatabase(rootDir, options?.dbPath);
   const ctx = createTenantContextResolver(saasDb.db, resolveAuthenticatedCaller, verifyCsrf);
+  const legacyTenantDb = createLegacyTenantDb(saasDb, ctx);
+
+  // Bind all legacy stores (ops, backoffice, erp, chat, member, knowledge) to tenant-scoped SQLite saasDb
+  bindLegacyTenantDb(legacyTenantDb);
 
   // Global security headers + API rate limiting for SaaS endpoints
   app.use(securityHeadersMiddleware);
@@ -40,9 +63,51 @@ export function mountSaasPlatform(
   app.use('/api/public/sites/:slug/checkout', publicCheckoutLimiter);
   app.use('/api/public/sites/:slug/reservations', publicCheckoutLimiter);
 
+  // Enforce verified tenant context across ALL legacy store route prefixes
+  legacyTenantDb.registerTenantMiddleware(app, LEGACY_TENANT_ROUTE_PREFIXES);
+
   registerSuperAdminRoutes(app, saasDb, ctx);
   registerCommerceRoutes(app, saasDb, ctx);
   registerWorkspaceRoutes(app, saasDb, ctx);
+
+  // Super Admin Legacy Data Migration & Rollback APIs
+  app.get('/api/super-admin/migrations', async (req: Request, res: Response) => {
+    const actor = await ctx.requirePlatformOperator(req, res);
+    if (!actor) return;
+    const runs = saasDb.db
+      .prepare(`SELECT * FROM legacy_migration_runs ORDER BY created_at DESC LIMIT 50`)
+      .all();
+    res.json({ runs });
+  });
+
+  app.post('/api/super-admin/migrations/run', async (req: Request, res: Response) => {
+    const actor = await ctx.requirePlatformOperator(req, res, { csrf: true });
+    if (!actor) return;
+    const tenantId = String(req.body?.tenantId || KOJI_FLAGSHIP_TENANT_ID).trim();
+    const dryRun = Boolean(req.body?.dryRun);
+    const force = Boolean(req.body?.force);
+    try {
+      const result = await migrateLegacyJsonFilesToTenant(saasDb, rootDir, tenantId, {
+        dryRun,
+        force,
+        actorEmail: actor.email,
+      });
+      res.status(201).json(result);
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Migration failed.' });
+    }
+  });
+
+  app.post('/api/super-admin/migrations/:id/rollback', async (req: Request, res: Response) => {
+    const actor = await ctx.requirePlatformOperator(req, res, { csrf: true });
+    if (!actor) return;
+    try {
+      const result = rollbackLegacyMigration(saasDb, String(req.params.id), actor.email);
+      res.json(result);
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Rollback failed.' });
+    }
+  });
 
   const resolveStreamScope = async (req: Request) => {
     const actor = await ctx.resolveActor(req);
@@ -57,5 +122,5 @@ export function mountSaasPlatform(
     };
   };
 
-  return { saasDb, resolveStreamScope };
+  return { saasDb, legacyTenantDb, resolveStreamScope };
 }

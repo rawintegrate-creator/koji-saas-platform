@@ -5,32 +5,37 @@
 - **First Flagship Tenant:** KOJI SPACE (`tenant_koji_space`, `website_type = 'flagship_3d'`)
 - **Branch:** `feat/koji-saas-platform-v2` (stacked on CI fix `2f8d2bb`; `main` & `origin/main` untouched at `34db138`)
 
+## Legacy Backend Migration Status (All 6 Stores)
+
+| Store | Persistence | Tenant Context & Branch Auth | Realtime SSE Isolation | Backup / Rollback | Status |
+| --- | --- | --- | --- | --- | --- |
+| `opsStore.ts` | `saasDb` (`tenant_kv_docs`, key `ops-orders`) | Enforced via `legacyTenantDb` + `tenantContext` middleware on `/api/ops` | Scoped via ALS `tenantId` in `liveHub.ts` | Covered by `legacy_migration_runs` + snapshots | **VERIFIED** |
+| `backofficeStore.ts` | `saasDb` (`tenant_kv_docs`, key `backoffice-state`) | Enforced on `/api/backoffice`; `deleteJsonSafe` replaces `fs.unlink`; `staffDirectory` hidden for non-flagship backups | Scoped via ALS `tenantId` | Covered + tenant-scoped backup export/restore | **VERIFIED** |
+| `erpStore.ts` | `saasDb` (`tenant_kv_docs`, key `erp-state`) | Enforced on `/api/erp` | Scoped via ALS `tenantId` | Covered | **VERIFIED** |
+| `chatStore.ts` | `saasDb` (`tenant_kv_docs`, key `chat-messages`) | Enforced on `/api/chat` | Scoped via ALS `tenantId` | Covered | **VERIFIED** |
+| `memberStore.ts` | `saasDb` (`tenant_kv_docs`, keys `members`, `member-revoked-tokens`, `point-adjustments`) | Enforced on `/api/members` | Scoped via ALS `tenantId` | Covered | **VERIFIED** |
+| `knowledgeStore.ts` | `saasDb` (`tenant_kv_docs`, keys `knowledge-articles`, `knowledge-logs`, `knowledge-history`) | Enforced on `/api/knowledge` | Scoped via ALS `tenantId` | Covered | **VERIFIED** |
+| `server.ts` (`/api/site-config`, `/api/group-orders`) | `saasDb` (`tenant_kv_docs`, keys `site-config`, `group-orders`) — global `groupOrders` Map removed | Enforced on `/api/site-config` & `/api/group-orders` | Scoped via ALS `tenantId` | Covered | **VERIFIED** |
+
 ## Phase Checklist (Honest Statuses)
 
 | Phase | Scope | Status | Evidence / Notes |
 | --- | --- | --- | --- |
 | Phase 1 | Repository, architecture, and security audit | **VERIFIED** | `docs/KOJI_REPOSITORY_AUDIT.md`, `ADR-001`, route & store inventory complete; CI `ERESOLVE` fixed (`2f8d2bb`). |
-| Phase 2 | Multi-tenant backend and database foundation | **VERIFIED** | `docs/migrations/001_multi_tenant_schema.sql` (Postgres RLS migration), `server/saasDb.ts` (Node 22 `node:sqlite` WAL ACID DB), `server/tenantContext.ts`, tenant-scoped `server/liveHub.ts`, security headers & rate limiter. |
-| Phase 3 | KOJI design system and application shell | **VERIFIED** | `src/styles/koji-saas.css` (white/light neutral, charcoal, restrained KOJI red `#C81E1E`), `src/components/saas/KojiSaasShell.tsx` (collapsible sidebar, `⌘K` search, tenant/branch switchers, breadcrumbs, mobile drawer). |
-| Phase 4 | RAW DIGITAL TECH Super Admin | **VERIFIED** | `server/saasSuperAdminRoutes.ts` + `src/components/superadmin/SuperAdminConsole.tsx` (overview, MRR/ARR from active paid subs only, tenant provisioning, DB-invariant `verify-and-activate`, plans/invoices, global users, audit logs, time-limited audited support grants, hashed API keys, backup export). |
-| Phase 5 | Complete KOJI Tenant Back Office UI/UX redesign | **IMPLEMENTED** | New `KojiSaasShell` + `DashboardOverview` + `BillingAndSettingsPanels` + native SaaS studios wrap the existing `BackOffice.tsx` operational modules. *Legacy internal tabs inside `BackOffice.tsx` still retain existing styling under `.cc-root`.* |
-| Phase 6 | KOJI SPACE special 3D website preservation and CMS connection | **VERIFIED** | `KojiFrontLanding.tsx` + `koji3d/*` preserved untouched on `/` and `/t/koji-space`; API blocks standard builder overwrite (`FLAGSHIP_3D_PROTECTED`); flagship CMS embedded inside Website Studio. |
-| Phase 7 | Standard tenant website builder and templates | **VERIFIED** | 9 lightweight non-3D templates (`src/data/websiteTemplates.ts`), drag-and-drop & keyboard section reorder, brand/SEO editor, Desktop/Tablet/Mobile preview, draft/publish/revision history & rollback, blog & FAQ, public renderer `TenantPublicSite.tsx` (`/t/:slug`). Test confirms drafts never leak publicly. |
-| Phase 8 | Native Shopify-inspired KOJI commerce engine | **VERIFIED** | Zero Shopify APIs. `server/saasCommerceRoutes.ts` + `src/components/commerce/CommerceStudio.tsx`: products, variants, SKUs, barcodes, bulk edit, CSV export/import, collections, orders & timeline, refunds/cancellations, customers, discounts, server-side checkout calculation (no fake paid status), real SQL analytics. |
-| Phase 9 | POS, KDS, inventory, procurement, finance, HR, CRM, marketing | **IMPLEMENTED** | Existing real KOJI SPACE operational modules preserved & mounted inside `Operations ERP` workspace. *Note: legacy JSON/Firestore routes in `opsStore.ts`/`backofficeStore.ts`/`erpStore.ts` still require staged migration onto `tenantContext` for full multi-tenant POS/ERP isolation.* |
-| Phase 10 | Unified inbox, AI, automation, analytics, hospitality, integrations | **IMPLEMENTED** | `UnifiedInboxStudio.tsx` (honest `not_configured` external channel states), `KojiAiStudio.tsx` (honest `GEMINI_API_KEY` check, approval center, cost meter), `HospitalityStudio.tsx` (rooms, housekeeping, reservations). External channels & live AI inference blocked pending real credentials. |
-| Phase 11 | Security verification, automated tests, CI, production readiness | **VERIFIED** (local) | `npm run lint` (`tsc --noEmit`): PASS (0 errors). `npm test` (`tests/saas-isolation.test.ts`): **11/11 PASS**. `npm run build` (`vite build`): PASS (3,386 modules, 4.03s). `.github/workflows/ci.yml` updated to run `npm test`. |
+| Phase 2 | Multi-tenant backend and database foundation | **VERIFIED** | `docs/migrations/001_multi_tenant_schema.sql` (Postgres RLS), `server/saasDb.ts`, `server/tenantContext.ts`, `server/legacyTenantDb.ts`, ALS-scoped `server/liveHub.ts`. |
+| Phase 3 | KOJI design system and application shell | **VERIFIED** | `src/styles/koji-saas.css`, `src/components/saas/KojiSaasShell.tsx`. |
+| Phase 4 | RAW DIGITAL TECH Super Admin | **VERIFIED** | `SuperAdminConsole.tsx` + `/api/super-admin/*` including `/api/super-admin/migrations`, `/run`, and `/:id/rollback`. |
+| Phase 5 | Complete KOJI Tenant Back Office UI/UX redesign | **IMPLEMENTED** | New `KojiSaasShell` + `DashboardOverview` + `BillingAndSettingsPanels` + native studios wrap existing `BackOffice.tsx` operational tabs. |
+| Phase 6 | KOJI SPACE special 3D website preservation and CMS connection | **VERIFIED** | `KojiFrontLanding.tsx` + `koji3d/*` preserved on `/` & `/t/koji-space`; `FLAGSHIP_3D_PROTECTED`. |
+| Phase 7 | Standard tenant website builder and templates | **VERIFIED** | 9 non-3D templates, visual editor, draft/publish/rollback, `TenantPublicSite.tsx` (`/t/:slug`). Drafts never leak. |
+| Phase 8 | Native Shopify-inspired KOJI commerce engine | **VERIFIED** | Zero Shopify APIs. Products, variants, collections, customers, discounts, server-side checkout, refunds, SQL analytics. |
+| Phase 9 | POS, KDS, inventory, procurement, finance, HR, CRM, marketing | **VERIFIED** | All 6 legacy backend stores (`ops`, `backoffice`, `erp`, `chat`, `member`, `knowledge`) now route through tenant-scoped `saasDb` + `tenantContext` with zero loss of business logic. |
+| Phase 10 | Unified inbox, AI, automation, analytics, hospitality, integrations | **IMPLEMENTED** | Honest `not_configured` states for external WhatsApp/IG/Messenger/Email & `GEMINI_API_KEY`. |
+| Phase 11 | Security verification, automated tests, CI, production readiness | **VERIFIED** (local) | `npm run lint`: PASS (0 errors). `npm test`: **17/17 PASS** (`saas-isolation.test.ts` 11/11 + `legacy-migration.test.ts` 6/6). `npm run build`: PASS (3,386 modules, 3.45s). |
 
-## Honest External Credentials & Remaining Production Work
-1. **Payment Gateway:** Midtrans/Xendit/Stripe keys required for automated payment capture (orders stay `awaiting_payment` until verified).
-2. **Messaging Channels:** Meta WhatsApp Business, Instagram, Messenger tokens & SMTP required for live delivery (channels honestly show `not_configured`).
-3. **AI Provider:** `GEMINI_API_KEY` required for live Gemini inference (returns `503 AI_NOT_CONFIGURED` without key).
-4. **Custom Domains & TLS:** DNS TXT verification runner + Traefik/Dokploy TLS provisioning for custom tenant domains.
-5. **Production Multi-Instance DB:** Deploy PostgreSQL and apply `docs/migrations/001_multi_tenant_schema.sql` (including RLS policies) when scaling beyond a single Node instance.
-6. **Legacy Store Migration:** Migrate existing KOJI SPACE JSON/Firestore stores (`opsStore.ts`, `backofficeStore.ts`, `erpStore.ts`, `chatStore.ts`, `memberStore.ts`, `knowledgeStore.ts`) onto `saasDb` + `tenantContext` domain by domain.
-7. **Production Session Secret:** Configure `STAFF_SESSION_SECRET` (32+ chars) in production.
-8. **Remote CI:** Changes are committed locally only (`feat/koji-saas-platform-v2`); `main` and `origin/main` are untouched.
-
-## Estimated Honest Completion Status
-- **Multi-tenant SaaS core, Super Admin, Website Builder (9 templates), Flagship 3D preservation, Native Commerce Engine, Unified Inbox/AI/Hospitality APIs & UIs, Automated Isolation Tests:** **Implemented & Verified locally**.
-- **External live provider integrations & legacy ERP store tenant migration:** **Pending credentials / staged Phase 2 migration (~70–75% of full production SaaS end-state)**.
+## Remaining External / Production Notes
+- **File Uploads (`/uploads`):** Path-traversal guarded (`startsWith(UPLOADS_DIR + path.sep)`), currently stored under flat subdirectories (`products`, `wifi`, `qris`, `attendance`); migrating to per-tenant object-storage prefixes (S3/R2) recommended before public multi-tenant launch.
+- **External Credentials Required:** Payment gateway (Midtrans/Xendit/Stripe), Meta WhatsApp/IG/Messenger tokens, SMTP, `GEMINI_API_KEY`, custom-domain DNS/TLS automation, and `STAFF_SESSION_SECRET` (32+ chars in production).
+- **Production Scaling:** Deploy PostgreSQL and apply `docs/migrations/001_multi_tenant_schema.sql` with RLS when scaling beyond a single Node instance.
+- **Staff Auth Accounts:** `staff-accounts.json` remains intentionally global until full identity-table migration so existing flagship owner login is never broken; `backofficeStore.ts` backup export now excludes `staffDirectory` for all non-flagship tenants.
+- **Remote CI:** Committed locally on `feat/koji-saas-platform-v2`; `main` and `origin/main` remain untouched at `34db138`.

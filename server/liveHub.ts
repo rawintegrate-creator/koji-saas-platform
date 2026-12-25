@@ -1,4 +1,5 @@
 import type { Express, Request, Response } from 'express';
+import { getActiveTenantIdOrNull } from './legacyTenantDb';
 
 export type LiveEventName =
   | 'connected'
@@ -87,7 +88,9 @@ export function broadcastLiveEvent(
 ): void {
   if (clients.size === 0) return;
   const scopedTenantId =
-    options?.tenantId || (typeof payload.tenantId === 'string' && payload.tenantId ? payload.tenantId : null);
+    options?.tenantId ||
+    (typeof payload.tenantId === 'string' && payload.tenantId ? payload.tenantId : null) ||
+    getActiveTenantIdOrNull();
   const platformOnly = Boolean(options?.platformOnly);
   const serialized = JSON.stringify({ ...payload, ts: Date.now() });
   const frame = `event: ${event}\ndata: ${serialized}\n\n`;
