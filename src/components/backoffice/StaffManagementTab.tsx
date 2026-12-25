@@ -37,6 +37,8 @@ interface StaffManagementTabProps {
   newStaffRole: StaffRole;
   setNewStaffRole: (v: StaffRole) => void;
   onAddStaff: (e: React.FormEvent) => void;
+  onUpdateRole?: (acc: PortalStaffAccount, nextRole: StaffRole) => Promise<void>;
+  onResetStaffPassword?: (acc: PortalStaffAccount, newPassword: string) => Promise<void>;
   activeStaffEmail?: string;
   onChangePassword?: (currentPassword: string, newPassword: string) => Promise<void>;
 }
@@ -72,6 +74,8 @@ export function StaffManagementTab({
   newStaffRole,
   setNewStaffRole,
   onAddStaff,
+  onUpdateRole,
+  onResetStaffPassword,
   activeStaffEmail,
   onChangePassword,
 }: StaffManagementTabProps) {
@@ -82,6 +86,10 @@ export function StaffManagementTab({
   const [pwBusy, setPwBusy] = useState(false);
   const [pwError, setPwError] = useState<string | null>(null);
   const [pwSuccess, setPwSuccess] = useState<string | null>(null);
+  const [resetTarget, setResetTarget] = useState<PortalStaffAccount | null>(null);
+  const [resetPw, setResetPw] = useState('');
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetErr, setResetErr] = useState<string | null>(null);
 
   const pendingAccounts = portalAccounts.filter((a) => a.status === 'pending');
   const reviewedAccounts = portalAccounts.filter((a) => a.status !== 'pending');
@@ -114,13 +122,19 @@ export function StaffManagementTab({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2">
+        <span>
+          <strong>Khusus Akun &amp; Hak Akses (RBAC):</strong> Halaman ini mengatur akun login, reset password, status aktif, dan role sistem. Data operasional HR (absensi, shift, checklist, disiplin, &amp; payroll) berada di menu <strong>Tim &amp; HR</strong>.
+        </span>
+      </div>
+
       {/* Pending Approval Queue */}
-      <div className="bg-white border border-neutral-200 rounded-xl p-5 sm:p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 pb-3.5">
+      <div className="bg-white border border-neutral-200 rounded-xl p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 pb-3">
           <div>
             <h2 className="font-bold text-base m-0 flex items-center gap-2 text-[#14261C]">
-              Antrean Persetujuan Tim Baru
+              Antrean Persetujuan Akun Baru
               {pendingAccounts.length > 0 && (
                 <span className="text-xs font-mono px-2 py-0.5 rounded bg-[#EA580C] text-white font-bold">
                   {pendingAccounts.length} Menunggu
@@ -128,7 +142,7 @@ export function StaffManagementTab({
               )}
             </h2>
             <p className="text-xs text-neutral-500 m-0 mt-0.5">
-              Pendaftar baru dari halaman portal staff tidak dapat masuk sebelum disetujui Owner / Manager.
+              Pendaftar baru dari halaman portal tidak dapat masuk sebelum disetujui Owner.
             </p>
           </div>
           <button
@@ -321,7 +335,39 @@ export function StaffManagementTab({
                     </div>
                   </div>
                   {isOwner && !isBootstrapOwnerEmail(acc.email) && (
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      {acc.status === 'approved' && onUpdateRole && (
+                        <select
+                          aria-label={`Ubah role ${acc.name}`}
+                          value={acc.role}
+                          disabled={portalActionBusyId === acc.id}
+                          onChange={(e) => void onUpdateRole(acc, e.target.value as StaffRole)}
+                          className="px-2 py-1 rounded border border-neutral-200 bg-white text-[11px] font-semibold"
+                        >
+                          <option value="barista">Barista</option>
+                          <option value="kasir">Kasir</option>
+                          <option value="runner">Runner</option>
+                          <option value="warehouse">Warehouse</option>
+                          <option value="admin">Admin</option>
+                          <option value="manager">Manager</option>
+                          <option value="owner">Owner</option>
+                        </select>
+                      )}
+                      {acc.status === 'approved' && onResetStaffPassword && (
+                        <button
+                          type="button"
+                          disabled={portalActionBusyId === acc.id}
+                          onClick={() => {
+                            setResetTarget(acc);
+                            setResetPw('');
+                            setResetErr(null);
+                          }}
+                          className="px-2 py-1 rounded text-[11px] font-semibold border border-neutral-200 bg-[#F7F6F2] hover:bg-neutral-100 text-[#14261C] inline-flex items-center gap-1 cursor-pointer"
+                          title="Reset password akun ini"
+                        >
+                          <KeyRound className="w-3 h-3" /> Reset PW
+                        </button>
+                      )}
                       {acc.status === 'approved' && (
                         <button
                           type="button"
@@ -577,6 +623,77 @@ export function StaffManagementTab({
             {pwBusy ? 'Menyimpan...' : 'Simpan Password Baru'}
           </button>
         </form>
+      )}
+
+      {resetTarget && onResetStaffPassword && (
+        <div
+          className="fixed inset-0 z-[120] bg-black/55 flex items-center justify-center p-4"
+          onClick={() => setResetTarget(null)}
+        >
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setResetErr(null);
+              if (resetPw.length < 8) {
+                setResetErr('Password baru minimal 8 karakter.');
+                return;
+              }
+              setResetBusy(true);
+              try {
+                await onResetStaffPassword(resetTarget, resetPw);
+                setResetTarget(null);
+                setResetPw('');
+              } catch (err) {
+                setResetErr(err instanceof Error ? err.message : 'Gagal mereset password.');
+              } finally {
+                setResetBusy(false);
+              }
+            }}
+            className="bg-white rounded-2xl border border-neutral-200 max-w-sm w-full p-5 space-y-4 shadow-2xl"
+          >
+            <div>
+              <h3 className="font-bold text-sm text-[#14261C] m-0">Reset Password Akun</h3>
+              <p className="text-xs text-neutral-500 m-0 mt-1">
+                {resetTarget.name} · <span className="font-mono">{resetTarget.email}</span>
+              </p>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Password Baru (min. 8 karakter)</label>
+              <input
+                type="password"
+                required
+                minLength={8}
+                maxLength={128}
+                value={resetPw}
+                onChange={(e) => setResetPw(e.target.value)}
+                placeholder="Masukkan password baru"
+                className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-sm"
+              />
+            </div>
+            {resetErr && (
+              <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800">
+                {resetErr}
+              </div>
+            )}
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setResetTarget(null)}
+                className="px-3.5 py-2 rounded-lg border border-neutral-200 text-xs font-semibold cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={resetBusy}
+                className="px-4 py-2 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-semibold cursor-pointer disabled:opacity-50"
+              >
+                {resetBusy ? 'Mereset...' : 'Reset Password'}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
     </div>
   );

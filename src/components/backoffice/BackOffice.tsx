@@ -30,6 +30,7 @@ import {
   CircleUserRound,
   CreditCard,
   EyeOff,
+  FileWarning,
   Landmark,
   LayoutDashboard,
   LayoutGrid,
@@ -181,6 +182,8 @@ import {
   PayrollTab,
   ShiftScheduleTab,
 } from './HrSuiteTabs';
+import { WarningLettersTab } from './WarningLettersTab';
+import { EmployeeProfilesPanel } from './EmployeeProfilesPanel';
 import {
   CentralWarehouseTab,
   DailyStockCheckTab,
@@ -206,10 +209,13 @@ import { QrTablePrintModal } from './QrTablePrintModal';
 import { ShiftRegisterPanel } from './ShiftRegisterPanel';
 import { ShiftReportPanel } from './ShiftReportPanel';
 import { StaffManagementTab } from './StaffManagementTab';
+import { OnboardingDemoCard } from './OnboardingDemoCard';
+import { StoreReadinessModal, type ReadinessCheckItem } from './StoreReadinessModal';
 import { WarehouseRecipeTab } from './WarehouseRecipeTab';
 import {
   exportServerBackup,
   fetchBackofficeState,
+  fetchShiftStatus,
   restoreServerBackup,
   saveBackofficeCollection,
   type ServerBackupPayload,
@@ -235,12 +241,15 @@ import {
   type ServerMemberProfile,
 } from '../../services/memberService';
 import {
+  adminResetStaffPassword,
   approveStaffRequest,
   changeStaffPortalPassword,
   deletePortalStaffAccount,
   listStaffAccounts,
+  listStaffDirectory,
   rejectStaffRequest,
   togglePortalStaffActive,
+  updatePortalStaffRole,
   type PortalStaffAccount,
 } from '../../services/staffPortalAuthService';
 import {
@@ -338,6 +347,7 @@ type AdminTab =
   | 'attendance'
   | 'shifts'
   | 'discipline'
+  | 'warning_letters'
   | 'payroll'
   | 'checklists'
   | 'stock_check'
@@ -381,15 +391,33 @@ const ROLE_LABELS: Record<StaffRole, string> = {
   runner: 'Runner / Dapur',
 };
 
-/** Complete Koji Space Integrated Operations System navigation (6 structured groups). */
+/** Clean compact Koji Space navigation (5 operational groups + pinned Pengaturan for Owner). */
 const NAV_GROUPS: { label: string; ids: AdminTab[] }[] = [
   { label: 'Ringkasan', ids: ['overview', 'reports'] },
-  { label: 'POS & Operasional', ids: ['pos', 'orders', 'floor', 'service', 'products'] },
-  { label: 'HR & Team', ids: ['staff', 'attendance', 'shifts', 'checklists', 'discipline', 'payroll'] },
-  { label: 'Stok & Gudang', ids: ['warehouse', 'stock_check', 'stock_audit', 'central_warehouse'] },
-  { label: 'Pengadaan & Kas', ids: ['suppliers', 'procurement', 'cashbook'] },
-  { label: 'Pelanggan & Sistem', ids: ['members', 'growth', 'channels', 'automation', 'knowledge', 'settings'] },
+  { label: 'Operasional (POS)', ids: ['pos', 'orders', 'floor', 'products'] },
+  { label: 'Tim & HR', ids: ['attendance', 'checklists', 'payroll'] },
+  { label: 'Inventori & Kas', ids: ['warehouse', 'procurement', 'cashbook'] },
+  { label: 'Pelanggan (CRM)', ids: ['members'] },
 ];
+
+type SettingsSubTab = 'general' | 'users' | 'payment' | 'automation' | 'cms' | 'backup';
+
+const LEGACY_TAB_MAP: Record<string, { tab: AdminTab; sub?: string }> = {
+  service: { tab: 'floor', sub: 'service' },
+  shifts: { tab: 'attendance', sub: 'shifts' },
+  discipline: { tab: 'checklists', sub: 'discipline' },
+  stock_check: { tab: 'warehouse', sub: 'stock_check' },
+  stock_audit: { tab: 'warehouse', sub: 'stock_audit' },
+  central_warehouse: { tab: 'warehouse', sub: 'central_warehouse' },
+  suppliers: { tab: 'procurement', sub: 'suppliers' },
+  growth: { tab: 'members', sub: 'growth' },
+  channels: { tab: 'members', sub: 'channels' },
+  staff: { tab: 'settings', sub: 'users' },
+  automation: { tab: 'settings', sub: 'automation' },
+  cms: { tab: 'settings', sub: 'cms' },
+  backup: { tab: 'settings', sub: 'backup' },
+  payment: { tab: 'settings', sub: 'payment' },
+};
 
 const NEXT_STATUS: Partial<Record<OrderStatus, { status: OrderStatus; action: string }>> = {
   pending: { status: 'preparing', action: 'Mulai Racik (Preparing)' },
@@ -468,9 +496,31 @@ export function BackOffice({
   const isOwner = effectiveRole === 'owner';
   const isManagerOrOwner = effectiveRole === 'owner' || effectiveRole === 'manager';
 
-  const [tab, setTab] = useState<AdminTab>(
-    effectiveRole === 'owner' || effectiveRole === 'manager' ? 'overview' : 'pos'
-  );
+  const [tab, setTab] = useState<AdminTab>(() => {
+    try {
+      const q = new URLSearchParams(window.location.search).get('tab')?.toLowerCase() || '';
+      if (q && LEGACY_TAB_MAP[q]) return LEGACY_TAB_MAP[q].tab;
+      if (q && ['overview', 'nerve', 'reports', 'pos', 'orders', 'floor', 'products', 'attendance', 'checklists', 'payroll', 'warehouse', 'procurement', 'cashbook', 'members', 'knowledge', 'settings'].includes(q)) {
+        return q as AdminTab;
+      }
+    } catch {
+      // ignore URL parsing errors
+    }
+    return effectiveRole === 'owner' || effectiveRole === 'manager' || effectiveRole === 'admin'
+      ? 'overview'
+      : 'pos';
+  });
+  const [settingsSubTab, setSettingsSubTab] = useState<SettingsSubTab>(() => {
+    try {
+      const q = new URLSearchParams(window.location.search).get('tab')?.toLowerCase() || '';
+      if (q && LEGACY_TAB_MAP[q]?.tab === 'settings' && LEGACY_TAB_MAP[q].sub) {
+        return LEGACY_TAB_MAP[q].sub as SettingsSubTab;
+      }
+    } catch {
+      // ignore
+    }
+    return 'general';
+  });
 
   // =========================================================
   // SIDEBAR: collapse (desktop), drawer (mobile), remember state
@@ -598,6 +648,9 @@ export function BackOffice({
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [seeding, setSeeding] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [readinessMode, setReadinessMode] = useState<'open' | 'close' | null>(null);
+  const [readinessBusy, setReadinessBusy] = useState(false);
+  const [readinessShiftOpen, setReadinessShiftOpen] = useState<boolean | null>(null);
 
   // Order Management Filters & Detail / KDS Preferences
   const [orderStatusFilter, setOrderStatusFilter] = useState<'all' | OrderStatus>('all');
@@ -742,6 +795,7 @@ export function BackOffice({
   const [newStaffRole, setNewStaffRole] = useState<StaffRole>('barista');
   const [newStaffArea, setNewStaffArea] = useState('Bar Espresso');
   const [portalAccounts, setPortalAccounts] = useState<PortalStaffAccount[]>([]);
+  const [staffDirectory, setStaffDirectory] = useState<{ id: string; name: string; role: StaffRole; area: string }[]>([]);
   const [loadingPortalAccounts, setLoadingPortalAccounts] = useState(false);
   const [portalActionBusyId, setPortalActionBusyId] = useState<string | null>(null);
   const [serverSummaryKey, setServerSummaryKey] = useState(0);
@@ -786,30 +840,89 @@ export function BackOffice({
 
   const refreshPortalAccounts = useCallback(
     async (silent = true) => {
-      if (!isManagerOrOwner || !hasAnyStaffSession) return;
+      if (!hasAnyStaffSession) return;
       const bearer = await resolvePortalBearer();
-      if (!silent) setLoadingPortalAccounts(true);
-      try {
-        const list = await listStaffAccounts(bearer);
-        setPortalAccounts(list);
-        setApprovalDrafts((prev) => {
-          const next = { ...prev };
-          for (const acc of list) {
-            if (!next[acc.id]) {
-              next[acc.id] = { role: acc.requestedRole || acc.role, area: acc.area || 'Bar Espresso' };
+      if (isOwner) {
+        if (!silent) setLoadingPortalAccounts(true);
+        try {
+          const list = await listStaffAccounts(bearer);
+          setPortalAccounts(list);
+          setStaffDirectory(
+            list
+              .filter((a) => a.status === 'approved' && a.active)
+              .map((a) => ({ id: a.id, name: a.name, role: a.role, area: a.area }))
+          );
+          setApprovalDrafts((prev) => {
+            const next = { ...prev };
+            for (const acc of list) {
+              if (!next[acc.id]) {
+                next[acc.id] = { role: acc.requestedRole || acc.role, area: acc.area || 'Bar Espresso' };
+              }
             }
+            return next;
+          });
+        } catch (err) {
+          if (!silent) {
+            showToast(err instanceof Error ? err.message : 'Gagal memuat antrean persetujuan tim.');
           }
-          return next;
-        });
-      } catch (err) {
-        if (!silent) {
-          showToast(err instanceof Error ? err.message : 'Gagal memuat antrean persetujuan tim.');
+        } finally {
+          if (!silent) setLoadingPortalAccounts(false);
         }
-      } finally {
-        if (!silent) setLoadingPortalAccounts(false);
+      } else if (effectiveRole === 'manager' || effectiveRole === 'admin') {
+        try {
+          const dir = await listStaffDirectory(bearer);
+          setStaffDirectory(dir);
+        } catch {
+          // keep current directory
+        }
       }
     },
-    [hasAnyStaffSession, isManagerOrOwner, resolvePortalBearer]
+    [effectiveRole, hasAnyStaffSession, isOwner, resolvePortalBearer]
+  );
+
+  const navigateTab = useCallback(
+    (rawTarget: string) => {
+      const target = rawTarget.trim().toLowerCase();
+      if (target === 'cms') {
+        if (!isOwner || !canAccessCms) {
+          showToast('Akses CMS & Aset khusus Owner.');
+          return;
+        }
+        onChangeWorkspace?.('ops');
+        setTab('settings');
+        setSettingsSubTab('cms');
+        return;
+      }
+      if (target === 'settings' || target === 'staff' || target === 'automation') {
+        if (!isOwner) {
+          showToast('Menu Pengaturan & User Management khusus Owner.');
+          return;
+        }
+        onChangeWorkspace?.('ops');
+        setTab('settings');
+        if (target === 'staff') setSettingsSubTab('users');
+        else if (target === 'automation') setSettingsSubTab('automation');
+        return;
+      }
+      if (LEGACY_TAB_MAP[target]) {
+        const mapped = LEGACY_TAB_MAP[target];
+        if (mapped.tab === 'settings' && !isOwner) {
+          showToast('Menu Pengaturan khusus Owner.');
+          return;
+        }
+        onChangeWorkspace?.('ops');
+        setTab(mapped.tab);
+        if (mapped.tab === 'settings' && mapped.sub) {
+          setSettingsSubTab(mapped.sub as SettingsSubTab);
+        } else if (mapped.sub) {
+          setTab(target as AdminTab);
+        }
+        return;
+      }
+      onChangeWorkspace?.('ops');
+      setTab(target as AdminTab);
+    },
+    [canAccessCms, isOwner, onChangeWorkspace]
   );
 
   const handlePortalLogout = async () => {
@@ -939,13 +1052,25 @@ export function BackOffice({
   }, [storeConfig]);
 
   useEffect(() => {
-    if (effectiveRole === 'owner' || effectiveRole === 'manager') {
+    // Hard RBAC guard: non-Owner cannot stay on Owner-only configuration tabs
+    if (!isOwner && (tab === 'settings' || tab === 'staff' || tab === 'automation')) {
+      setTab(effectiveRole === 'manager' || effectiveRole === 'admin' ? 'overview' : 'pos');
+      return;
+    }
+    if (effectiveRole === 'owner') {
+      if (tab === 'staff') {
+        setTab('settings');
+        setSettingsSubTab('users');
+      } else if (tab === 'automation') {
+        setTab('settings');
+        setSettingsSubTab('automation');
+      }
       return;
     }
     const roleAllowed: Record<StaffRole, AdminTab[]> = {
-      owner: ['overview', 'nerve', 'reports', 'pos', 'orders', 'floor', 'service', 'products', 'staff', 'attendance', 'shifts', 'checklists', 'discipline', 'payroll', 'warehouse', 'stock_check', 'stock_audit', 'central_warehouse', 'suppliers', 'procurement', 'cashbook', 'members', 'growth', 'channels', 'automation', 'knowledge', 'settings'],
-      manager: ['overview', 'nerve', 'reports', 'pos', 'orders', 'floor', 'service', 'products', 'staff', 'attendance', 'shifts', 'checklists', 'discipline', 'payroll', 'warehouse', 'stock_check', 'stock_audit', 'central_warehouse', 'suppliers', 'procurement', 'cashbook', 'members', 'growth', 'channels', 'automation', 'knowledge', 'settings'],
-      admin: ['overview', 'reports', 'staff', 'attendance', 'shifts', 'discipline', 'payroll', 'suppliers', 'procurement', 'cashbook', 'central_warehouse', 'knowledge'],
+      owner: ['overview', 'nerve', 'reports', 'pos', 'orders', 'floor', 'service', 'products', 'staff', 'attendance', 'shifts', 'checklists', 'discipline', 'warning_letters', 'payroll', 'warehouse', 'stock_check', 'stock_audit', 'central_warehouse', 'suppliers', 'procurement', 'cashbook', 'members', 'growth', 'channels', 'automation', 'knowledge', 'settings'],
+      manager: ['overview', 'nerve', 'reports', 'pos', 'orders', 'floor', 'service', 'products', 'attendance', 'shifts', 'checklists', 'discipline', 'warning_letters', 'payroll', 'warehouse', 'stock_check', 'stock_audit', 'central_warehouse', 'suppliers', 'procurement', 'cashbook', 'members', 'growth', 'channels', 'knowledge'],
+      admin: ['overview', 'reports', 'attendance', 'shifts', 'discipline', 'warning_letters', 'payroll', 'suppliers', 'procurement', 'cashbook', 'central_warehouse', 'knowledge'],
       warehouse: ['attendance', 'shifts', 'checklists', 'warehouse', 'stock_check', 'central_warehouse', 'suppliers', 'procurement', 'knowledge'],
       kasir: ['pos', 'orders', 'floor', 'service', 'attendance', 'shifts', 'checklists', 'stock_check', 'knowledge'],
       barista: ['pos', 'orders', 'attendance', 'shifts', 'checklists', 'stock_check', 'knowledge'],
@@ -956,7 +1081,17 @@ export function BackOffice({
       setTab(allowed[0]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [effectiveRole]);
+  }, [effectiveRole, isOwner, tab]);
+
+  useEffect(() => {
+    if (workspace === 'cms') {
+      if (isOwner && canAccessCms) {
+        setTab('settings');
+        setSettingsSubTab('cms');
+      }
+      onChangeWorkspace?.('ops');
+    }
+  }, [workspace, isOwner, canAccessCms, onChangeWorkspace]);
 
   useEffect(() => {
     if (hasAnyStaffSession && isManagerOrOwner) {
@@ -3386,8 +3521,8 @@ export function BackOffice({
     }
   };
 
-  const quickToggleOpen = async () => {
-    const next = !storeConfig.isOpen;
+  const executeToggleStoreOpen = async (next: boolean) => {
+    setReadinessBusy(true);
     try {
       if (!hasFirebaseStaffSession) {
         const nextCfg = { ...storeConfig, isOpen: next } as StoreConfig;
@@ -3401,12 +3536,157 @@ export function BackOffice({
           buildStoreConfigPayload(storeConfig, { isOpen: next }, serverTimestamp())
         );
       }
+      setReadinessMode(null);
       showToast(next ? 'Koji Space sekarang BUKA.' : 'Koji Space ditandai TUTUP.');
     } catch (err) {
       console.error('storeConfig toggle failed', err);
       showToast(`Gagal mengubah status toko: ${describeFirestoreFailure(err).message}`);
+    } finally {
+      setReadinessBusy(false);
     }
   };
+
+  const openReadinessModal = async (mode: 'open' | 'close') => {
+    setReadinessMode(mode);
+    setReadinessShiftOpen(null);
+    try {
+      const bearer = await resolvePortalBearer();
+      const status = await fetchShiftStatus(bearer);
+      setReadinessShiftOpen(Boolean(status?.activeShift));
+    } catch {
+      setReadinessShiftOpen(null);
+    }
+  };
+
+  const quickToggleOpen = async () => {
+    await openReadinessModal(storeConfig.isOpen ? 'close' : 'open');
+  };
+
+  const readinessChecks = useMemo<ReadinessCheckItem[]>(() => {
+    if (!readinessMode) return [];
+    const now = new Date();
+    const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const hasClockIn = attendanceRecords.some((a) => a.dateKey === todayKey && a.type === 'clock_in');
+    const hasClockOut = attendanceRecords.some((a) => a.dateKey === todayKey && a.type === 'clock_out');
+    const hasOpeningChecklist = jobdeskSubmissions.some(
+      (s) => s.dateKey === todayKey && s.shiftType === 'opening'
+    );
+    const hasClosingChecklist = jobdeskSubmissions.some(
+      (s) => s.dateKey === todayKey && s.shiftType === 'closing'
+    );
+    const stockChecks = erpState?.dailyStockChecks || [];
+    const hasOpeningStock = stockChecks.some(
+      (s) => s.dateKey === todayKey && s.session === 'opening'
+    );
+    const hasClosingStock = stockChecks.some(
+      (s) => s.dateKey === todayKey && s.session === 'closing'
+    );
+
+    if (readinessMode === 'open') {
+      return [
+        {
+          id: 'clock-in',
+          label: 'Absensi masuk tim hari ini',
+          detail: hasClockIn
+            ? 'Minimal satu staf sudah clock-in dengan bukti foto.'
+            : 'Belum ada staf yang tercatat clock-in hari ini.',
+          done: hasClockIn,
+          actionLabel: hasClockIn ? undefined : 'Absensi',
+          onAction: () => setTab('attendance'),
+        },
+        {
+          id: 'checklist-open',
+          label: 'Checklist jobdesk opening',
+          detail: hasOpeningChecklist
+            ? 'Laporan kebersihan & persiapan opening sudah masuk.'
+            : 'Belum ada laporan checklist opening hari ini.',
+          done: hasOpeningChecklist,
+          actionLabel: hasOpeningChecklist ? undefined : 'Checklist',
+          onAction: () => setTab('checklists'),
+        },
+        {
+          id: 'stock-open',
+          label: 'Timbang stok bahan opening',
+          detail: hasOpeningStock
+            ? 'Penimbangan stok opening hari ini sudah tercatat.'
+            : 'Tim belum menginput penimbangan stok opening hari ini.',
+          done: hasOpeningStock,
+          actionLabel: hasOpeningStock ? undefined : 'Cek Stok',
+          onAction: () => setTab('stock_check'),
+        },
+        {
+          id: 'register-open',
+          label: 'Register shift kasir dibuka',
+          detail:
+            readinessShiftOpen === true
+              ? 'Shift kasir aktif siap menerima transaksi.'
+              : readinessShiftOpen === false
+              ? 'Register kasir belum dibuka untuk shift hari ini.'
+              : 'Status register kasir belum dapat dimuat.',
+          done: readinessShiftOpen === true,
+          actionLabel: readinessShiftOpen === true ? undefined : 'Buka Kasir',
+          onAction: () => setTab('pos'),
+        },
+      ];
+    }
+
+    return [
+      {
+        id: 'active-orders',
+        label: 'Antrean order aktif selesai',
+        detail:
+          metrics.activeQueue === 0
+            ? 'Semua order di dapur & bar sudah tuntas.'
+            : `Masih ada ${metrics.activeQueue} order aktif yang belum selesai.`,
+        done: metrics.activeQueue === 0,
+        actionLabel: metrics.activeQueue === 0 ? undefined : 'Dapur & Bar',
+        onAction: () => setTab('orders'),
+      },
+      {
+        id: 'checklist-close',
+        label: 'Checklist jobdesk closing',
+        detail: hasClosingChecklist
+          ? 'Laporan kebersihan & penutupan closing sudah masuk.'
+          : 'Belum ada laporan checklist closing hari ini.',
+        done: hasClosingChecklist,
+        actionLabel: hasClosingChecklist ? undefined : 'Checklist',
+        onAction: () => setTab('checklists'),
+      },
+      {
+        id: 'stock-close',
+        label: 'Timbang stok bahan closing',
+        detail: hasClosingStock
+          ? 'Penimbangan stok closing hari ini sudah tercatat.'
+          : 'Tim belum menginput penimbangan stok closing hari ini.',
+        done: hasClosingStock,
+        actionLabel: hasClosingStock ? undefined : 'Cek Stok',
+        onAction: () => setTab('stock_check'),
+      },
+      {
+        id: 'clock-out',
+        label: 'Absensi pulang tim hari ini',
+        detail: hasClockOut
+          ? 'Minimal satu staf sudah tercatat clock-out hari ini.'
+          : 'Belum ada staf yang tercatat clock-out hari ini.',
+        done: hasClockOut,
+        actionLabel: hasClockOut ? undefined : 'Absensi',
+        onAction: () => setTab('attendance'),
+      },
+      {
+        id: 'register-close',
+        label: 'Register shift kasir ditutup',
+        detail:
+          readinessShiftOpen === false
+            ? 'Shift kasir sudah ditutup dan rekonsiliasi selesai.'
+            : readinessShiftOpen === true
+            ? 'Register kasir masih aktif — tutup shift di menu Kasir.'
+            : 'Status register kasir belum dapat dimuat.',
+        done: readinessShiftOpen === false,
+        actionLabel: readinessShiftOpen === false ? undefined : 'Tutup Kasir',
+        onAction: () => setTab('pos'),
+      },
+    ];
+  }, [readinessMode, attendanceRecords, jobdeskSubmissions, erpState?.dailyStockChecks, readinessShiftOpen, metrics.activeQueue]);
 
   // Wi-Fi QR image upload: sent to the server, normalized to a 720x720 PNG,
   // stored under /uploads, then pinned to cfgForm until Settings is saved.
@@ -3638,6 +3918,26 @@ export function BackOffice({
     }
   };
 
+  const handleUpdatePortalRole = async (acc: PortalStaffAccount, nextRole: StaffRole) => {
+    const bearer = await resolvePortalBearer();
+    setPortalActionBusyId(acc.id);
+    try {
+      const updated = await updatePortalStaffRole(bearer, { id: acc.id, role: nextRole, area: acc.area });
+      setPortalAccounts((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      showToast(`Role ${updated.name} diubah menjadi ${ROLE_LABELS[updated.role]}.`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal mengubah role akun.');
+    } finally {
+      setPortalActionBusyId(null);
+    }
+  };
+
+  const handleResetPortalPassword = async (acc: PortalStaffAccount, newPassword: string) => {
+    const bearer = await resolvePortalBearer();
+    const msg = await adminResetStaffPassword(bearer, { id: acc.id, newPassword });
+    showToast(msg);
+  };
+
   // =========================================================
   // AUTH GATE (Strict Firebase OR Verified Portal Session Only)
   // =========================================================
@@ -3728,6 +4028,13 @@ export function BackOffice({
 
   const activeNavGroupKey = (id: AdminTab): AdminTab => {
     if (id === 'nerve') return 'overview';
+    if (id === 'service') return 'floor';
+    if (id === 'shifts') return 'attendance';
+    if (id === 'discipline' || id === 'warning_letters') return 'checklists';
+    if (id === 'stock_check' || id === 'stock_audit' || id === 'central_warehouse') return 'warehouse';
+    if (id === 'suppliers') return 'procurement';
+    if (id === 'growth' || id === 'channels') return 'members';
+    if (id === 'staff' || id === 'automation') return 'settings';
     return id;
   };
   const activeNavId = activeNavGroupKey(tab);
@@ -3745,27 +4052,39 @@ export function BackOffice({
     pos: 'Kasir / POS',
     orders: 'Dapur & Bar',
     floor: 'Denah Meja',
-    service: 'Permintaan Meja',
+    service: 'Denah Meja · Permintaan',
     products: 'Menu & Harga',
-    staff: 'HR & Team',
-    attendance: 'Attendance',
-    shifts: 'Shift Schedule',
-    checklists: 'Checklist Jobdesk',
-    discipline: 'Discipline Score',
-    payroll: 'Payroll',
-    warehouse: 'Stock Management',
-    stock_check: 'Daily Stock Check',
-    stock_audit: 'Management Audit',
-    central_warehouse: 'Central Warehouse',
-    suppliers: 'Supplier Management',
-    procurement: 'Purchase Order',
+    staff: 'Pengaturan · User & Role',
+    attendance: 'Roster & Absensi',
+    shifts: 'Roster & Absensi · Shift',
+    checklists: 'Checklist & Disiplin',
+    discipline: 'Checklist & Disiplin · Skor',
+    warning_letters: 'Surat Peringatan (SP)',
+    payroll: 'Payroll & Profil Tim',
+    warehouse: 'Stok & Gudang',
+    stock_check: 'Stok & Gudang · Harian',
+    stock_audit: 'Stok & Gudang · Audit',
+    central_warehouse: 'Stok & Gudang · Pusat',
+    suppliers: 'Supplier & PO',
+    procurement: 'Supplier & PO',
     cashbook: 'Cashbook',
     members: 'Koji People',
-    growth: 'Loyalty & Campaign',
-    channels: 'QR Meja & Cetak',
-    automation: 'Automation & Audit',
-    knowledge: 'AI & Knowledge Base',
-    settings: 'Pengaturan & Backup',
+    growth: 'Koji People · Loyalty',
+    channels: 'Koji People · QR Meja',
+    automation: 'Pengaturan · Automation',
+    knowledge: 'Knowledge Base',
+    settings: 'Pengaturan',
+  };
+
+  const canStockBase = effectiveRole === 'owner' || effectiveRole === 'manager' || effectiveRole === 'warehouse';
+  const defaultTabForNav = (id: AdminTab): AdminTab => {
+    if (id === 'checklists' && effectiveRole === 'admin') return 'discipline';
+    if (id === 'warehouse') {
+      if (canStockBase) return 'warehouse';
+      if (effectiveRole === 'admin') return 'central_warehouse';
+      return 'stock_check';
+    }
+    return id;
   };
 
   const allNavItems: {
@@ -3810,15 +4129,9 @@ export function BackOffice({
       label: 'Denah Meja',
       icon: <MapPin className="w-4 h-4" />,
       count:
-        liveTables.filter((t) => t.status !== 'available' && t.status !== 'out_of_service').length ||
+        pendingServiceCount +
+          liveTables.filter((t) => t.status !== 'available' && t.status !== 'out_of_service').length ||
         undefined,
-      roles: ['owner', 'manager', 'kasir', 'runner'],
-    },
-    {
-      id: 'service',
-      label: 'Permintaan Meja',
-      icon: <MessageCircle className="w-4 h-4" />,
-      count: pendingServiceCount > 0 ? pendingServiceCount : undefined,
       roles: ['owner', 'manager', 'kasir', 'runner'],
     },
     {
@@ -3828,41 +4141,24 @@ export function BackOffice({
       roles: ['owner', 'manager'],
     },
     {
-      id: 'staff',
-      label: 'HR & Team',
-      icon: <UserCog className="w-4 h-4" />,
-      count: pendingStaffCount > 0 ? pendingStaffCount : undefined,
-      roles: ['owner', 'manager', 'admin'],
-    },
-    {
       id: 'attendance',
-      label: 'Attendance',
+      label: 'Roster & Absensi',
       icon: <Camera className="w-4 h-4" />,
-      count: isManagerOrOwner && pendingAttendanceVerifyCount > 0 ? pendingAttendanceVerifyCount : undefined,
-      roles: ['owner', 'manager', 'admin', 'warehouse', 'kasir', 'barista', 'runner'],
-    },
-    {
-      id: 'shifts',
-      label: 'Shift Schedule',
-      icon: <CalendarDays className="w-4 h-4" />,
-      count: isManagerOrOwner && pendingSwapCount > 0 ? pendingSwapCount : undefined,
+      count:
+        isManagerOrOwner && pendingAttendanceVerifyCount + pendingSwapCount > 0
+          ? pendingAttendanceVerifyCount + pendingSwapCount
+          : undefined,
       roles: ['owner', 'manager', 'admin', 'warehouse', 'kasir', 'barista', 'runner'],
     },
     {
       id: 'checklists',
-      label: 'Checklist Jobdesk',
+      label: 'Checklist & Disiplin',
       icon: <ClipboardCheck className="w-4 h-4" />,
       count:
         (isManagerOrOwner ? pendingChecklistVerifyCount : 0) + openIssuesCount > 0
           ? (isManagerOrOwner ? pendingChecklistVerifyCount : 0) + openIssuesCount
           : undefined,
-      roles: ['owner', 'manager', 'warehouse', 'kasir', 'barista', 'runner'],
-    },
-    {
-      id: 'discipline',
-      label: 'Discipline Score',
-      icon: <Award className="w-4 h-4" />,
-      roles: ['owner', 'manager', 'admin'],
+      roles: ['owner', 'manager', 'admin', 'warehouse', 'kasir', 'barista', 'runner'],
     },
     {
       id: 'payroll',
@@ -3872,39 +4168,20 @@ export function BackOffice({
     },
     {
       id: 'warehouse',
-      label: 'Stock Management',
+      label: 'Stok & Gudang',
       icon: <Boxes className="w-4 h-4" />,
-      count: metrics.lowStockWarehouse.length > 0 ? metrics.lowStockWarehouse.length : undefined,
-      roles: ['owner', 'manager', 'warehouse'],
-    },
-    {
-      id: 'stock_check',
-      label: 'Daily Stock Check',
-      icon: <Scale className="w-4 h-4" />,
-      roles: ['owner', 'manager', 'warehouse', 'kasir', 'barista', 'runner'],
-    },
-    {
-      id: 'stock_audit',
-      label: 'Management Audit',
-      icon: <EyeOff className="w-4 h-4" />,
-      count: pendingAuditCount > 0 ? pendingAuditCount : undefined,
-      roles: ['owner', 'manager'],
-    },
-    {
-      id: 'central_warehouse',
-      label: 'Central Warehouse',
-      icon: <Warehouse className="w-4 h-4" />,
-      roles: ['owner', 'manager', 'warehouse', 'admin'],
-    },
-    {
-      id: 'suppliers',
-      label: 'Supplier Management',
-      icon: <Truck className="w-4 h-4" />,
-      roles: ['owner', 'manager', 'warehouse', 'admin'],
+      count:
+        (canStockBase ? metrics.lowStockWarehouse.length : 0) +
+          (isManagerOrOwner ? pendingAuditCount : 0) >
+        0
+          ? (canStockBase ? metrics.lowStockWarehouse.length : 0) +
+            (isManagerOrOwner ? pendingAuditCount : 0)
+          : undefined,
+      roles: ['owner', 'manager', 'admin', 'warehouse', 'kasir', 'barista', 'runner'],
     },
     {
       id: 'procurement',
-      label: 'Purchase Order',
+      label: 'Supplier & PO',
       icon: <ShoppingCart className="w-4 h-4" />,
       count: pendingPoCount > 0 ? pendingPoCount : undefined,
       roles: ['owner', 'manager', 'warehouse', 'admin'],
@@ -3919,42 +4196,46 @@ export function BackOffice({
       id: 'members',
       label: 'Koji People',
       icon: <Users className="w-4 h-4" />,
-      roles: ['owner', 'manager'],
-    },
-    {
-      id: 'growth',
-      label: 'Loyalty & Campaign',
-      icon: <TrendingUp className="w-4 h-4" />,
       count: pendingExceptionsCount > 0 ? pendingExceptionsCount : undefined,
-      roles: ['owner', 'manager'],
-    },
-    {
-      id: 'channels',
-      label: 'QR Meja & Cetak',
-      icon: <QrCode className="w-4 h-4" />,
-      roles: ['owner', 'manager'],
-    },
-    {
-      id: 'automation',
-      label: 'Automation & Audit',
-      icon: <Bell className="w-4 h-4" />,
-      roles: ['owner', 'manager'],
-    },
-    {
-      id: 'knowledge',
-      label: 'AI & Knowledge Base',
-      icon: <BookOpen className="w-4 h-4" />,
-      roles: ['owner', 'manager', 'admin', 'warehouse', 'kasir', 'barista', 'runner'],
-    },
-    {
-      id: 'settings',
-      label: 'Pengaturan & Backup',
-      icon: <Settings className="w-4 h-4" />,
       roles: ['owner', 'manager'],
     },
   ];
 
   const navItems = allNavItems.filter((n) => n.roles.includes(effectiveRole));
+
+  const renderSubTabs = (
+    items: { id: AdminTab; label: string; badge?: number; icon?: React.ReactNode }[]
+  ) => (
+    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-neutral-200/80 mb-1">
+      {items.map((item) => {
+        const active = tab === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setTab(item.id)}
+            className={`px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              active
+                ? 'bg-[#14261C] text-[#F7F6F2]'
+                : 'text-neutral-600 hover:bg-neutral-200/60 hover:text-[#14261C]'
+            }`}
+          >
+            {item.icon}
+            <span>{item.label}</span>
+            {item.badge !== undefined && item.badge > 0 && (
+              <span
+                className={`font-mono text-[11px] tabular-nums px-1.5 py-0.5 rounded-md leading-none ${
+                  active ? 'bg-[#EA580C] text-white' : 'bg-neutral-200 text-neutral-700'
+                }`}
+              >
+                {item.badge}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
 
   return (
     <div className="cc-root h-[100dvh] w-full overflow-hidden bg-[#F7F6F2] text-[#14261C] flex flex-col md:flex-row">
@@ -4047,87 +4328,40 @@ export function BackOffice({
         )}
 
         {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-4">
-          {canAccessCms && onChangeWorkspace && (
-            <div className="space-y-1 pb-2 border-b border-white/10">
-              <div
-                className={`px-3 pb-1 text-[11px] font-mono uppercase tracking-[0.14em] text-[#F7F6F2]/40 ${
-                  isRail ? 'md:hidden' : ''
-                }`}
-              >
-                Workspace
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  onChangeWorkspace('ops');
-                  setMobileNavOpen(false);
-                }}
-                title="Operasional & Analitik"
-                className={[
-                  'flex w-full items-center rounded-lg text-sm font-medium transition-colors cursor-pointer py-2.5',
-                  isRail ? 'md:justify-center md:px-0 justify-between px-3.5 gap-3' : 'justify-start px-3.5 gap-2.5',
-                  workspace === 'ops'
-                    ? 'bg-[#EA580C] text-white font-semibold'
-                    : 'text-[#F7F6F2]/80 hover:bg-white/8 hover:text-[#F7F6F2]',
-                ].join(' ')}
-              >
-                <BarChart3 className="w-4 h-4 shrink-0" />
-                <span className={`truncate ${isRail ? 'md:hidden' : ''}`}>Operasional &amp; Analitik</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onChangeWorkspace('cms');
-                  setMobileNavOpen(false);
-                }}
-                title="CMS Studio & Asset Library"
-                className={[
-                  'flex w-full items-center rounded-lg text-sm font-medium transition-colors cursor-pointer py-2.5',
-                  isRail ? 'md:justify-center md:px-0 justify-between px-3.5 gap-3' : 'justify-start px-3.5 gap-2.5',
-                  workspace === 'cms'
-                    ? 'bg-[#EA580C] text-white font-semibold'
-                    : 'text-[#F7F6F2]/80 hover:bg-white/8 hover:text-[#F7F6F2]',
-                ].join(' ')}
-              >
-                <LayoutGrid className="w-4 h-4 shrink-0" />
-                <span className={`truncate ${isRail ? 'md:hidden' : ''}`}>CMS Studio &amp; Aset</span>
-              </button>
-            </div>
-          )}
-
+        <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-3.5">
           {NAV_GROUPS.map((group) => {
             const groupItems = group.ids
               .map((id) => navItems.find((n) => n.id === id))
               .filter((n): n is NonNullable<typeof n> => Boolean(n));
             if (groupItems.length === 0) return null;
             return (
-              <div key={group.label} className="space-y-1">
+              <div key={group.label} className="space-y-0.5">
                 <div
-                  className={`px-3 pb-1 text-xs font-medium text-[#F7F6F2]/45 ${
+                  className={`px-3 pb-1 text-[11px] font-medium text-[#F7F6F2]/45 ${
                     isRail ? 'md:hidden' : ''
                   }`}
                 >
                   {group.label}
                 </div>
                 {groupItems.map((item) => {
-                  const active = workspace === 'ops' && activeNavId === item.id;
+                  const active = activeNavId === item.id;
                   return (
                     <button
                       key={item.id}
                       type="button"
                       onClick={() => {
                         onChangeWorkspace?.('ops');
-                        setTab(item.id);
+                        setTab(defaultTabForNav(item.id));
+                        setMobileNavOpen(false);
                       }}
                       title={item.label}
                       aria-current={active ? 'page' : undefined}
                       className={[
-                        'group relative flex w-full items-center rounded-lg text-[13.5px] font-medium transition-colors cursor-pointer',
+                        'group relative flex w-full items-center rounded-lg text-[13px] font-medium transition-colors cursor-pointer',
                         isRail
                           ? 'md:justify-center md:px-0 justify-between px-3 gap-3'
                           : 'justify-between px-3 gap-3',
-                        'min-h-[40px] py-2',
+                        'min-h-[38px] py-1.5',
                         active
                           ? 'bg-[#F7F6F2] text-[#14261C] font-semibold'
                           : 'text-[#F7F6F2]/82 hover:bg-white/10 hover:text-[#F7F6F2]',
@@ -4147,7 +4381,7 @@ export function BackOffice({
                       {item.count !== undefined && (
                         <span
                           className={[
-                            'font-mono text-xs tabular-nums px-1.5 py-0.5 rounded shrink-0',
+                            'font-mono text-[11px] tabular-nums px-1.5 py-0.5 rounded shrink-0',
                             isRail ? 'md:hidden' : '',
                             active ? 'bg-[#14261C]/12 text-[#14261C]' : 'bg-white/10 text-[#F7F6F2]',
                           ].join(' ')}
@@ -4156,7 +4390,6 @@ export function BackOffice({
                         </span>
                       )}
 
-                      {/* collapsed dot for pending counts */}
                       {item.count !== undefined && isRail && (
                         <span className="hidden md:block absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#EA580C]" />
                       )}
@@ -4168,8 +4401,48 @@ export function BackOffice({
           })}
         </nav>
 
-        {/* Signed-in identity + actions */}
-        <div className="border-t border-white/10 p-3 md:p-4 space-y-3">
+        {/* Pinned Pengaturan (Owner only) + Signed-in identity + actions */}
+        <div className="border-t border-white/10 p-3 space-y-2.5">
+          {isOwner && (
+            <button
+              type="button"
+              onClick={() => {
+                onChangeWorkspace?.('ops');
+                setTab('settings');
+                setMobileNavOpen(false);
+              }}
+              title="Pengaturan"
+              aria-current={activeNavId === 'settings' ? 'page' : undefined}
+              className={[
+                'group relative flex w-full items-center rounded-lg text-[13px] font-medium transition-colors cursor-pointer min-h-[38px] py-1.5',
+                isRail
+                  ? 'md:justify-center md:px-0 justify-between px-3 gap-3'
+                  : 'justify-between px-3 gap-3',
+                activeNavId === 'settings'
+                  ? 'bg-[#EA580C] text-white font-semibold'
+                  : 'bg-white/5 text-[#F7F6F2]/85 hover:bg-white/12 hover:text-[#F7F6F2]',
+              ].join(' ')}
+            >
+              <span className={`flex items-center gap-2.5 min-w-0 ${isRail ? 'md:gap-0' : ''}`}>
+                <Settings className="w-4 h-4 shrink-0" />
+                <span className={`truncate ${isRail ? 'md:hidden' : ''}`}>Pengaturan</span>
+              </span>
+              {pendingStaffCount > 0 && (
+                <span
+                  className={[
+                    'font-mono text-[11px] tabular-nums px-1.5 py-0.5 rounded shrink-0',
+                    isRail ? 'md:hidden' : '',
+                    activeNavId === 'settings' ? 'bg-white/25 text-white' : 'bg-[#EA580C] text-white',
+                  ].join(' ')}
+                >
+                  {pendingStaffCount}
+                </span>
+              )}
+              {pendingStaffCount > 0 && isRail && (
+                <span className="hidden md:block absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#EA580C]" />
+              )}
+            </button>
+          )}
           <div
             className={`flex items-center gap-3 min-w-0 ${
               isRail ? 'md:justify-center' : ''
@@ -4263,7 +4536,7 @@ export function BackOffice({
             onTestSound={nerve.soundTest}
             onOpenNerve={() => setNerveOpen(true)}
             onOpenSearch={() => setPaletteOpen(true)}
-            title={workspace === 'cms' && canAccessCms ? 'CMS Studio' : pageTitleMap[tab]}
+            title={pageTitleMap[tab]}
             subtitle={storeConfig.storeName}
             leading={
               <button
@@ -4277,10 +4550,19 @@ export function BackOffice({
               </button>
             }
           >
+            <button
+              type="button"
+              onClick={onBackToStorefront}
+              title="Buka Storefront / Toko"
+              className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-semibold text-[#14261C] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+            >
+              <Store className="w-3.5 h-3.5" />
+              <span>Toko</span>
+            </button>
             {isManagerOrOwner && (
               <button
                 type="button"
-                onClick={quickToggleOpen}
+                onClick={() => void openReadinessModal(storeConfig.isOpen ? 'close' : 'open')}
                 className={`h-9 px-3 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   storeConfig.isOpen
                     ? 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100'
@@ -4303,24 +4585,131 @@ export function BackOffice({
         )}
 
         <div className={`p-4 sm:p-5 space-y-4 flex-1 min-h-0 overflow-y-auto overflow-x-hidden ${focusMode ? 'pt-14' : ''}`}>
-          {workspace === 'cms' && canAccessCms && cmsContent ? (
-            cmsContent
-          ) : (
-            <>
-              {/* Each menu item in the separated sidebar now opens its own direct workspace. */}
-              {tab === 'settings' && isManagerOrOwner && (
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => handleSeedDefaults(false)}
-                    disabled={seeding}
-                    className="min-h-[38px] px-3 py-1.5 rounded-lg border border-[#14261C]/12 bg-white hover:bg-neutral-50 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${seeding ? 'animate-spin' : ''}`} />
-                    <span>Sinkronkan Data</span>
-                  </button>
-                </div>
-              )}
+          {/* Merged parent sub-tab bars (minimal scroll, keeps URL/state compatibility) */}
+          {(tab === 'floor' || tab === 'service') &&
+            renderSubTabs([
+              { id: 'floor', label: 'Denah Meja', icon: <MapPin className="w-3.5 h-3.5" /> },
+              {
+                id: 'service',
+                label: 'Permintaan Meja',
+                badge: pendingServiceCount,
+                icon: <MessageCircle className="w-3.5 h-3.5" />,
+              },
+            ])}
+
+          {(tab === 'attendance' || tab === 'shifts') &&
+            renderSubTabs([
+              { id: 'attendance', label: 'Absensi Foto', icon: <Camera className="w-3.5 h-3.5" /> },
+              {
+                id: 'shifts',
+                label: 'Jadwal Shift',
+                badge: isManagerOrOwner ? pendingSwapCount : 0,
+                icon: <CalendarDays className="w-3.5 h-3.5" />,
+              },
+            ])}
+
+          {(tab === 'checklists' || tab === 'discipline' || tab === 'warning_letters') &&
+            renderSubTabs([
+              {
+                id: 'checklists',
+                label: 'Checklist Jobdesk',
+                badge: (isManagerOrOwner ? pendingChecklistVerifyCount : 0) + openIssuesCount,
+                icon: <ClipboardCheck className="w-3.5 h-3.5" />,
+              },
+              ...(canFinance
+                ? [
+                    {
+                      id: 'discipline' as AdminTab,
+                      label: 'Skor Disiplin',
+                      icon: <Award className="w-3.5 h-3.5" />,
+                    },
+                    {
+                      id: 'warning_letters' as AdminTab,
+                      label: 'Surat Peringatan (SP)',
+                      badge: (erpState?.warningLetters || []).filter((w) => w.status === 'draft').length,
+                      icon: <FileWarning className="w-3.5 h-3.5" />,
+                    },
+                  ]
+                : []),
+            ])}
+
+          {(tab === 'warehouse' ||
+            tab === 'stock_check' ||
+            tab === 'stock_audit' ||
+            tab === 'central_warehouse') &&
+            renderSubTabs([
+              ...(canStockBase
+                ? [
+                    {
+                      id: 'warehouse' as AdminTab,
+                      label: 'Stok & Resep',
+                      badge: metrics.lowStockWarehouse.length,
+                      icon: <Boxes className="w-3.5 h-3.5" />,
+                    },
+                  ]
+                : []),
+              {
+                id: 'stock_check',
+                label: 'Timbang Harian',
+                icon: <Scale className="w-3.5 h-3.5" />,
+              },
+              ...(isManagerOrOwner
+                ? [
+                    {
+                      id: 'stock_audit' as AdminTab,
+                      label: 'Audit Manajemen',
+                      badge: pendingAuditCount,
+                      icon: <EyeOff className="w-3.5 h-3.5" />,
+                    },
+                  ]
+                : []),
+              ...(canWarehouse
+                ? [
+                    {
+                      id: 'central_warehouse' as AdminTab,
+                      label: 'Gudang Pusat',
+                      icon: <Warehouse className="w-3.5 h-3.5" />,
+                    },
+                  ]
+                : []),
+            ])}
+
+          {(tab === 'procurement' || tab === 'suppliers') &&
+            canWarehouse &&
+            renderSubTabs([
+              {
+                id: 'procurement',
+                label: 'Purchase Order',
+                badge: pendingPoCount,
+                icon: <ShoppingCart className="w-3.5 h-3.5" />,
+              },
+              {
+                id: 'suppliers',
+                label: 'Supplier',
+                icon: <Truck className="w-3.5 h-3.5" />,
+              },
+            ])}
+
+          {(tab === 'members' || tab === 'growth' || tab === 'channels') &&
+            isManagerOrOwner &&
+            renderSubTabs([
+              {
+                id: 'members',
+                label: 'Member Koji People',
+                icon: <Users className="w-3.5 h-3.5" />,
+              },
+              {
+                id: 'growth',
+                label: 'Loyalty & Campaign',
+                badge: pendingExceptionsCount,
+                icon: <TrendingUp className="w-3.5 h-3.5" />,
+              },
+              {
+                id: 'channels',
+                label: 'QR Meja & Cetak',
+                icon: <QrCode className="w-3.5 h-3.5" />,
+              },
+            ])}
 
           {/* ================= KOJI FLOOR MAPPER TAB (Full Width Unified) ================= */}
           {tab === 'floor' && (
@@ -4381,6 +4770,54 @@ export function BackOffice({
           {/* ================= OVERVIEW KPI DASHBOARD TAB ================= */}
           {tab === 'overview' && isManagerOrOwner && (
             <>
+              {isOwner && (
+                <OnboardingDemoCard
+                  hasDemoData={
+                    warehouseItems.some((w) => String(w.id).startsWith('demo-')) ||
+                    (erpState?.suppliers || []).some((s) => String(s.id).startsWith('demo-')) ||
+                    (erpState?.shiftSchedules || []).some((s) => String(s.id).startsWith('demo-')) ||
+                    (erpState?.purchaseOrders || []).some((p) => String(p.id).startsWith('demo-'))
+                  }
+                  steps={[
+                    {
+                      id: 'store-menu',
+                      label: 'Menu & Harga Siap',
+                      done: products.length > 0,
+                      actionLabel: 'Atur',
+                      onAction: () => setTab('products'),
+                    },
+                    {
+                      id: 'warehouse',
+                      label: 'Bahan Baku Gudang',
+                      done: warehouseItems.length > 0,
+                      actionLabel: 'Isi',
+                      onAction: () => setTab('warehouse'),
+                    },
+                    {
+                      id: 'shifts',
+                      label: 'Jadwal Shift Tim',
+                      done: (erpState?.shiftSchedules || []).length > 0,
+                      actionLabel: 'Atur',
+                      onAction: () => setTab('shifts'),
+                    },
+                    {
+                      id: 'alerts',
+                      label: 'Uji Notifikasi',
+                      done: erpState?.automationConfig?.lastTestStatus === 'ok',
+                      actionLabel: 'Cek',
+                      onAction: () => {
+                        setTab('settings');
+                        setSettingsSubTab('automation');
+                      },
+                    },
+                  ]}
+                  resolveBearer={resolvePortalBearer}
+                  onRefreshAll={() => {
+                    void refreshErpState();
+                  }}
+                  onToast={showToast}
+                />
+              )}
               {/* KPI Top Row */}
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 <div className="bg-white border border-neutral-200 rounded-xl p-5 space-y-1">
@@ -4827,14 +5264,26 @@ export function BackOffice({
                       Ringkasan hal mendesak hari ini — klik langsung untuk menyelesaikan.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setTab('orders')}
-                    className="min-h-[38px] px-3.5 py-2 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#233D2B]"
-                  >
-                    <ShoppingBag className="w-3.5 h-3.5" />
-                    <span>Buka Dapur &amp; Bar ({metrics.activeQueue})</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {isManagerOrOwner && (
+                      <button
+                        type="button"
+                        onClick={() => void openReadinessModal(storeConfig.isOpen ? 'close' : 'open')}
+                        className="min-h-[38px] px-3 py-2 rounded-lg border border-[#14261C]/20 bg-white hover:bg-[#F7F6F2] text-[#14261C] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <ClipboardCheck className="w-3.5 h-3.5" />
+                        <span>Checklist {storeConfig.isOpen ? 'Tutup' : 'Buka'}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setTab('orders')}
+                      className="min-h-[38px] px-3.5 py-2 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#233D2B]"
+                    >
+                      <ShoppingBag className="w-3.5 h-3.5" />
+                      <span>Buka Dapur &amp; Bar ({metrics.activeQueue})</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
@@ -4880,19 +5329,21 @@ export function BackOffice({
                     </div>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => setTab('staff')}
-                    className="text-left p-3.5 rounded-xl border border-[#14261C]/10 bg-[#F7F6F2]/70 hover:bg-[#F7F6F2] transition-colors cursor-pointer space-y-1"
-                  >
-                    <div className="text-xs font-medium text-neutral-600">Pengajuan Staf</div>
-                    <div className="text-xl font-bold tabular-nums text-[#14261C]">
-                      {pendingStaffCount}
-                    </div>
-                    <div className="text-xs font-semibold text-[#C2410C]">
-                      {pendingStaffCount > 0 ? 'Tinjau Approval →' : 'Semua terverifikasi'}
-                    </div>
-                  </button>
+                  {isOwner && (
+                    <button
+                      type="button"
+                      onClick={() => navigateTab('staff')}
+                      className="text-left p-3.5 rounded-xl border border-[#14261C]/10 bg-[#F7F6F2]/70 hover:bg-[#F7F6F2] transition-colors cursor-pointer space-y-1"
+                    >
+                      <div className="text-xs font-medium text-neutral-600">Pengajuan Staf</div>
+                      <div className="text-xl font-bold tabular-nums text-[#14261C]">
+                        {pendingStaffCount}
+                      </div>
+                      <div className="text-xs font-semibold text-[#C2410C]">
+                        {pendingStaffCount > 0 ? 'Tinjau Approval →' : 'Semua terverifikasi'}
+                      </div>
+                    </button>
+                  )}
                 </div>
               </div>
             </>
@@ -6014,6 +6465,11 @@ export function BackOffice({
               warehouseItems={warehouseItems}
               recipes={recipes}
               inventoryLogs={inventoryLogs}
+              storeName={storeConfig.storeName}
+              resolveBearer={resolvePortalBearer}
+              onRefreshErp={() => {
+                void refreshErpState();
+              }}
               onToast={showToast}
             />
           )}
@@ -6967,6 +7423,7 @@ export function BackOffice({
               isManagerOrOwner={isManagerOrOwner}
               storeConfig={storeConfig}
               attendanceRecords={attendanceRecords}
+              shifts={erpState?.shiftSchedules || []}
               useServerOps={!hasFirebaseStaffSession}
               resolveBearer={resolvePortalBearer}
               onRecordAdded={(rec) =>
@@ -7014,8 +7471,9 @@ export function BackOffice({
           {tab === 'shifts' && (
             <ShiftScheduleTab
               shifts={erpState?.shiftSchedules || []}
-              staffOptions={portalAccounts.map((a) => ({ id: a.id, name: a.name, role: a.role }))}
+              staffOptions={staffDirectory.map((a) => ({ id: a.id, name: a.name, role: a.role }))}
               isManagerOrOwner={isManagerOrOwner}
+              storeName={storeConfig.storeName || 'Koji Space'}
               resolveBearer={resolvePortalBearer}
               onRefresh={() => {
                 void refreshErpState();
@@ -7033,20 +7491,54 @@ export function BackOffice({
             />
           )}
 
-          {/* ================= PAYROLL TAB ================= */}
-          {tab === 'payroll' && canFinance && (
-            <PayrollTab
-              slips={erpState?.payrollSlips || []}
+          {/* ================= WARNING LETTERS (SP CRUD + WA + PDF) ================= */}
+          {tab === 'warning_letters' && canFinance && (
+            <WarningLettersTab
+              letters={erpState?.warningLetters || []}
+              templates={erpState?.spTemplates || []}
               profiles={erpState?.employeeProfiles || []}
-              staffOptions={portalAccounts.map((a) => ({ id: a.id, name: a.name, role: a.role }))}
+              staffOptions={staffDirectory.map((a) => ({ id: a.id, name: a.name, role: a.role }))}
+              storeName={storeConfig.storeName || 'Koji Space'}
+              storeAddress={storeConfig.address || ''}
+              whatsappConfigured={Boolean(erpState?.automationConfig?.whatsappApiUrl && erpState?.automationConfig?.hasWhatsappApiKey)}
               isManagerOrOwner={isManagerOrOwner}
-              canManageFinance={canFinance}
               resolveBearer={resolvePortalBearer}
               onRefresh={() => {
                 void refreshErpState();
               }}
               onToast={showToast}
             />
+          )}
+
+          {/* ================= PAYROLL & EMPLOYEE PROFILES TAB ================= */}
+          {tab === 'payroll' && canFinance && (
+            <div className="space-y-6">
+              <EmployeeProfilesPanel
+                profiles={erpState?.employeeProfiles || []}
+                staffOptions={staffDirectory.map((a) => ({ id: a.id, name: a.name, role: a.role }))}
+                resolveBearer={resolvePortalBearer}
+                onRefresh={() => {
+                  void refreshErpState();
+                }}
+                onToast={showToast}
+              />
+              <PayrollTab
+                slips={erpState?.payrollSlips || []}
+                profiles={erpState?.employeeProfiles || []}
+                staffOptions={staffDirectory.map((a) => ({ id: a.id, name: a.name, role: a.role }))}
+                attendanceRecords={attendanceRecords}
+                jobdeskSubmissions={jobdeskSubmissions}
+                shifts={erpState?.shiftSchedules || []}
+                storeName={storeConfig.storeName || 'Koji Space'}
+                isManagerOrOwner={isManagerOrOwner}
+                canManageFinance={canFinance}
+                resolveBearer={resolvePortalBearer}
+                onRefresh={() => {
+                  void refreshErpState();
+                }}
+                onToast={showToast}
+              />
+            </div>
           )}
 
           {/* ================= DAILY STOCK CHECK (WEIGHING + PHOTO) ================= */}
@@ -7134,604 +7626,754 @@ export function BackOffice({
           {/* ================= REPORTS ================= */}
           {tab === 'reports' && canFinance && (
             <ReportsTab
+              storeName={storeConfig.storeName}
+              orders={orders}
               totalSales={metrics.revenue}
               totalCogs={metrics.totalCogs}
               cashbook={erpState?.cashbookEntries || []}
               purchaseOrders={erpState?.purchaseOrders || []}
               payrollSlips={erpState?.payrollSlips || []}
               cashBalance={erpState?.cashBalance || 0}
-            />
-          )}
-
-          {/* ================= AUTOMATION & AUDIT LOG ================= */}
-          {tab === 'automation' && isManagerOrOwner && (
-            <AutomationTab
-              config={erpState?.automationConfig || null}
-              logs={erpState?.automationLogs || []}
-              auditLogs={erpState?.auditLogs || []}
-              resolveBearer={resolvePortalBearer}
-              onRefresh={() => {
-                void refreshErpState();
-              }}
               onToast={showToast}
             />
           )}
 
-          {/* ================= SETTINGS TAB ================= */}
-          {tab === 'settings' && isManagerOrOwner && (
-            <div className="space-y-5 max-w-4xl">
-              <NotificationSettingsPanel
-                resolveBearer={resolvePortalBearer}
-                canEdit={isManagerOrOwner}
-                onToast={showToast}
-              />
-              <form
-                onSubmit={saveStoreConfig}
-                className="bg-white border border-neutral-200 rounded-xl p-6 space-y-5"
-              >
-              <div className="flex items-center justify-between border-b border-neutral-200 pb-3">
-                <div>
-                  <h2 className="font-bold text-base m-0">Identitas Toko, Partner Delivery & Payment Gateway</h2>
-                  <p className="text-xs text-neutral-500 m-0 mt-0.5">
-                    Semua perubahan otomatis aktif di storefront Koji Space & checkout gateway.
-                  </p>
-                </div>
-                <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={cfgForm.isOpen}
-                    onChange={(e) => setCfgForm({ ...cfgForm, isOpen: e.target.checked })}
-                    className="w-4 h-4 accent-[#14261C]"
-                  />
-                  Toko Buka
-                </label>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold mb-1">Nama Toko</label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={60}
-                    value={cfgForm.storeName}
-                    onChange={(e) => setCfgForm({ ...cfgForm, storeName: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold mb-1">Tagline</label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={120}
-                    value={cfgForm.tagline}
-                    onChange={(e) => setCfgForm({ ...cfgForm, tagline: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold mb-1">Telepon / WhatsApp</label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={40}
-                    value={cfgForm.phone}
-                    onChange={(e) => setCfgForm({ ...cfgForm, phone: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold mb-1">Email</label>
-                  <input
-                    type="email"
-                    required
-                    maxLength={80}
-                    value={cfgForm.email}
-                    onChange={(e) => setCfgForm({ ...cfgForm, email: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold mb-1">Jam Operasional</label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={80}
-                    value={cfgForm.openHours}
-                    onChange={(e) => setCfgForm({ ...cfgForm, openHours: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold mb-1">Diskon 3-Pack Bundle (IDR)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    max={1000000}
-                    value={cfgForm.bundleDiscount}
-                    onChange={(e) =>
-                      setCfgForm({ ...cfgForm, bundleDiscount: Number(e.target.value) || 0 })
-                    }
-                    className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-sm font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold mb-1">Link Koji di GrabFood</label>
-                  <input
-                    type="text"
-                    maxLength={240}
-                    value={cfgForm.grabFoodUrl}
-                    onChange={(e) => setCfgForm({ ...cfgForm, grabFoodUrl: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-xs font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold mb-1">Link Koji di ShopeeFood</label>
-                  <input
-                    type="text"
-                    maxLength={240}
-                    value={cfgForm.shopeeFoodUrl}
-                    onChange={(e) => setCfgForm({ ...cfgForm, shopeeFoodUrl: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-xs font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold mb-1">Link Koji di GoFood</label>
-                  <input
-                    type="text"
-                    maxLength={240}
-                    value={cfgForm.goFoodUrl}
-                    onChange={(e) => setCfgForm({ ...cfgForm, goFoodUrl: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-xs font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold mb-1">Label Payment Gateway</label>
-                  <input
-                    type="text"
-                    maxLength={60}
-                    value={cfgForm.paymentGatewayName}
-                    onChange={(e) => setCfgForm({ ...cfgForm, paymentGatewayName: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-sm"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold mb-1">NMID / QRIS Merchant ID</label>
-                  <input
-                    type="text"
-                    maxLength={80}
-                    value={cfgForm.qrisMerchantId}
-                    onChange={(e) => setCfgForm({ ...cfgForm, qrisMerchantId: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-xs font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold mb-1">Alamat Outlet</label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={200}
-                    value={cfgForm.address}
-                    onChange={(e) => setCfgForm({ ...cfgForm, address: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-sm"
-                  />
-                </div>
-              </div>
-
-              {/* Payment Mode: Static QRIS vs Midtrans gateway */}
-              <div className="p-4 rounded-xl bg-[#F7F6F2] border border-neutral-200 space-y-3">
-                <div className="text-xs font-bold text-[#14261C] flex items-center gap-1.5">
-                  <CreditCard className="w-3.5 h-3.5 text-[#EA580C]" />
-                  Mode Pembayaran (QRIS Statis / Midtrans)
-                </div>
-                <p className="text-[11px] text-neutral-500 m-0">
-                  Pilih cara pelanggan membayar. QRIS Statis: unggah gambar QRIS dari bank/e-wallet,
-                  pelanggan scan lalu kasir verifikasi lewat tombol &quot;Tandai Lunas&quot;.
-                  Midtrans: siapkan akun Midtrans Anda, isi kunci di bawah, lalu pilih mode Midtrans
-                  saat sudah aktif.
-                </p>
-                <div>
-                  <label className="block text-[11px] font-semibold mb-1">Mode Pembayaran Aktif</label>
-                  <select
-                    value={cfgForm.paymentMode || 'static_qris'}
-                    onChange={(e) =>
-                      setCfgForm({
-                        ...cfgForm,
-                        paymentMode: e.target.value as StoreConfig['paymentMode'],
-                      })
-                    }
-                    className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs"
-                  >
-                    <option value="static_qris">QRIS Statis (unggah gambar, verifikasi kasir)</option>
-                    <option value="midtrans">Midtrans Gateway (otomatis)</option>
-                  </select>
-                </div>
-
-                <div className="flex flex-wrap items-start gap-4">
-                  <div className="w-[120px] h-[120px] rounded-xl bg-white border border-neutral-300 flex items-center justify-center overflow-hidden shrink-0">
-                    {cfgForm.qrisStaticImageUrl ? (
-                      <img
-                        src={cfgForm.qrisStaticImageUrl}
-                        alt="QRIS Statis"
-                        className="w-full h-full object-contain"
-                      />
-                    ) : (
-                      <div className="flex flex-col items-center gap-1 text-neutral-400">
-                        <QrCode className="w-8 h-8" />
-                        <span className="text-[11px] font-semibold">Belum Ada QRIS</span>
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-[220px] space-y-2">
-                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-semibold cursor-pointer disabled:opacity-50">
-                      {qrisUploading ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Upload className="w-3.5 h-3.5" />
-                      )}
-                      {qrisUploading ? 'Mengunggah...' : 'Unggah Gambar QRIS Statis'}
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        className="hidden"
-                        disabled={qrisUploading}
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          e.target.value = '';
-                          if (file) void uploadQrisStatic(file);
-                        }}
-                      />
-                    </label>
-                    {cfgForm.qrisStaticImageUrl && (
-                      <button
-                        type="button"
-                        onClick={() => setCfgForm({ ...cfgForm, qrisStaticImageUrl: '' })}
-                        className="ml-2 text-xs font-semibold text-red-600 hover:text-red-700 cursor-pointer"
-                      >
-                        Hapus QRIS
-                      </button>
-                    )}
-                    <p className="text-[11px] text-neutral-500 m-0">
-                      PNG/JPG/WEBP, maksimal 8 MB. Gambar QRIS asli dari bank/e-wallet Anda
-                      (jangan dipotong). Tampil di halaman pembayaran pelanggan setelah Simpan
-                      Pengaturan.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-semibold mb-1">
-                      Midtrans Client Key (publik)
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={120}
-                      placeholder="SB-Mid-client-… / Mid-client-…"
-                      value={cfgForm.midtransClientKey || ''}
-                      onChange={(e) =>
-                        setCfgForm({ ...cfgForm, midtransClientKey: e.target.value })
-                      }
-                      className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold mb-1">
-                      Midtrans Merchant ID
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={80}
-                      placeholder="G123456789"
-                      value={cfgForm.midtransMerchantId || ''}
-                      onChange={(e) =>
-                        setCfgForm({ ...cfgForm, midtransMerchantId: e.target.value })
-                      }
-                      className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold mb-1">
-                      Midtrans Server Key (rahasia — hanya tersimpan di server)
-                    </label>
-                    <input
-                      type="password"
-                      maxLength={200}
-                      placeholder="SB-Mid-server-… / Mid-server-…"
-                      value={cfgForm.midtransServerKey || ''}
-                      onChange={(e) =>
-                        setCfgForm({ ...cfgForm, midtransServerKey: e.target.value })
-                      }
-                      className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-mono"
-                    />
-                    <p className="text-[10px] text-neutral-500 m-0 mt-1">
-                      Tidak pernah dikirim ke browser pelanggan (otomatis disaring dari endpoint
-                      publik).
-                    </p>
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold mb-1">
-                      Environment Midtrans
-                    </label>
-                    <select
-                      value={cfgForm.midtransIsProduction ? 'production' : 'sandbox'}
-                      onChange={(e) =>
-                        setCfgForm({
-                          ...cfgForm,
-                          midtransIsProduction: e.target.value === 'production',
-                        })
-                      }
-                      className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs"
+          {/* ================= PENGATURAN TERPUSAT (STRICT OWNER-ONLY, 6 TABS) ================= */}
+          {tab === 'settings' && isOwner && (
+            <div className="space-y-4">
+              {/* Sub-tab navigation */}
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 border-b border-neutral-200">
+                {(
+                  [
+                    { id: 'general', label: 'Umum & Toko', icon: <Store className="w-3.5 h-3.5" /> },
+                    {
+                      id: 'users',
+                      label: 'User & Role Management',
+                      icon: <UserCog className="w-3.5 h-3.5" />,
+                      badge: pendingStaffCount,
+                    },
+                    {
+                      id: 'payment',
+                      label: 'Pembayaran & Delivery',
+                      icon: <CreditCard className="w-3.5 h-3.5" />,
+                    },
+                    {
+                      id: 'automation',
+                      label: 'Notifikasi & Automation',
+                      icon: <Bell className="w-3.5 h-3.5" />,
+                    },
+                    ...(canAccessCms
+                      ? [
+                          {
+                            id: 'cms' as SettingsSubTab,
+                            label: 'CMS & Aset',
+                            icon: <LayoutGrid className="w-3.5 h-3.5" />,
+                          },
+                        ]
+                      : []),
+                    {
+                      id: 'backup',
+                      label: 'Backup & Restore',
+                      icon: <ShieldCheck className="w-3.5 h-3.5" />,
+                    },
+                  ] as { id: SettingsSubTab; label: string; icon: React.ReactNode; badge?: number }[]
+                ).map((item) => {
+                  const active = settingsSubTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setSettingsSubTab(item.id)}
+                      className={`px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#14261C] text-[#F7F6F2]'
+                          : 'text-neutral-600 hover:bg-neutral-200/60 hover:text-[#14261C]'
+                      }`}
                     >
-                      <option value="sandbox">Sandbox (uji coba)</option>
-                      <option value="production">Production (live)</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold mb-1">Banner Promo Bundle</label>
-                <input
-                  type="text"
-                  maxLength={160}
-                  value={cfgForm.promoBanner}
-                  onChange={(e) => setCfgForm({ ...cfgForm, promoBanner: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold mb-1">Catatan KojiListen™ Live</label>
-                <input
-                  type="text"
-                  maxLength={180}
-                  value={cfgForm.kojiListenNote}
-                  onChange={(e) => setCfgForm({ ...cfgForm, kojiListenNote: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-sm"
-                />
-              </div>
-
-              {/* Hero Video URLs (My Koji + Landing) */}
-              <div className="p-4 rounded-xl bg-[#F7F6F2] border border-neutral-200 space-y-3">
-                <div className="text-xs font-bold text-[#14261C] flex items-center gap-1.5">
-                  <Video className="w-3.5 h-3.5 text-[#EA580C]" />
-                  Video Hero (Landing &amp; My Koji)
-                </div>
-                <p className="text-[11px] text-neutral-500 m-0">
-                  URL .mp4 untuk clip hero. Kosongkan untuk memakai video default bawaan.
-                </p>
-                <div>
-                  <label className="block text-[11px] font-semibold mb-1">Video Hero My Koji</label>
-                  <input
-                    type="url"
-                    maxLength={300}
-                    placeholder="https://…/hero-mykoji.mp4"
-                    value={cfgForm.heroVideoUrlMyKoji || ''}
-                    onChange={(e) => setCfgForm({ ...cfgForm, heroVideoUrlMyKoji: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-xs font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold mb-1">Video Hero Landing</label>
-                  <input
-                    type="url"
-                    maxLength={300}
-                    placeholder="https://…/hero-landing.mp4"
-                    value={cfgForm.heroVideoUrlLanding || ''}
-                    onChange={(e) => setCfgForm({ ...cfgForm, heroVideoUrlLanding: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-xs font-mono"
-                  />
-                </div>
-              </div>
-
-              {/* Wi-Fi Tamu & QR (popup QR Growth) */}
-              <div className="p-4 rounded-xl bg-[#F7F6F2] border border-neutral-200 space-y-3">
-                <div className="text-xs font-bold text-[#14261C] flex items-center gap-1.5">
-                  <Wifi className="w-3.5 h-3.5 text-[#EA580C]" />
-                  Wi-Fi Tamu &amp; QR (Popup QR)
-                </div>
-                <p className="text-[11px] text-neutral-500 m-0">
-                  Data ini muncul di popup Wi-Fi tamu (landing, My Koji, dan QR). Unggah gambar QR
-                  untuk ditampilkan di popup; kosongkan agar QR dibuat otomatis dari SSID &amp; sandi.
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-semibold mb-1">SSID Wi-Fi</label>
-                    <input
-                      type="text"
-                      maxLength={64}
-                      placeholder="KojiSpace_Guest"
-                      value={cfgForm.wifiSsid || ''}
-                      onChange={(e) => setCfgForm({ ...cfgForm, wifiSsid: e.target.value })}
-                      className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold mb-1">Password Wi-Fi</label>
-                    <input
-                      type="text"
-                      maxLength={64}
-                      placeholder="Kosongkan jika Wi-Fi terbuka"
-                      value={cfgForm.wifiPassword || ''}
-                      onChange={(e) => setCfgForm({ ...cfgForm, wifiPassword: e.target.value })}
-                      className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold mb-1">Keamanan</label>
-                    <select
-                      value={cfgForm.wifiSecurity || 'WPA2'}
-                      onChange={(e) =>
-                        setCfgForm({
-                          ...cfgForm,
-                          wifiSecurity: e.target.value as WifiSecurityType,
-                        })
-                      }
-                      className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs"
-                    >
-                      {WIFI_SECURITY_OPTIONS.map((opt) => (
-                        <option key={opt} value={opt}>
-                          {opt}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold mb-1">
-                    Catatan Wi-Fi (untuk tamu)
-                  </label>
-                  <textarea
-                    rows={2}
-                    maxLength={240}
-                    value={cfgForm.wifiNote || ''}
-                    onChange={(e) => setCfgForm({ ...cfgForm, wifiNote: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs"
-                  />
-                </div>
-                <div className="flex flex-wrap items-start gap-4">
-                  <div className="w-[120px] h-[120px] rounded-xl bg-white border border-neutral-300 flex items-center justify-center overflow-hidden shrink-0">
-                    {cfgForm.wifiQrImageUrl ? (
-                      <img
-                        src={cfgForm.wifiQrImageUrl}
-                        alt="QR Wi-Fi"
-                        className="w-full h-full object-contain"
-                      />
-                    ) : (
-                      <div className="flex flex-col items-center gap-1 text-neutral-400">
-                        <QrCode className="w-8 h-8" />
-                        <span className="text-[11px] font-semibold">QR Otomatis</span>
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-[220px] space-y-2">
-                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-semibold cursor-pointer disabled:opacity-50">
-                      {wifiQrUploading ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Upload className="w-3.5 h-3.5" />
+                      {item.icon}
+                      <span>{item.label}</span>
+                      {item.badge !== undefined && item.badge > 0 && (
+                        <span
+                          className={`font-mono text-[11px] tabular-nums px-1.5 py-0.5 rounded-md leading-none ${
+                            active ? 'bg-[#EA580C] text-white' : 'bg-[#EA580C]/15 text-[#EA580C]'
+                          }`}
+                        >
+                          {item.badge}
+                        </span>
                       )}
-                      {wifiQrUploading ? 'Mengunggah...' : 'Unggah Gambar QR'}
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        className="hidden"
-                        disabled={wifiQrUploading}
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          e.target.value = '';
-                          if (file) void uploadWifiQr(file);
-                        }}
-                      />
-                    </label>
-                    {cfgForm.wifiQrImageUrl && (
-                      <button
-                        type="button"
-                        onClick={() => setCfgForm({ ...cfgForm, wifiQrImageUrl: '' })}
-                        className="ml-2 text-xs font-semibold text-red-600 hover:text-red-700 cursor-pointer"
-                      >
-                        Hapus QR (kembali ke otomatis)
-                      </button>
-                    )}
-                    <p className="text-[11px] text-neutral-500 m-0">
-                      PNG/JPG/WEBP, maksimal 8 MB. Otomatis dinormalisasi jadi PNG persegi 720px.
-                      Perubahan baru aktif setelah klik Simpan Pengaturan.
-                    </p>
-                  </div>
-                </div>
+                    </button>
+                  );
+                })}
               </div>
 
-              {/* Outlet GPS & Geofence Attendance Settings */}
-              <div className="p-4 rounded-xl bg-[#F7F6F2] border border-neutral-200 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div className="text-xs font-bold text-[#14261C] flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 text-[#EA580C]" />
-                      Koordinat GPS Outlet &amp; Radius Absensi Foto Staff
+              {/* 1. UMUM & TOKO */}
+              {settingsSubTab === 'general' && (
+                <form
+                  onSubmit={saveStoreConfig}
+                  className="bg-white border border-neutral-200 rounded-xl p-5 space-y-5 max-w-4xl"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 pb-3">
+                    <div>
+                      <h2 className="font-bold text-base m-0">Identitas Toko, Wi-Fi Tamu &amp; GPS Absensi</h2>
+                      <p className="text-xs text-neutral-500 m-0 mt-0.5">
+                        Pengaturan dasar outlet yang aktif langsung di storefront Koji Space.
+                      </p>
                     </div>
-                    <p className="text-[11px] text-neutral-500 m-0 mt-0.5">
-                      Staff yang melakukan absensi foto di luar radius akan ditandai otomatis.
+                    <div className="flex items-center gap-3">
+                      <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={cfgForm.isOpen}
+                          onChange={(e) => setCfgForm({ ...cfgForm, isOpen: e.target.checked })}
+                          className="w-4 h-4 accent-[#14261C]"
+                        />
+                        Toko Buka
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => handleSeedDefaults(false)}
+                        disabled={seeding}
+                        className="px-3 py-1.5 rounded-lg border border-[#14261C]/12 bg-white hover:bg-neutral-50 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${seeding ? 'animate-spin' : ''}`} />
+                        <span>Sinkronkan Data</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold mb-1">Nama Toko</label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={60}
+                        value={cfgForm.storeName}
+                        onChange={(e) => setCfgForm({ ...cfgForm, storeName: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold mb-1">Tagline</label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={120}
+                        value={cfgForm.tagline}
+                        onChange={(e) => setCfgForm({ ...cfgForm, tagline: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold mb-1">Telepon / WhatsApp</label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={40}
+                        value={cfgForm.phone}
+                        onChange={(e) => setCfgForm({ ...cfgForm, phone: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold mb-1">Email</label>
+                      <input
+                        type="email"
+                        required
+                        maxLength={80}
+                        value={cfgForm.email}
+                        onChange={(e) => setCfgForm({ ...cfgForm, email: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold mb-1">Jam Operasional</label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={80}
+                        value={cfgForm.openHours}
+                        onChange={(e) => setCfgForm({ ...cfgForm, openHours: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold mb-1">Alamat Outlet</label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={200}
+                        value={cfgForm.address}
+                        onChange={(e) => setCfgForm({ ...cfgForm, address: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-sm"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold mb-1">Catatan KojiListen™ Live</label>
+                    <input
+                      type="text"
+                      maxLength={180}
+                      value={cfgForm.kojiListenNote}
+                      onChange={(e) => setCfgForm({ ...cfgForm, kojiListenNote: e.target.value })}
+                      className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-sm"
+                    />
+                  </div>
+
+                  {/* Hero Video URLs */}
+                  <div className="p-4 rounded-xl bg-[#F7F6F2] border border-neutral-200 space-y-3">
+                    <div className="text-xs font-bold text-[#14261C] flex items-center gap-1.5">
+                      <Video className="w-3.5 h-3.5 text-[#EA580C]" />
+                      Video Hero (Landing &amp; My Koji)
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold mb-1">Video Hero My Koji</label>
+                        <input
+                          type="url"
+                          maxLength={300}
+                          placeholder="https://…/hero-mykoji.mp4"
+                          value={cfgForm.heroVideoUrlMyKoji || ''}
+                          onChange={(e) => setCfgForm({ ...cfgForm, heroVideoUrlMyKoji: e.target.value })}
+                          className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold mb-1">Video Hero Landing</label>
+                        <input
+                          type="url"
+                          maxLength={300}
+                          placeholder="https://…/hero-landing.mp4"
+                          value={cfgForm.heroVideoUrlLanding || ''}
+                          onChange={(e) => setCfgForm({ ...cfgForm, heroVideoUrlLanding: e.target.value })}
+                          className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-mono"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Wi-Fi Tamu & QR */}
+                  <div className="p-4 rounded-xl bg-[#F7F6F2] border border-neutral-200 space-y-3">
+                    <div className="text-xs font-bold text-[#14261C] flex items-center gap-1.5">
+                      <Wifi className="w-3.5 h-3.5 text-[#EA580C]" />
+                      Wi-Fi Tamu &amp; QR (Popup QR)
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold mb-1">SSID Wi-Fi</label>
+                        <input
+                          type="text"
+                          maxLength={64}
+                          placeholder="KojiSpace_Guest"
+                          value={cfgForm.wifiSsid || ''}
+                          onChange={(e) => setCfgForm({ ...cfgForm, wifiSsid: e.target.value })}
+                          className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold mb-1">Password Wi-Fi</label>
+                        <input
+                          type="text"
+                          maxLength={64}
+                          placeholder="Kosongkan jika terbuka"
+                          value={cfgForm.wifiPassword || ''}
+                          onChange={(e) => setCfgForm({ ...cfgForm, wifiPassword: e.target.value })}
+                          className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold mb-1">Keamanan</label>
+                        <select
+                          value={cfgForm.wifiSecurity || 'WPA2'}
+                          onChange={(e) =>
+                            setCfgForm({ ...cfgForm, wifiSecurity: e.target.value as WifiSecurityType })
+                          }
+                          className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs"
+                        >
+                          {WIFI_SECURITY_OPTIONS.map((opt) => (
+                            <option key={opt} value={opt}>
+                              {opt}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold mb-1">Catatan Wi-Fi (untuk tamu)</label>
+                      <textarea
+                        rows={2}
+                        maxLength={240}
+                        value={cfgForm.wifiNote || ''}
+                        onChange={(e) => setCfgForm({ ...cfgForm, wifiNote: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs"
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-4">
+                      <div className="w-[88px] h-[88px] rounded-xl bg-white border border-neutral-300 flex items-center justify-center overflow-hidden shrink-0">
+                        {cfgForm.wifiQrImageUrl ? (
+                          <img src={cfgForm.wifiQrImageUrl} alt="QR Wi-Fi" className="w-full h-full object-contain" />
+                        ) : (
+                          <div className="flex flex-col items-center gap-1 text-neutral-400">
+                            <QrCode className="w-6 h-6" />
+                            <span className="text-[10px] font-semibold">Otomatis</span>
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-[200px] space-y-1.5">
+                        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-semibold cursor-pointer">
+                          {wifiQrUploading ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Upload className="w-3.5 h-3.5" />
+                          )}
+                          {wifiQrUploading ? 'Mengunggah...' : 'Unggah Gambar QR'}
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            className="hidden"
+                            disabled={wifiQrUploading}
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = '';
+                              if (file) void uploadWifiQr(file);
+                            }}
+                          />
+                        </label>
+                        {cfgForm.wifiQrImageUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setCfgForm({ ...cfgForm, wifiQrImageUrl: '' })}
+                            className="ml-2 text-xs font-semibold text-red-600 hover:text-red-700 cursor-pointer"
+                          >
+                            Hapus QR
+                          </button>
+                        )}
+                        <p className="text-[11px] text-neutral-500 m-0">
+                          PNG/JPG/WEBP maks. 8 MB. Kosongkan untuk QR otomatis.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Outlet GPS & Geofence */}
+                  <div className="p-4 rounded-xl bg-[#F7F6F2] border border-neutral-200 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-bold text-[#14261C] flex items-center gap-1.5">
+                          <MapPin className="w-3.5 h-3.5 text-[#EA580C]" />
+                          Koordinat GPS Outlet &amp; Radius Absensi
+                        </div>
+                        <p className="text-[11px] text-neutral-500 m-0 mt-0.5">
+                          Absensi di luar radius akan ditandai otomatis.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={gpsCapturing}
+                        onClick={handleCaptureStoreGps}
+                        className="px-3 py-1.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      >
+                        <LocateFixed className="w-3.5 h-3.5" />
+                        {gpsCapturing ? 'Mengambil GPS...' : 'Ambil Lokasi GPS Saat Ini'}
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold mb-1">Latitude</label>
+                        <input
+                          type="number"
+                          step="any"
+                          value={cfgForm.storeLat ?? STORE_INFO.lat}
+                          onChange={(e) => setCfgForm({ ...cfgForm, storeLat: Number(e.target.value) })}
+                          className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold mb-1">Longitude</label>
+                        <input
+                          type="number"
+                          step="any"
+                          value={cfgForm.storeLng ?? STORE_INFO.lng}
+                          onChange={(e) => setCfgForm({ ...cfgForm, storeLng: Number(e.target.value) })}
+                          className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold mb-1">Radius (meter)</label>
+                        <input
+                          type="number"
+                          min={20}
+                          max={5000}
+                          value={cfgForm.attendanceRadiusMeters ?? 150}
+                          onChange={(e) =>
+                            setCfgForm({ ...cfgForm, attendanceRadiusMeters: Number(e.target.value) || 150 })
+                          }
+                          className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-mono"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={savingCfg}
+                    className="px-5 py-2.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-sm font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    <Check className="w-4 h-4" />
+                    {savingCfg ? 'Menyimpan...' : 'Simpan Pengaturan'}
+                  </button>
+                </form>
+              )}
+
+              {/* 2. USER & ROLE MANAGEMENT */}
+              {settingsSubTab === 'users' && (
+                <StaffManagementTab
+                  portalAccounts={portalAccounts}
+                  loadingPortalAccounts={loadingPortalAccounts}
+                  portalActionBusyId={portalActionBusyId}
+                  approvalDrafts={approvalDrafts}
+                  setApprovalDrafts={setApprovalDrafts}
+                  rejectingStaffId={rejectingStaffId}
+                  setRejectingStaffId={setRejectingStaffId}
+                  rejectReason={rejectReason}
+                  setRejectReason={setRejectReason}
+                  isOwner={isOwner}
+                  admins={admins}
+                  activeStaffUid={activeStaffUid}
+                  onRefresh={() => void refreshPortalAccounts(false)}
+                  onApprove={(acc) => void handleApprovePortalAccount(acc)}
+                  onReject={(acc) => void handleRejectPortalAccount(acc)}
+                  onTogglePortalActive={(acc) => void handleTogglePortalAccountActive(acc)}
+                  onDeletePortalAccount={(acc) => void handleDeletePortalAccount(acc)}
+                  onUpdateRole={(acc, nextRole) => handleUpdatePortalRole(acc, nextRole)}
+                  onResetStaffPassword={(acc, newPassword) => handleResetPortalPassword(acc, newPassword)}
+                  onToggleStaffActive={handleToggleStaffActive}
+                  onDeleteStaff={handleDeleteStaff}
+                  newStaffUid={newStaffUid}
+                  setNewStaffUid={setNewStaffUid}
+                  newStaffName={newStaffName}
+                  setNewStaffName={setNewStaffName}
+                  newStaffArea={newStaffArea}
+                  setNewStaffArea={setNewStaffArea}
+                  newStaffEmail={newStaffEmail}
+                  setNewStaffEmail={setNewStaffEmail}
+                  newStaffRole={newStaffRole}
+                  setNewStaffRole={setNewStaffRole}
+                  onAddStaff={handleAddStaff}
+                  activeStaffEmail={activeStaffEmail}
+                  onChangePassword={async (currentPassword, newPassword) => {
+                    const bearer = await resolvePortalBearer();
+                    const msg = await changeStaffPortalPassword(bearer, {
+                      currentPassword,
+                      newPassword,
+                    });
+                    showToast(msg);
+                  }}
+                />
+              )}
+
+              {/* 3. PEMBAYARAN & DELIVERY */}
+              {settingsSubTab === 'payment' && (
+                <form
+                  onSubmit={saveStoreConfig}
+                  className="bg-white border border-neutral-200 rounded-xl p-5 space-y-5 max-w-4xl"
+                >
+                  <div className="border-b border-neutral-200 pb-3">
+                    <h2 className="font-bold text-base m-0">Pembayaran, Promo &amp; Partner Delivery</h2>
+                    <p className="text-xs text-neutral-500 m-0 mt-0.5">
+                      Atur mode QRIS Statis / Midtrans, tautan delivery online, dan diskon bundle.
                     </p>
                   </div>
+
+                  {/* Payment Mode */}
+                  <div className="p-4 rounded-xl bg-[#F7F6F2] border border-neutral-200 space-y-3">
+                    <div className="text-xs font-bold text-[#14261C] flex items-center gap-1.5">
+                      <CreditCard className="w-3.5 h-3.5 text-[#EA580C]" />
+                      Mode Pembayaran (QRIS Statis / Midtrans)
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold mb-1">Mode Aktif</label>
+                        <select
+                          value={cfgForm.paymentMode || 'static_qris'}
+                          onChange={(e) =>
+                            setCfgForm({ ...cfgForm, paymentMode: e.target.value as StoreConfig['paymentMode'] })
+                          }
+                          className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs"
+                        >
+                          <option value="static_qris">QRIS Statis</option>
+                          <option value="midtrans">Midtrans Gateway</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold mb-1">Label Payment Gateway</label>
+                        <input
+                          type="text"
+                          maxLength={60}
+                          value={cfgForm.paymentGatewayName}
+                          onChange={(e) => setCfgForm({ ...cfgForm, paymentGatewayName: e.target.value })}
+                          className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold mb-1">NMID / QRIS Merchant ID</label>
+                        <input
+                          type="text"
+                          maxLength={80}
+                          value={cfgForm.qrisMerchantId}
+                          onChange={(e) => setCfgForm({ ...cfgForm, qrisMerchantId: e.target.value })}
+                          className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-mono"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-4 pt-1">
+                      <div className="w-[96px] h-[96px] rounded-xl bg-white border border-neutral-300 flex items-center justify-center overflow-hidden shrink-0">
+                        {cfgForm.qrisStaticImageUrl ? (
+                          <img
+                            src={cfgForm.qrisStaticImageUrl}
+                            alt="QRIS Statis"
+                            className="w-full h-full object-contain"
+                          />
+                        ) : (
+                          <div className="flex flex-col items-center gap-1 text-neutral-400">
+                            <QrCode className="w-6 h-6" />
+                            <span className="text-[10px] font-semibold">Belum Ada</span>
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-[200px] space-y-1.5">
+                        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-semibold cursor-pointer">
+                          {qrisUploading ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Upload className="w-3.5 h-3.5" />
+                          )}
+                          {qrisUploading ? 'Mengunggah...' : 'Unggah Gambar QRIS Statis'}
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            className="hidden"
+                            disabled={qrisUploading}
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = '';
+                              if (file) void uploadQrisStatic(file);
+                            }}
+                          />
+                        </label>
+                        {cfgForm.qrisStaticImageUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setCfgForm({ ...cfgForm, qrisStaticImageUrl: '' })}
+                            className="ml-2 text-xs font-semibold text-red-600 hover:text-red-700 cursor-pointer"
+                          >
+                            Hapus QRIS
+                          </button>
+                        )}
+                        <p className="text-[11px] text-neutral-500 m-0">PNG/JPG/WEBP maks. 8 MB.</p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                      <div>
+                        <label className="block text-[11px] font-semibold mb-1">Midtrans Client Key</label>
+                        <input
+                          type="text"
+                          maxLength={120}
+                          placeholder="SB-Mid-client-… / Mid-client-…"
+                          value={cfgForm.midtransClientKey || ''}
+                          onChange={(e) => setCfgForm({ ...cfgForm, midtransClientKey: e.target.value })}
+                          className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold mb-1">Midtrans Merchant ID</label>
+                        <input
+                          type="text"
+                          maxLength={80}
+                          placeholder="G123456789"
+                          value={cfgForm.midtransMerchantId || ''}
+                          onChange={(e) => setCfgForm({ ...cfgForm, midtransMerchantId: e.target.value })}
+                          className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold mb-1">Midtrans Server Key (rahasia)</label>
+                        <input
+                          type="password"
+                          maxLength={200}
+                          placeholder="SB-Mid-server-… / Mid-server-…"
+                          value={cfgForm.midtransServerKey || ''}
+                          onChange={(e) => setCfgForm({ ...cfgForm, midtransServerKey: e.target.value })}
+                          className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold mb-1">Environment</label>
+                        <select
+                          value={cfgForm.midtransIsProduction ? 'production' : 'sandbox'}
+                          onChange={(e) =>
+                            setCfgForm({ ...cfgForm, midtransIsProduction: e.target.value === 'production' })
+                          }
+                          className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs"
+                        >
+                          <option value="sandbox">Sandbox (uji coba)</option>
+                          <option value="production">Production (live)</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Delivery & Promo */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold mb-1">Diskon 3-Pack Bundle (IDR)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={1000000}
+                        value={cfgForm.bundleDiscount}
+                        onChange={(e) =>
+                          setCfgForm({ ...cfgForm, bundleDiscount: Number(e.target.value) || 0 })
+                        }
+                        className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-sm font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold mb-1">Banner Promo Bundle</label>
+                      <input
+                        type="text"
+                        maxLength={160}
+                        value={cfgForm.promoBanner}
+                        onChange={(e) => setCfgForm({ ...cfgForm, promoBanner: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold mb-1">Link GrabFood</label>
+                      <input
+                        type="text"
+                        maxLength={240}
+                        value={cfgForm.grabFoodUrl}
+                        onChange={(e) => setCfgForm({ ...cfgForm, grabFoodUrl: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-xs font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold mb-1">Link ShopeeFood</label>
+                      <input
+                        type="text"
+                        maxLength={240}
+                        value={cfgForm.shopeeFoodUrl}
+                        onChange={(e) => setCfgForm({ ...cfgForm, shopeeFoodUrl: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-xs font-mono"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-semibold mb-1">Link GoFood</label>
+                      <input
+                        type="text"
+                        maxLength={240}
+                        value={cfgForm.goFoodUrl}
+                        onChange={(e) => setCfgForm({ ...cfgForm, goFoodUrl: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-xs font-mono"
+                      />
+                    </div>
+                  </div>
+
                   <button
-                    type="button"
-                    disabled={gpsCapturing}
-                    onClick={handleCaptureStoreGps}
-                    className="px-3 py-1.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    type="submit"
+                    disabled={savingCfg}
+                    className="px-5 py-2.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-sm font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
                   >
-                    <LocateFixed className="w-3.5 h-3.5" />
-                    {gpsCapturing ? 'Mengambil GPS...' : 'Ambil Lokasi GPS Toko Saat Ini'}
+                    <Check className="w-4 h-4" />
+                    {savingCfg ? 'Menyimpan...' : 'Simpan Pengaturan'}
                   </button>
+                </form>
+              )}
+
+              {/* 4. NOTIFIKASI & AUTOMATION */}
+              {settingsSubTab === 'automation' && (
+                <div className="space-y-5">
+                  <NotificationSettingsPanel
+                    resolveBearer={resolvePortalBearer}
+                    canEdit={isOwner}
+                    onToast={showToast}
+                  />
+                  <AutomationTab
+                    config={erpState?.automationConfig || null}
+                    logs={erpState?.automationLogs || []}
+                    auditLogs={erpState?.auditLogs || []}
+                    liveDigestAlerts={[
+                      ...warehouseItems
+                        .filter((w) => w.minStock > 0 && w.currentStock <= w.minStock)
+                        .map((w) => `Stok menipis: ${w.name} (${w.currentStock}/${w.minStock} ${w.unit})`),
+                      ...((erpState?.managementAudits || []).some((a) => a.status === 'pending_review')
+                        ? [
+                            `${(erpState?.managementAudits || []).filter((a) => a.status === 'pending_review').length} hasil audit stok menunggu review manajemen.`,
+                          ]
+                        : []),
+                      ...((erpState?.cashbookEntries || []).some((e) => e.approvalStatus === 'pending')
+                        ? [
+                            `${(erpState?.cashbookEntries || []).filter((e) => e.approvalStatus === 'pending').length} pengeluaran kas menunggu persetujuan.`,
+                          ]
+                        : []),
+                      ...((erpState?.shiftSchedules || []).some((s) => s.swapStatus === 'pending')
+                        ? [
+                            `${(erpState?.shiftSchedules || []).filter((s) => s.swapStatus === 'pending').length} permintaan tukar shift menunggu persetujuan.`,
+                          ]
+                        : []),
+                    ]}
+                    resolveBearer={resolvePortalBearer}
+                    onRefresh={() => {
+                      void refreshErpState();
+                    }}
+                    onToast={showToast}
+                  />
                 </div>
+              )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-semibold mb-1">Latitude Outlet</label>
-                    <input
-                      type="number"
-                      step="any"
-                      value={cfgForm.storeLat ?? STORE_INFO.lat}
-                      onChange={(e) =>
-                        setCfgForm({ ...cfgForm, storeLat: Number(e.target.value) })
-                      }
-                      className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold mb-1">Longitude Outlet</label>
-                    <input
-                      type="number"
-                      step="any"
-                      value={cfgForm.storeLng ?? STORE_INFO.lng}
-                      onChange={(e) =>
-                        setCfgForm({ ...cfgForm, storeLng: Number(e.target.value) })
-                      }
-                      className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold mb-1">Radius Absensi (meter)</label>
-                    <input
-                      type="number"
-                      min={20}
-                      max={5000}
-                      value={cfgForm.attendanceRadiusMeters ?? 150}
-                      onChange={(e) =>
-                        setCfgForm({
-                          ...cfgForm,
-                          attendanceRadiusMeters: Number(e.target.value) || 150,
-                        })
-                      }
-                      className="w-full px-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-mono"
-                    />
-                  </div>
+              {/* 5. CMS & ASET (STRICT OWNER ONLY) */}
+              {settingsSubTab === 'cms' && canAccessCms && (
+                <div>
+                  {cmsContent ? (
+                    cmsContent
+                  ) : (
+                    <div className="bg-white border border-neutral-200 rounded-xl p-8 text-center text-sm text-neutral-500">
+                      Modul CMS Studio belum tersedia di sesi ini.
+                    </div>
+                  )}
                 </div>
-              </div>
+              )}
 
-              <button
-                type="submit"
-                disabled={savingCfg}
-                className="px-5 py-2.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-sm font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
-              >
-                <Check className="w-4 h-4" />
-                {savingCfg ? 'Menyimpan...' : 'Simpan Pengaturan'}
-              </button>
-              </form>
-
-              {isOwner && (
-                <div className="bg-white border border-neutral-200 rounded-xl p-5 space-y-3">
+              {/* 6. BACKUP & RESTORE */}
+              {settingsSubTab === 'backup' && (
+                <div className="space-y-4 max-w-2xl">
+                  <OnboardingDemoCard
+                    compact
+                    hasDemoData={
+                      warehouseItems.some((w) => String(w.id).startsWith('demo-')) ||
+                      (erpState?.suppliers || []).some((s) => String(s.id).startsWith('demo-')) ||
+                      (erpState?.shiftSchedules || []).some((s) => String(s.id).startsWith('demo-')) ||
+                      (erpState?.purchaseOrders || []).some((p) => String(p.id).startsWith('demo-'))
+                    }
+                    steps={[]}
+                    resolveBearer={resolvePortalBearer}
+                    onRefreshAll={() => {
+                      void refreshErpState();
+                    }}
+                    onToast={showToast}
+                  />
+                  <div className="bg-white border border-neutral-200 rounded-xl p-5 space-y-4">
                   <div>
-                    <h2 className="font-bold text-sm m-0 text-[#14261C] flex items-center gap-2">
+                    <h2 className="font-bold text-base m-0 text-[#14261C] flex items-center gap-2">
                       <ShieldCheck className="w-4 h-4 text-[#EA580C]" />
-                      Backup &amp; Pemulihan Data Server (Khusus Owner)
+                      Backup &amp; Pemulihan Data Server
                     </h2>
                     <p className="text-xs text-neutral-500 m-0 mt-1">
-                      Unduh snapshot JSON lengkap (pesanan, member, stok, konfigurasi, shift, FAQ, &amp; notifikasi) dengan checksum SHA-256. Sebelum memulihkan, server otomatis menyimpan snapshot cadangan.
+                      Unduh snapshot JSON lengkap dengan checksum SHA-256. Sebelum memulihkan, server otomatis menyimpan snapshot cadangan pra-restore.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2.5">
@@ -7808,56 +8450,10 @@ export function BackOffice({
                       {backupMessage}
                     </div>
                   )}
+                  </div>
                 </div>
               )}
             </div>
-          )}
-
-          {/* ================= RBAC & TIM LAPANGAN TAB (OWNER & MANAGER APPROVAL) ================= */}
-          {tab === 'staff' && isManagerOrOwner && (
-            <StaffManagementTab
-              portalAccounts={portalAccounts}
-              loadingPortalAccounts={loadingPortalAccounts}
-              portalActionBusyId={portalActionBusyId}
-              approvalDrafts={approvalDrafts}
-              setApprovalDrafts={setApprovalDrafts}
-              rejectingStaffId={rejectingStaffId}
-              setRejectingStaffId={setRejectingStaffId}
-              rejectReason={rejectReason}
-              setRejectReason={setRejectReason}
-              isOwner={isOwner}
-              admins={admins}
-              activeStaffUid={activeStaffUid}
-              onRefresh={() => void refreshPortalAccounts(false)}
-              onApprove={(acc) => void handleApprovePortalAccount(acc)}
-              onReject={(acc) => void handleRejectPortalAccount(acc)}
-              onTogglePortalActive={(acc) => void handleTogglePortalAccountActive(acc)}
-              onDeletePortalAccount={(acc) => void handleDeletePortalAccount(acc)}
-              onToggleStaffActive={handleToggleStaffActive}
-              onDeleteStaff={handleDeleteStaff}
-              newStaffUid={newStaffUid}
-              setNewStaffUid={setNewStaffUid}
-              newStaffName={newStaffName}
-              setNewStaffName={setNewStaffName}
-              newStaffArea={newStaffArea}
-              setNewStaffArea={setNewStaffArea}
-              newStaffEmail={newStaffEmail}
-              setNewStaffEmail={setNewStaffEmail}
-              newStaffRole={newStaffRole}
-              setNewStaffRole={setNewStaffRole}
-              onAddStaff={handleAddStaff}
-              activeStaffEmail={activeStaffEmail}
-              onChangePassword={async (currentPassword, newPassword) => {
-                const bearer = await resolvePortalBearer();
-                const msg = await changeStaffPortalPassword(bearer, {
-                  currentPassword,
-                  newPassword,
-                });
-                showToast(msg);
-              }}
-            />
-          )}
-          </>
           )}
         </div>
       </main>
@@ -8486,6 +9082,8 @@ export function BackOffice({
         staffRole={effectiveRole}
         recipes={recipes}
         warehouseItems={warehouseItems}
+        products={products}
+        storeConfig={storeConfig}
         canDeleteOrder={isManagerOrOwner}
         onClose={() => setSelectedOrder(null)}
         onUpdateOrder={handleUpdateOrder}
@@ -8546,6 +9144,7 @@ export function BackOffice({
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
+        isOwner={isOwner}
         isManagerOrOwner={isManagerOrOwner}
         canAccessCms={canAccessCms}
         isStoreOpen={Boolean(storeConfig.isOpen)}
@@ -8553,14 +9152,7 @@ export function BackOffice({
         orders={orders}
         products={products}
         members={members}
-        onNavigate={(target) => {
-          if (target === 'cms') {
-            onChangeWorkspace?.('cms');
-          } else {
-            onChangeWorkspace?.('ops');
-            setTab(target as AdminTab);
-          }
-        }}
+        onNavigate={navigateTab}
         onOpenOrder={(ord) => openOrderDrawer(ord, 'detail')}
         onToggleStoreOpen={() => {
           void quickToggleOpen();
@@ -8647,6 +9239,16 @@ export function BackOffice({
           </div>
         </div>
       )}
+      <StoreReadinessModal
+        open={Boolean(readinessMode)}
+        mode={readinessMode || 'open'}
+        busy={readinessBusy}
+        checks={readinessChecks}
+        onClose={() => setReadinessMode(null)}
+        onConfirm={() => {
+          void executeToggleStoreOpen(readinessMode === 'open');
+        }}
+      />
     </div>
   );
 }

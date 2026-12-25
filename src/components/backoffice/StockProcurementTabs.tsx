@@ -6,6 +6,7 @@ import {
   EyeOff,
   PackageCheck,
   Plus,
+  Printer,
   Scale,
   ShoppingCart,
   Truck,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import { WarehouseItem, formatIDR, formatKojiDateTime } from '../../data/kojiOpsData';
 import { uploadAttendancePhoto } from '../../services/backofficeStoreService';
+import { printPurchaseOrderSheet } from '../../utils/thermalPrint';
 import {
   erpApi,
   type ErpCentralWarehouseItem,
@@ -52,9 +54,20 @@ export function DailyStockCheckTab({
   onToast: (m: string) => void;
 }) {
   const [session, setSession] = useState<'opening' | 'closing'>('opening');
-  const [drafts, setDrafts] = useState<Record<string, { weight: string; waste: string; photo: string; note: string }>>({});
+  const [drafts, setDrafts] = useState<Record<string, { weight: string; waste: string; wasteReason: string; photo: string; note: string }>>({});
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const highVarianceCount = useMemo(() => {
+    return warehouseItems.filter((w) => {
+      const val = drafts[w.id]?.weight;
+      if (val === undefined || val === '') return false;
+      const sys = Number(w.currentStock ?? 0);
+      if (sys <= 0) return false;
+      const pct = Math.abs((Number(val) - sys) / sys) * 100;
+      return pct > 5;
+    }).length;
+  }, [warehouseItems, drafts]);
 
   const handlePhoto = async (itemId: string, e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
@@ -65,7 +78,7 @@ export function DailyStockCheckTab({
       const uploaded = await uploadAttendancePhoto(dataUrl, 'weighing', await resolveBearer());
       setDrafts((prev) => ({
         ...prev,
-        [itemId]: { weight: prev[itemId]?.weight || '', waste: prev[itemId]?.waste || '0', photo: uploaded, note: prev[itemId]?.note || '' },
+        [itemId]: { weight: prev[itemId]?.weight || '', waste: prev[itemId]?.waste || '0', wasteReason: prev[itemId]?.wasteReason || '', photo: uploaded, note: prev[itemId]?.note || '' },
       }));
       onToast('Foto bukti timbangan terunggah.');
     } catch (err) {
@@ -79,6 +92,7 @@ export function DailyStockCheckTab({
       .filter((w) => drafts[w.id]?.weight !== undefined && drafts[w.id]?.weight !== '')
       .map((w) => {
         const d = drafts[w.id];
+        const reasonTag = Number(d.waste || 0) > 0 && d.wasteReason ? `[Waste: ${d.wasteReason}] ` : '';
         return {
           itemId: w.id,
           itemName: w.name,
@@ -88,7 +102,7 @@ export function DailyStockCheckTab({
           wasteQty: Number(d.waste || 0),
           transferQty: 0,
           photoUrl: d.photo || '',
-          note: d.note || '',
+          note: `${reasonTag}${d.note || ''}`.trim(),
         };
       });
     if (items.length === 0) {
@@ -121,6 +135,11 @@ export function DailyStockCheckTab({
             <button type="button" onClick={() => setSession('closing')} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${session === 'closing' ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-neutral-50 border-neutral-200'}`}>Closing</button>
           </div>
         </div>
+        {highVarianceCount > 0 && (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+            <strong>Perhatian Selisih Tinggi:</strong> {highVarianceCount} bahan memiliki deviasi &gt; 5% dibanding stok sistem. Sertakan alasan waste atau foto timbangan untuk audit manajemen.
+          </div>
+        )}
         <div className="overflow-x-auto border border-neutral-200 rounded-xl">
           <table className="w-full text-xs">
             <thead className="bg-neutral-50 text-neutral-500 font-mono uppercase text-[11px]">
@@ -128,25 +147,42 @@ export function DailyStockCheckTab({
                 <th className="text-left px-3 py-2">Bahan</th>
                 <th className="text-right px-3 py-2">Sistem</th>
                 <th className="text-left px-3 py-2">Berat Aktual</th>
-                <th className="text-left px-3 py-2">Waste</th>
+                <th className="text-right px-3 py-2">Selisih</th>
+                <th className="text-left px-3 py-2">Waste &amp; Alasan</th>
                 <th className="text-left px-3 py-2">Foto Timbangan</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-200">
-              {warehouseItems.slice(0, 20).map((w) => {
-                const d = drafts[w.id] || { weight: '', waste: '0', photo: '', note: '' };
+              {warehouseItems.slice(0, 25).map((w) => {
+                const d = drafts[w.id] || { weight: '', waste: '0', wasteReason: '', photo: '', note: '' };
+                const hasVal = d.weight !== '';
+                const variance = hasVal ? Number(d.weight) - Number(w.currentStock ?? 0) : 0;
+                const variancePct = hasVal && w.currentStock > 0 ? (variance / w.currentStock) * 100 : 0;
+                const isFlagged = hasVal && Math.abs(variancePct) > 5;
                 return (
-                  <tr key={w.id}>
+                  <tr key={w.id} className={isFlagged ? 'bg-amber-50/40' : ''}>
                     <td className="px-3 py-2 font-semibold text-[#14261C]">{w.name}</td>
-                    <td className="px-3 py-2 text-right font-mono text-neutral-500">{w.currentStock} {w.unit}</td>
+                    <td className="px-3 py-2 text-right font-mono tabular-nums text-neutral-500">{w.currentStock} {w.unit}</td>
                     <td className="px-3 py-2">
-                      <input type="number" step="any" min="0" value={d.weight} onChange={(e) => setDrafts((p) => ({ ...p, [w.id]: { ...d, weight: e.target.value } }))} placeholder={w.unit} className="w-24 px-2 py-1 rounded border border-neutral-200 text-xs font-mono" />
+                      <input type="number" step="any" min="0" value={d.weight} onChange={(e) => setDrafts((p) => ({ ...p, [w.id]: { ...d, weight: e.target.value } }))} placeholder={w.unit} className="w-24 px-2 py-1.5 rounded border border-neutral-200 text-xs font-mono tabular-nums" />
+                    </td>
+                    <td className={`px-3 py-2 text-right font-mono tabular-nums whitespace-nowrap ${!hasVal ? 'text-neutral-400' : isFlagged ? 'text-amber-800 font-bold' : variance < 0 ? 'text-red-700' : 'text-emerald-700'}`}>
+                      {hasVal ? `${variance >= 0 ? '+' : ''}${Math.round(variance * 10) / 10} ${isFlagged ? `(${Math.round(variancePct)}%)` : ''}` : '—'}
                     </td>
                     <td className="px-3 py-2">
-                      <input type="number" step="any" min="0" value={d.waste} onChange={(e) => setDrafts((p) => ({ ...p, [w.id]: { ...d, waste: e.target.value } }))} className="w-20 px-2 py-1 rounded border border-neutral-200 text-xs font-mono" />
+                      <div className="flex items-center gap-1.5">
+                        <input type="number" step="any" min="0" value={d.waste} onChange={(e) => setDrafts((p) => ({ ...p, [w.id]: { ...d, waste: e.target.value } }))} className="w-16 px-2 py-1.5 rounded border border-neutral-200 text-xs font-mono tabular-nums" />
+                        <select value={d.wasteReason} onChange={(e) => setDrafts((p) => ({ ...p, [w.id]: { ...d, wasteReason: e.target.value } }))} className="px-2 py-1.5 rounded border border-neutral-200 bg-white text-[11px]">
+                          <option value="">Alasan</option>
+                          <option value="Tumpah">Tumpah</option>
+                          <option value="Kedaluwarsa">Kedaluwarsa</option>
+                          <option value="Rusak">Rusak</option>
+                          <option value="Kalibrasi">Kalibrasi</option>
+                        </select>
+                      </div>
                     </td>
                     <td className="px-3 py-2">
-                      <label className={`px-2.5 py-1 rounded border text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer ${d.photo ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-neutral-50 border-neutral-300'}`}>
+                      <label className={`px-2.5 py-1.5 rounded border text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap ${d.photo ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-neutral-50 border-neutral-300'}`}>
                         <Camera className="w-3 h-3" /> {d.photo ? 'Foto ✓' : 'Unggah'}
                         <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => handlePhoto(w.id, e)} />
                       </label>
@@ -631,7 +667,17 @@ export function PurchaseOrderTab({
                   <div className="text-neutral-600">{p.items.map((i) => `${i.itemName} ${i.qty} ${i.unit}`).join(', ')}</div>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="px-2 py-0.5 rounded border bg-neutral-50 text-[10px] font-semibold uppercase">{p.status}</span>
+                  <span className="text-[11px] font-semibold uppercase text-neutral-600 mr-1">{p.status}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const ok = printPurchaseOrderSheet(p, 'Koji Space');
+                      onToast(ok ? `PO ${p.poNumber} siap dicetak.` : 'Gagal membuka pratinjau cetak.');
+                    }}
+                    className="px-2.5 py-1 rounded border border-neutral-300 bg-white hover:bg-neutral-50 text-[11px] font-semibold text-[#14261C] inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Printer className="w-3 h-3" /> Cetak PO
+                  </button>
                   {p.status === 'requested' && isManagerOrOwner && <button type="button" onClick={() => advance(p.id, { status: 'approved' }, 'PO disetujui.')} className="px-2.5 py-1 rounded bg-sky-700 text-white text-[11px] font-semibold cursor-pointer">Approve</button>}
                   {p.status === 'approved' && <button type="button" onClick={() => advance(p.id, { status: 'ordered' }, 'PO dikirim ke supplier.')} className="px-2.5 py-1 rounded bg-[#14261C] text-white text-[11px] font-semibold cursor-pointer">Kirim Order</button>}
                   {p.status === 'ordered' && <button type="button" onClick={() => advance(p.id, { status: 'received' }, 'Barang diterima & masuk gudang.')} className="px-2.5 py-1 rounded bg-amber-600 text-white text-[11px] font-semibold cursor-pointer">Terima Barang</button>}

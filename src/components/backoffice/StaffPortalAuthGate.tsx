@@ -92,6 +92,7 @@ export function StaffPortalAuthGate({
   const [claimName, setClaimName] = useState('Owner Koji Space');
   const [claimPassword, setClaimPassword] = useState('');
   const [claimConfirmPassword, setClaimConfirmPassword] = useState('');
+  const [showClaimPassword, setShowClaimPassword] = useState(false);
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -630,33 +631,62 @@ export function StaffPortalAuthGate({
                   <label className="block text-xs font-semibold text-[#14261C] mb-1">
                     Password Baru (min. 8 karakter) *
                   </label>
-                  <input
-                    type="password"
-                    required
-                    minLength={8}
-                    maxLength={128}
-                    value={claimPassword}
-                    onChange={(e) => setClaimPassword(e.target.value)}
-                    placeholder="Buat password Owner"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#14261C]/15 text-sm"
-                  />
+                  <div className="relative">
+                    <input
+                      type={showClaimPassword ? 'text' : 'password'}
+                      required
+                      minLength={8}
+                      maxLength={128}
+                      value={claimPassword}
+                      onChange={(e) => setClaimPassword(e.target.value)}
+                      placeholder="Buat password Owner"
+                      className="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-white border border-[#14261C]/15 focus:outline-none focus:border-[#14261C] text-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowClaimPassword((v) => !v)}
+                      aria-label={showClaimPassword ? 'Sembunyikan password' : 'Lihat password'}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#14261C]/50 hover:text-[#14261C] cursor-pointer"
+                    >
+                      {showClaimPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[#14261C] mb-1">
                     Ulangi Password *
                   </label>
-                  <input
-                    type="password"
-                    required
-                    minLength={8}
-                    maxLength={128}
-                    value={claimConfirmPassword}
-                    onChange={(e) => setClaimConfirmPassword(e.target.value)}
-                    placeholder="Konfirmasi password"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#14261C]/15 text-sm"
-                  />
+                  <div className="relative">
+                    <input
+                      type={showClaimPassword ? 'text' : 'password'}
+                      required
+                      minLength={8}
+                      maxLength={128}
+                      value={claimConfirmPassword}
+                      onChange={(e) => setClaimConfirmPassword(e.target.value)}
+                      placeholder="Konfirmasi password"
+                      className={`w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-white border focus:outline-none text-sm ${
+                        claimConfirmPassword && claimConfirmPassword !== claimPassword
+                          ? 'border-red-400 focus:border-red-500'
+                          : 'border-[#14261C]/15 focus:border-[#14261C]'
+                      }`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowClaimPassword((v) => !v)}
+                      aria-label={showClaimPassword ? 'Sembunyikan password' : 'Lihat password'}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#14261C]/50 hover:text-[#14261C] cursor-pointer"
+                    >
+                      {showClaimPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
               </div>
+              {claimConfirmPassword && claimConfirmPassword !== claimPassword && (
+                <p className="text-[11px] font-medium text-red-700 m-0 -mt-2">
+                  Password belum sama ({claimPassword.length} vs {claimConfirmPassword.length} karakter).
+                </p>
+              )}
 
               {authError && (
                 <p className="text-xs leading-relaxed text-red-800 bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5 m-0">

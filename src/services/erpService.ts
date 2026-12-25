@@ -9,8 +9,10 @@ import type {
   ErpPayrollSlip,
   ErpPurchaseOrder,
   ErpShiftSchedule,
+  ErpSpTemplate,
   ErpStockTransfer,
   ErpSupplier,
+  ErpWarningLetter,
 } from '../../server/erpStore';
 
 export type {
@@ -24,8 +26,10 @@ export type {
   ErpPayrollSlip,
   ErpPurchaseOrder,
   ErpShiftSchedule,
+  ErpSpTemplate,
   ErpStockTransfer,
   ErpSupplier,
+  ErpWarningLetter,
 };
 
 export interface ClientAutomationConfig {
@@ -50,6 +54,15 @@ export interface ClientAutomationConfig {
     pendingExpense: string;
     shiftReminder: string;
   };
+  alertRules?: {
+    lowStock: boolean;
+    stockVariance: boolean;
+    missingClockIn: boolean;
+    missingClockOut: boolean;
+    missingChecklist: boolean;
+    pendingExpense: boolean;
+    shiftReminder: boolean;
+  };
   lastTestAt?: number;
   lastTestStatus?: 'ok' | 'failed';
   lastTestMessage?: string;
@@ -60,6 +73,8 @@ export interface ClientErpState {
   employeeProfiles: ErpEmployeeProfile[];
   shiftSchedules: ErpShiftSchedule[];
   payrollSlips: ErpPayrollSlip[];
+  warningLetters: ErpWarningLetter[];
+  spTemplates: ErpSpTemplate[];
   dailyStockChecks: ErpDailyStockCheck[];
   managementAudits: ErpManagementAudit[];
   centralWarehouseItems: ErpCentralWarehouseItem[];
@@ -109,6 +124,19 @@ export const erpApi = {
       body: JSON.stringify(body),
     }),
 
+  updateShift: (id: string, body: Record<string, unknown>, bearer?: string | null) =>
+    reqJson<{ shift: ErpShiftSchedule }>(`/api/erp/shifts/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: headers(bearer),
+      body: JSON.stringify(body),
+    }),
+
+  deleteShift: (id: string, bearer?: string | null) =>
+    reqJson<{ ok: boolean; id: string }>(`/api/erp/shifts/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: headers(bearer),
+    }),
+
   requestShiftSwap: (id: string, targetStaffName: string, reason: string, bearer?: string | null) =>
     reqJson<{ shift: ErpShiftSchedule }>(`/api/erp/shifts/${encodeURIComponent(id)}/request-swap`, {
       method: 'POST',
@@ -133,6 +161,12 @@ export const erpApi = {
   approvePayroll: (id: string, bearer?: string | null) =>
     reqJson<{ slip: ErpPayrollSlip }>(`/api/erp/payroll/${encodeURIComponent(id)}/approve`, {
       method: 'PATCH',
+      headers: headers(bearer),
+    }),
+
+  deletePayrollDraft: (id: string, bearer?: string | null) =>
+    reqJson<{ ok: boolean; id: string }>(`/api/erp/payroll/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
       headers: headers(bearer),
     }),
 
@@ -259,6 +293,70 @@ export const erpApi = {
       pendingPoCount: number;
       pendingSwapCount: number;
     }>('/api/erp/reports/summary', { headers: headers(bearer) }),
+
+  seedDemoData: (bearer?: string | null) =>
+    reqJson<{ ok: boolean; message: string; counts: Record<string, number> }>('/api/erp/demo/seed', {
+      method: 'POST',
+      headers: headers(bearer),
+    }),
+
+  clearDemoData: (bearer?: string | null) =>
+    reqJson<{ ok: boolean; message: string }>('/api/erp/demo/clear', {
+      method: 'POST',
+      headers: headers(bearer),
+    }),
+
+  createWarningLetter: (body: Record<string, unknown>, bearer?: string | null) =>
+    reqJson<{ letter: ErpWarningLetter }>('/api/erp/warning-letters', {
+      method: 'POST',
+      headers: headers(bearer),
+      body: JSON.stringify(body),
+    }),
+
+  updateWarningLetter: (id: string, body: Record<string, unknown>, bearer?: string | null) =>
+    reqJson<{ letter: ErpWarningLetter }>(`/api/erp/warning-letters/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: headers(bearer),
+      body: JSON.stringify(body),
+    }),
+
+  deleteWarningLetter: (id: string, bearer?: string | null) =>
+    reqJson<{ ok: boolean; id: string }>(`/api/erp/warning-letters/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: headers(bearer),
+    }),
+
+  sendWarningLetterWa: (id: string, phone?: string, bearer?: string | null) =>
+    reqJson<{ ok: boolean; detail?: string; error?: string; letter: ErpWarningLetter }>(
+      `/api/erp/warning-letters/${encodeURIComponent(id)}/send-wa`,
+      { method: 'POST', headers: headers(bearer), body: JSON.stringify({ phone: phone || '' }) }
+    ),
+
+  markWarningLetterSent: (id: string, bearer?: string | null) =>
+    reqJson<{ letter: ErpWarningLetter }>(
+      `/api/erp/warning-letters/${encodeURIComponent(id)}/mark-sent`,
+      { method: 'POST', headers: headers(bearer) }
+    ),
+
+  createSpTemplate: (body: Record<string, unknown>, bearer?: string | null) =>
+    reqJson<{ template: ErpSpTemplate }>('/api/erp/sp-templates', {
+      method: 'POST',
+      headers: headers(bearer),
+      body: JSON.stringify(body),
+    }),
+
+  updateSpTemplate: (id: string, body: Record<string, unknown>, bearer?: string | null) =>
+    reqJson<{ template: ErpSpTemplate }>(`/api/erp/sp-templates/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: headers(bearer),
+      body: JSON.stringify(body),
+    }),
+
+  deleteSpTemplate: (id: string, bearer?: string | null) =>
+    reqJson<{ ok: boolean; id: string }>(`/api/erp/sp-templates/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: headers(bearer),
+    }),
 };
 
 export function exportCsvSafely(filename: string, headersRow: string[], rows: Array<Array<string | number>>) {

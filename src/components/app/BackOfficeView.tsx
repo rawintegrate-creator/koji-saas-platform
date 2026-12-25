@@ -899,7 +899,7 @@ export function BackOfficeView() {
     opsUser && isOpsAdmin
       ? opsStaffRole
       : portalSession?.staff.role ?? null;
-  const isOwnerOrManager = activePortalRole === 'owner' || activePortalRole === 'manager';
+  const isOwnerOnly = activePortalRole === 'owner';
   const hasPortalAccess = Boolean((opsUser && isOpsAdmin) || portalSession);
 
   // Full-Page Strict Role-Gated Internal Portal Auth Gate
@@ -945,9 +945,10 @@ export function BackOfficeView() {
         <div className="flex items-start gap-3">
           <button
             type="button"
-            onClick={() => setWorkspace('ops')}
-            aria-label="Kembali ke Dashboard Operasional"
-            className="w-10 h-10 rounded-full bg-koji-canvas border border-koji-border flex items-center justify-center text-koji-forest shrink-0"
+            onClick={() => navigate('home')}
+            aria-label="Lihat Storefront"
+            title="Lihat Storefront"
+            className="w-10 h-10 rounded-full bg-koji-canvas border border-koji-border flex items-center justify-center text-koji-forest shrink-0 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
@@ -2692,10 +2693,10 @@ export function BackOfficeView() {
           hasFirestoreQrTables={hasFirestoreQrTables}
           initialPreviewOrders={initialPreviewOrders}
           defaultPreviewMode={false}
-          workspace={isOwnerOrManager ? workspace : 'ops'}
-          onChangeWorkspace={isOwnerOrManager ? setWorkspace : undefined}
-          canAccessCms={isOwnerOrManager}
-          cmsContent={cmsContentNode}
+          workspace={isOwnerOnly ? workspace : 'ops'}
+          onChangeWorkspace={isOwnerOnly ? setWorkspace : undefined}
+          canAccessCms={isOwnerOnly}
+          cmsContent={isOwnerOnly ? cmsContentNode : undefined}
           onBackToStorefront={() => navigate('home')}
         />
       </ErrorBoundary>

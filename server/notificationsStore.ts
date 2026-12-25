@@ -368,8 +368,8 @@ export function createNotificationStore(
         res.status(401).json({ error: 'Login staf diperlukan untuk mengubah pengaturan notifikasi.' });
         return;
       }
-      if (caller.role !== 'owner' && caller.role !== 'manager') {
-        res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat mengubah template notifikasi.' });
+      if (caller.role !== 'owner') {
+        res.status(403).json({ error: 'Hanya Owner yang dapat mengubah template notifikasi.' });
         return;
       }
       const list = req.body?.templates;

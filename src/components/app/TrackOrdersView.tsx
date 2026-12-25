@@ -159,8 +159,38 @@ export function OrderDetailView() {
     siteConfig,
   } = useKoji();
   const [receiptOpen, setReceiptOpen] = useState(false);
+  const [serviceBusy, setServiceBusy] = useState<string | null>(null);
+  const [serviceCooldown, setServiceCooldown] = useState<Record<string, boolean>>({});
 
   const order: Order = orders.find((o) => o.id === selectedOrderId) || orders[0];
+
+  const handleTableService = async (category: 'panggil_staf' | 'minta_bill' | 'minta_air', label: string) => {
+    if (!order || order.fulfillmentMethod !== 'dine_in' || serviceBusy || serviceCooldown[category]) return;
+    const tableCode = order.tableNumber ? `Meja ${order.tableNumber}` : 'Meja Dine-In';
+    setServiceBusy(category);
+    try {
+      const resp = await fetch('/api/backoffice/service-requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tableCode,
+          category,
+          note: `${label} dari Order ${order.id}`,
+          customerName: 'Tamu Meja',
+        }),
+      });
+      if (!resp.ok) throw new Error('Gagal mengirim permintaan.');
+      setServiceCooldown((p) => ({ ...p, [category]: true }));
+      showToast(`${label} terkirim ke tim ${tableCode}.`);
+      window.setTimeout(() => {
+        setServiceCooldown((p) => ({ ...p, [category]: false }));
+      }, 30000);
+    } catch {
+      showToast('Gagal menghubungi tim bar. Silakan panggil staf terdekat.', 'error');
+    } finally {
+      setServiceBusy(null);
+    }
+  };
 
   const timelineSteps =
     order.fulfillmentMethod === 'shipping'
@@ -241,6 +271,37 @@ export function OrderDetailView() {
             <p className="text-xs text-koji-green bg-koji-sage/70 rounded-xl px-3 py-2 font-medium relative z-10">
               {getWarmOrderStatusCopy(order.status)}
             </p>
+            <div className="space-y-1.5 relative z-10">
+              <div className="w-full h-2 rounded-full bg-koji-muted overflow-hidden">
+                <div
+                  className="h-full bg-koji-cta transition-all duration-300"
+                  style={{
+                    width: `${
+                      order.status === 'Cancelled'
+                        ? 0
+                        : Math.max(
+                            12,
+                            Math.round(
+                              ((Math.max(0, currentIdx) + 1) / timelineSteps.length) * 100
+                            )
+                          )
+                    }%`,
+                  }}
+                />
+              </div>
+              {!isCompleted && order.status !== 'Cancelled' && (
+                <div className="flex items-center justify-between text-[11px] text-koji-ink/60">
+                  <span>Tahap {Math.max(1, currentIdx + 1)}/{timelineSteps.length}</span>
+                  <span>
+                    {order.status === 'Ready'
+                      ? 'Siap disajikan sekarang'
+                      : order.status === 'Brewing'
+                      ? 'Estimasi ±5–8 menit'
+                      : 'Menunggu konfirmasi bar'}
+                  </span>
+                </div>
+              )}
+            </div>
             {timelineSteps.map((step, idx) => {
               const done = currentIdx >= idx && order.status !== 'Cancelled';
               const current = currentIdx === idx;
@@ -267,6 +328,36 @@ export function OrderDetailView() {
               );
             })}
           </div>
+
+          {order.fulfillmentMethod === 'dine_in' && order.status !== 'Cancelled' && (
+            <div className="koji-card p-4 sm:p-5 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h2 className="font-display font-bold text-xs sm:text-sm text-koji-green">
+                  Bantuan Meja {order.tableNumber}
+                </h2>
+                <span className="text-[11px] text-koji-ink/55">Langsung ke tim</span>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    { id: 'panggil_staf', label: 'Panggil Staf' },
+                    { id: 'minta_bill', label: 'Minta Bill' },
+                    { id: 'minta_air', label: 'Air / Tisu' },
+                  ] as const
+                ).map((act) => (
+                  <button
+                    key={act.id}
+                    type="button"
+                    disabled={serviceBusy === act.id || Boolean(serviceCooldown[act.id])}
+                    onClick={() => void handleTableService(act.id, act.label)}
+                    className="min-h-[44px] px-2.5 py-2 rounded-xl border border-koji-border-strong bg-white hover:bg-koji-canvas disabled:opacity-55 text-[11px] sm:text-xs font-semibold text-koji-green cursor-pointer transition-colors"
+                  >
+                    {serviceCooldown[act.id] ? 'Terkirim ✓' : act.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Fulfillment */}
           <div className="koji-card p-4 sm:p-5 space-y-1.5 text-xs sm:text-sm">

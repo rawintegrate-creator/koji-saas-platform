@@ -2,9 +2,18 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Award,
+  BarChart3,
+  Bell,
+  BookOpen,
   Boxes,
+  CalendarDays,
   Camera,
+  ClipboardCheck,
   Coffee,
+  CreditCard,
+  EyeOff,
+  FileWarning,
+  Landmark,
   LayoutDashboard,
   LayoutGrid,
   MapPin,
@@ -12,12 +21,18 @@ import {
   Minimize2,
   MonitorCheck,
   QrCode,
+  Scale,
   Search,
   Settings,
   ShieldCheck,
   ShoppingBag,
+  ShoppingCart,
   Store,
   TrendingUp,
+  Truck,
+  UserCog,
+  Wallet,
+  Warehouse,
   X,
 } from 'lucide-react';
 import type { KojiMember, KojiOrder, KojiProduct } from '../../data/kojiOpsData';
@@ -35,6 +50,7 @@ export interface CommandPaletteAction {
 export interface CommandPaletteProps {
   open: boolean;
   onClose: () => void;
+  isOwner?: boolean;
   isManagerOrOwner: boolean;
   canAccessCms: boolean;
   isStoreOpen: boolean;
@@ -53,6 +69,7 @@ export interface CommandPaletteProps {
 export function CommandPalette({
   open,
   onClose,
+  isOwner = false,
   isManagerOrOwner,
   canAccessCms,
   isStoreOpen,
@@ -83,15 +100,15 @@ export function CommandPalette({
     const items: CommandPaletteAction[] = [
       {
         id: 'nav-pos',
-        group: 'Navigasi',
-        label: 'Kasir (POS)',
+        group: 'Operasional',
+        label: 'Kasir / POS',
         hint: 'Input pesanan & tarik order web',
         icon: <MonitorCheck className="w-4 h-4" />,
         onSelect: () => onNavigate('pos'),
       },
       {
         id: 'nav-orders',
-        group: 'Navigasi',
+        group: 'Operasional',
         label: 'Dapur & Bar (KDS)',
         hint: 'Papan antrean racik',
         icon: <ShoppingBag className="w-4 h-4" />,
@@ -99,19 +116,59 @@ export function CommandPalette({
       },
       {
         id: 'nav-floor',
-        group: 'Navigasi',
-        label: 'Lantai & Meja',
-        hint: 'Denah meja & panggilan layanan',
+        group: 'Operasional',
+        label: 'Denah Meja',
+        hint: 'Denah meja & status aktif',
         icon: <MapPin className="w-4 h-4" />,
         onSelect: () => onNavigate('floor'),
       },
       {
         id: 'nav-service',
-        group: 'Navigasi',
-        label: 'Permintaan Meja',
+        group: 'Operasional',
+        label: 'Denah Meja · Permintaan Meja',
         hint: 'Service desk aktif',
         icon: <MapPin className="w-4 h-4" />,
         onSelect: () => onNavigate('service'),
+      },
+      {
+        id: 'nav-attendance',
+        group: 'Tim & HR',
+        label: 'Roster & Absensi',
+        hint: 'Absensi foto GPS & clock-in/out',
+        icon: <Camera className="w-4 h-4" />,
+        onSelect: () => onNavigate('attendance'),
+      },
+      {
+        id: 'nav-shifts',
+        group: 'Tim & HR',
+        label: 'Roster & Absensi · Jadwal Shift',
+        hint: 'Roster mingguan & tukar shift',
+        icon: <CalendarDays className="w-4 h-4" />,
+        onSelect: () => onNavigate('shifts'),
+      },
+      {
+        id: 'nav-checklists',
+        group: 'Tim & HR',
+        label: 'Checklist & Disiplin',
+        hint: 'Checklist jobdesk harian & laporan kendala',
+        icon: <ClipboardCheck className="w-4 h-4" />,
+        onSelect: () => onNavigate('checklists'),
+      },
+      {
+        id: 'nav-stock-check',
+        group: 'Inventori & Kas',
+        label: 'Stok & Gudang · Timbang Harian',
+        hint: 'Penimbangan opening/closing & foto bukti',
+        icon: <Scale className="w-4 h-4" />,
+        onSelect: () => onNavigate('stock_check'),
+      },
+      {
+        id: 'nav-knowledge',
+        group: 'Operasional',
+        label: 'Knowledge Base',
+        hint: 'Panduan SOP & FAQ operasional',
+        icon: <BookOpen className="w-4 h-4" />,
+        onSelect: () => onNavigate('knowledge'),
       },
     ];
 
@@ -119,89 +176,180 @@ export function CommandPalette({
       items.push(
         {
           id: 'nav-overview',
-          group: 'Navigasi',
-          label: 'Ringkasan',
+          group: 'Ringkasan',
+          label: 'Dashboard',
           hint: 'KPI hari ini & keputusan cepat',
           icon: <LayoutDashboard className="w-4 h-4" />,
           onSelect: () => onNavigate('overview'),
         },
         {
+          id: 'nav-reports',
+          group: 'Ringkasan',
+          label: 'Reports',
+          hint: 'Laporan penjualan, COGS & cashflow',
+          icon: <BarChart3 className="w-4 h-4" />,
+          onSelect: () => onNavigate('reports'),
+        },
+        {
           id: 'nav-products',
-          group: 'Navigasi',
-          label: 'Menu & Stok',
-          hint: 'Kelola produk & ketersediaan',
+          group: 'Operasional',
+          label: 'Menu & Harga',
+          hint: 'Kelola produk, varian & ketersediaan',
           icon: <Coffee className="w-4 h-4" />,
           onSelect: () => onNavigate('products'),
         },
         {
+          id: 'nav-discipline',
+          group: 'Tim & HR',
+          label: 'Checklist & Disiplin · Skor Disiplin',
+          hint: 'Evaluasi keterlambatan & kepatuhan',
+          icon: <Award className="w-4 h-4" />,
+          onSelect: () => onNavigate('discipline'),
+        },
+        {
+          id: 'nav-warning-letters',
+          group: 'Tim & HR',
+          label: 'Surat Peringatan (SP1 / SP2 / SP3)',
+          hint: 'CRUD SP, template isi, kirim WA & cetak PDF',
+          icon: <FileWarning className="w-4 h-4" />,
+          onSelect: () => onNavigate('warning_letters'),
+        },
+        {
+          id: 'nav-payroll',
+          group: 'Tim & HR',
+          label: 'Payroll',
+          hint: 'Slip gaji, lembur & tunjangan',
+          icon: <Wallet className="w-4 h-4" />,
+          onSelect: () => onNavigate('payroll'),
+        },
+        {
           id: 'nav-warehouse',
-          group: 'Navigasi',
-          label: 'Gudang & Resep',
+          group: 'Inventori & Kas',
+          label: 'Stok & Gudang · Stok & Resep',
           hint: 'Bahan baku & BOM',
           icon: <Boxes className="w-4 h-4" />,
           onSelect: () => onNavigate('warehouse'),
         },
         {
+          id: 'nav-stock-audit',
+          group: 'Inventori & Kas',
+          label: 'Stok & Gudang · Audit Manajemen',
+          hint: 'Blind audit & rekonsiliasi selisih',
+          icon: <EyeOff className="w-4 h-4" />,
+          onSelect: () => onNavigate('stock_audit'),
+        },
+        {
+          id: 'nav-central-warehouse',
+          group: 'Inventori & Kas',
+          label: 'Stok & Gudang · Gudang Pusat',
+          hint: 'Distribusi & transfer antar lokasi',
+          icon: <Warehouse className="w-4 h-4" />,
+          onSelect: () => onNavigate('central_warehouse'),
+        },
+        {
+          id: 'nav-procurement',
+          group: 'Inventori & Kas',
+          label: 'Supplier & PO · Purchase Order',
+          hint: 'Approval PO & penerimaan barang',
+          icon: <ShoppingCart className="w-4 h-4" />,
+          onSelect: () => onNavigate('procurement'),
+        },
+        {
+          id: 'nav-suppliers',
+          group: 'Inventori & Kas',
+          label: 'Supplier & PO · Supplier',
+          hint: 'Database pemasok & harga',
+          icon: <Truck className="w-4 h-4" />,
+          onSelect: () => onNavigate('suppliers'),
+        },
+        {
+          id: 'nav-cashbook',
+          group: 'Inventori & Kas',
+          label: 'Cashbook',
+          hint: 'Arus kas masuk/keluar & saldo',
+          icon: <Landmark className="w-4 h-4" />,
+          onSelect: () => onNavigate('cashbook'),
+        },
+        {
           id: 'nav-members',
-          group: 'Navigasi',
-          label: 'Koji People (Member)',
+          group: 'Pelanggan (CRM)',
+          label: 'Koji People · Member',
           hint: 'Database & poin member',
           icon: <Award className="w-4 h-4" />,
           onSelect: () => onNavigate('members'),
         },
         {
-          id: 'nav-channels',
-          group: 'Navigasi',
-          label: 'QR Meja & Cetak',
-          hint: 'Kelola meja & QR code',
-          icon: <QrCode className="w-4 h-4" />,
-          onSelect: () => onNavigate('channels'),
-        },
-        {
           id: 'nav-growth',
-          group: 'Navigasi',
-          label: 'Growth & Loyalty',
+          group: 'Pelanggan (CRM)',
+          label: 'Koji People · Loyalty & Campaign',
           hint: 'Habit pass, promo & CRM',
           icon: <TrendingUp className="w-4 h-4" />,
           onSelect: () => onNavigate('growth'),
         },
         {
-          id: 'nav-staff',
-          group: 'Navigasi',
-          label: 'Anggota & Akses',
-          hint: 'Approval tim & role',
-          icon: <ShieldCheck className="w-4 h-4" />,
-          onSelect: () => onNavigate('staff'),
-        },
-        {
-          id: 'nav-settings',
-          group: 'Navigasi',
-          label: 'Pengaturan Toko',
-          hint: 'Outlet, GPS & operasional',
-          icon: <Settings className="w-4 h-4" />,
-          onSelect: () => onNavigate('settings'),
+          id: 'nav-channels',
+          group: 'Pelanggan (CRM)',
+          label: 'Koji People · QR Meja & Cetak',
+          hint: 'Kelola meja & QR code',
+          icon: <QrCode className="w-4 h-4" />,
+          onSelect: () => onNavigate('channels'),
         }
       );
     }
 
-    items.push({
-      id: 'nav-attendance',
-      group: 'Navigasi',
-      label: 'Absensi Tim',
-      hint: 'Clock-in GPS & foto',
-      icon: <Camera className="w-4 h-4" />,
-      onSelect: () => onNavigate('attendance'),
-    });
-
-    if (canAccessCms) {
-      items.push({
-        id: 'nav-cms',
-        group: 'Navigasi',
-        label: 'CMS Studio & Aset',
-        hint: 'Edit tampilan storefront',
-        icon: <LayoutGrid className="w-4 h-4" />,
-        onSelect: () => onNavigate('cms'),
-      });
+    if (isOwner) {
+      items.push(
+        {
+          id: 'nav-settings',
+          group: 'Pengaturan (Owner)',
+          label: 'Pengaturan · Umum & Toko',
+          hint: 'Identitas outlet, Wi-Fi tamu & GPS absensi',
+          icon: <Settings className="w-4 h-4" />,
+          onSelect: () => onNavigate('settings'),
+        },
+        {
+          id: 'nav-users',
+          group: 'Pengaturan (Owner)',
+          label: 'Pengaturan · User & Role Management',
+          hint: 'Akun login, RBAC, approval & reset password',
+          icon: <UserCog className="w-4 h-4" />,
+          onSelect: () => onNavigate('staff'),
+        },
+        {
+          id: 'nav-payment',
+          group: 'Pengaturan (Owner)',
+          label: 'Pengaturan · Pembayaran & Delivery',
+          hint: 'QRIS Statis, Midtrans & link delivery',
+          icon: <CreditCard className="w-4 h-4" />,
+          onSelect: () => onNavigate('payment'),
+        },
+        {
+          id: 'nav-automation',
+          group: 'Pengaturan (Owner)',
+          label: 'Pengaturan · Notifikasi & Automation',
+          hint: 'WhatsApp/Telegram alert & audit log',
+          icon: <Bell className="w-4 h-4" />,
+          onSelect: () => onNavigate('automation'),
+        },
+        {
+          id: 'nav-backup',
+          group: 'Pengaturan (Owner)',
+          label: 'Pengaturan · Backup & Restore',
+          hint: 'Export snapshot JSON SHA-256 & pemulihan',
+          icon: <ShieldCheck className="w-4 h-4" />,
+          onSelect: () => onNavigate('backup'),
+        }
+      );
+      if (canAccessCms) {
+        items.push({
+          id: 'nav-cms',
+          group: 'Pengaturan (Owner)',
+          label: 'Pengaturan · CMS & Aset',
+          hint: 'Edit tampilan storefront & asset library',
+          icon: <LayoutGrid className="w-4 h-4" />,
+          onSelect: () => onNavigate('cms'),
+        });
+      }
     }
 
     items.push(
@@ -247,6 +395,7 @@ export function CommandPalette({
     canAccessCms,
     focusMode,
     isManagerOrOwner,
+    isOwner,
     isStoreOpen,
     onBackToStorefront,
     onNavigate,

@@ -787,26 +787,41 @@ export function createStaffAuthModule(rootDir: string) {
     res.json({ ok: true, message: 'Password berhasil diperbarui.' });
   });
 
-  // List team accounts & pending approval queue (Owner / Manager only)
+  // Minimal read-only staff directory for HR/Shift/Payroll pickers (Owner / Manager / Admin)
+  app.get('/api/staff-auth/directory', async (req: Request, res: Response) => {
+    const caller = await resolveAuthenticatedCaller(req);
+    if (!caller || (caller.role !== 'owner' && caller.role !== 'manager' && caller.role !== 'admin')) {
+      res.status(403).json({ error: 'Akses direktori tim terbatas.' });
+      return;
+    }
+    const accounts = await readAccounts();
+    res.json({
+      staff: accounts
+        .filter((a) => a.status === 'approved' && a.active)
+        .map((a) => ({ id: a.id, name: a.name, role: a.role, area: a.area })),
+    });
+  });
+
+  // List team accounts & pending approval queue (Owner only)
   app.get('/api/staff-auth/requests', async (req: Request, res: Response) => {
     const caller = await resolveAuthenticatedCaller(req);
-    if (!caller || (caller.role !== 'owner' && caller.role !== 'manager')) {
-      res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat melihat antrean persetujuan tim.' });
+    if (!caller || caller.role !== 'owner') {
+      res.status(403).json({ error: 'Hanya Owner yang dapat mengelola akun dan antrean akses tim.' });
       return;
     }
     const accounts = await readAccounts();
     res.json({ staff: accounts.map(sanitizeAccount) });
   });
 
-  // Approve team request (Owner / Manager)
+  // Approve team request (Owner only)
   app.post('/api/staff-auth/approve', async (req: Request, res: Response) => {
     if (!verifyCsrfForCookieMutation(req)) {
       res.status(403).json({ error: 'Permintaan tidak valid.' });
       return;
     }
     const caller = await resolveAuthenticatedCaller(req);
-    if (!caller || (caller.role !== 'owner' && caller.role !== 'manager')) {
-      res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat menyetujui akses tim.' });
+    if (!caller || caller.role !== 'owner') {
+      res.status(403).json({ error: 'Hanya Owner yang dapat menyetujui akses tim.' });
       return;
     }
 
@@ -852,15 +867,15 @@ export function createStaffAuthModule(rootDir: string) {
     res.json({ staff: sanitizeAccount(updated) });
   });
 
-  // Reject team request (Owner / Manager)
+  // Reject team request (Owner only)
   app.post('/api/staff-auth/reject', async (req: Request, res: Response) => {
     if (!verifyCsrfForCookieMutation(req)) {
       res.status(403).json({ error: 'Permintaan tidak valid.' });
       return;
     }
     const caller = await resolveAuthenticatedCaller(req);
-    if (!caller || (caller.role !== 'owner' && caller.role !== 'manager')) {
-      res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat menolak permintaan akses.' });
+    if (!caller || caller.role !== 'owner') {
+      res.status(403).json({ error: 'Hanya Owner yang dapat menolak permintaan akses.' });
       return;
     }
 
@@ -957,6 +972,83 @@ export function createStaffAuthModule(rootDir: string) {
     await writeAccounts(accounts.filter((a) => a.id !== id));
     broadcastLiveEvent('staff:updated', { action: 'deleted', id });
     res.json({ ok: true });
+  });
+
+  // Update staff role & area (Owner only)
+  app.post('/api/staff-auth/update-role', async (req: Request, res: Response) => {
+    if (!verifyCsrfForCookieMutation(req)) {
+      res.status(403).json({ error: 'Permintaan tidak valid.' });
+      return;
+    }
+    const caller = await resolveAuthenticatedCaller(req);
+    if (!caller || caller.role !== 'owner') {
+      res.status(403).json({ error: 'Hanya Owner yang dapat mengubah role akun.' });
+      return;
+    }
+    const id = String(req.body?.id || '').trim();
+    const role = String(req.body?.role || '').trim() as PortalStaffRole;
+    const area = String(req.body?.area || '').trim().slice(0, 60);
+    if (!id || !VALID_ASSIGNABLE_ROLES.has(role)) {
+      res.status(400).json({ error: 'ID akun atau role tidak valid.' });
+      return;
+    }
+    const accounts = await readAccounts();
+    const idx = accounts.findIndex((a) => a.id === id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Akun staf tidak ditemukan.' });
+      return;
+    }
+    if (isBootstrapOwnerEmail(accounts[idx].email) && role !== 'owner') {
+      res.status(403).json({ error: 'Role akun Owner utama tidak dapat diturunkan.' });
+      return;
+    }
+    const updated: StaffAccountRecord = {
+      ...accounts[idx],
+      role,
+      area: area || accounts[idx].area,
+      updatedAt: Date.now(),
+    };
+    accounts[idx] = updated;
+    await writeAccounts(accounts);
+    broadcastLiveEvent('staff:updated', { action: 'role_updated', id: updated.id });
+    res.json({ staff: sanitizeAccount(updated) });
+  });
+
+  // Admin reset password for a staff account (Owner only)
+  app.post('/api/staff-auth/admin-reset-password', async (req: Request, res: Response) => {
+    if (!verifyCsrfForCookieMutation(req)) {
+      res.status(403).json({ error: 'Permintaan tidak valid.' });
+      return;
+    }
+    const caller = await resolveAuthenticatedCaller(req);
+    if (!caller || caller.role !== 'owner') {
+      res.status(403).json({ error: 'Hanya Owner yang dapat mereset password akun tim.' });
+      return;
+    }
+    const id = String(req.body?.id || '').trim();
+    const newPassword = String(req.body?.newPassword || '');
+    if (!id || newPassword.length < 8 || newPassword.length > 128) {
+      res.status(400).json({ error: 'ID akun wajib diisi dan password baru minimal 8 karakter.' });
+      return;
+    }
+    const accounts = await readAccounts();
+    const idx = accounts.findIndex((a) => a.id === id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Akun staf tidak ditemukan.' });
+      return;
+    }
+    if (isBootstrapOwnerEmail(accounts[idx].email) && accounts[idx].email !== caller.email) {
+      res.status(403).json({ error: 'Tidak dapat mereset password Owner utama lain.' });
+      return;
+    }
+    accounts[idx] = {
+      ...accounts[idx],
+      passwordHash: hashPassword(newPassword),
+      updatedAt: Date.now(),
+    };
+    await writeAccounts(accounts);
+    broadcastLiveEvent('staff:updated', { action: 'password_reset', id: accounts[idx].id });
+    res.json({ ok: true, message: `Password akun ${accounts[idx].name} berhasil direset.` });
   });
   }
 

@@ -79,6 +79,13 @@ import {
 } from '../../services/opsSyncService';
 import { KojiLogoMark } from '../shared/KojiBrand';
 import { OrderChatPanel } from './OrderChatPanel';
+import {
+  loadThermalPaperWidth,
+  printKitchenTicket,
+  printThermalReceipt,
+  saveThermalPaperWidth,
+  type ThermalPaperWidth,
+} from '../../utils/thermalPrint';
 
 /**
  * Value written into `orders.tableOrAddress` for a QR-table sale. It must start
@@ -193,6 +200,26 @@ export function PosConsole({
   const [openChatOrderId, setOpenChatOrderId] = useState<string | null>(null);
   const [receiptOrder, setReceiptOrder] = useState<KojiOrder | null>(null);
   const [waCopied, setWaCopied] = useState(false);
+  const [paperWidth, setPaperWidth] = useState<ThermalPaperWidth>(() => loadThermalPaperWidth());
+
+  const handleSelectPaperWidth = (next: ThermalPaperWidth) => {
+    setPaperWidth(next);
+    saveThermalPaperWidth(next);
+  };
+
+  const handlePrintReceipt = (order: KojiOrder) => {
+    const ok = printThermalReceipt(order, storeConfig, paperWidth, staffName);
+    if (!ok) onToast('Tidak dapat membuka dialog cetak struk.');
+  };
+
+  const handlePrintKitchen = (order: KojiOrder, station: 'all' | 'bar' | 'kitchen' = 'all') => {
+    const ok = printKitchenTicket(order, storeConfig, products, paperWidth, station);
+    if (ok) {
+      onToast(`Mencetak tiket ${station === 'all' ? 'Bar/Dapur' : station} ${order.orderNumber}...`);
+    } else {
+      onToast('Tidak ada item untuk dicetak pada stasiun ini.');
+    }
+  };
 
   const handleCopyWhatsAppReceipt = async (order: KojiOrder) => {
     const lines = [
@@ -1715,8 +1742,15 @@ export function PosConsole({
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
+                      onClick={() => handlePrintKitchen(ord, 'all')}
+                      className="min-h-[36px] px-2.5 py-1.5 rounded-lg border border-[#EA580C]/40 bg-orange-50 text-[#C2410C] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Printer className="w-3 h-3" /> Tiket
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setReceiptOrder(ord)}
-                      className="px-2.5 py-1.5 rounded-lg border border-neutral-300 bg-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      className="min-h-[36px] px-2.5 py-1.5 rounded-lg border border-neutral-300 bg-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                     >
                       <Printer className="w-3 h-3" /> Struk
                     </button>
@@ -1832,8 +1866,15 @@ export function PosConsole({
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
+                    onClick={() => handlePrintKitchen(ord, 'all')}
+                    className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#EA580C]/40 bg-orange-50 text-[#C2410C] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Printer className="w-3 h-3" /> Tiket
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setReceiptOrder(ord)}
-                    className="px-2.5 py-1 rounded-lg border border-neutral-300 bg-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    className="min-h-[36px] px-2.5 py-1 rounded-lg border border-neutral-300 bg-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Printer className="w-3 h-3" /> Struk
                   </button>
@@ -1873,29 +1914,55 @@ export function PosConsole({
       {receiptOrder && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
           <div className="bg-white rounded-2xl border border-neutral-200 w-full max-w-sm overflow-hidden shadow-2xl">
-            <div className="no-print px-5 py-3 bg-[#F7F6F2] border-b border-neutral-200 flex items-center justify-between">
-              <span className="font-bold text-xs text-[#14261C]">Preview Struk POS</span>
-              <div className="flex items-center gap-2">
+            <div className="no-print px-4 py-3 bg-[#F7F6F2] border-b border-neutral-200 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-xs text-[#14261C]">Preview Struk Thermal</span>
+                <div className="flex items-center gap-1.5">
+                  <div className="inline-flex rounded-lg border border-neutral-300 bg-white p-0.5 text-[11px] font-mono">
+                    {(['58mm', '80mm'] as ThermalPaperWidth[]).map((w) => (
+                      <button
+                        key={w}
+                        type="button"
+                        onClick={() => handleSelectPaperWidth(w)}
+                        className={`px-2 py-1 rounded-md cursor-pointer font-semibold ${
+                          paperWidth === w ? 'bg-[#14261C] text-[#F7F6F2]' : 'text-neutral-600'
+                        }`}
+                      >
+                        {w}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setReceiptOrder(null)}
+                    aria-label="Tutup preview struk"
+                    className="p-1.5 rounded-lg hover:bg-neutral-200 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
                 <button
                   type="button"
                   onClick={() => void handleCopyWhatsAppReceipt(receiptOrder)}
-                  className="px-2.5 py-1.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                  className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-100 text-[#14261C] text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <Copy className="w-3.5 h-3.5" /> {waCopied ? 'Tersalin' : 'Salin WA'}
                 </button>
                 <button
                   type="button"
-                  onClick={() => window.print()}
-                  className="px-3 py-1.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                  onClick={() => handlePrintKitchen(receiptOrder, 'all')}
+                  className="min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
                 >
-                  <Printer className="w-3.5 h-3.5" /> Cetak
+                  <Printer className="w-3.5 h-3.5" /> Tiket
                 </button>
                 <button
                   type="button"
-                  onClick={() => setReceiptOrder(null)}
-                  className="p-1.5 rounded-lg hover:bg-neutral-200 cursor-pointer"
+                  onClick={() => handlePrintReceipt(receiptOrder)}
+                  className="min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#14261C] hover:bg-[#233D2B] text-[#F7F6F2] text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
                 >
-                  <X className="w-4 h-4" />
+                  <Printer className="w-3.5 h-3.5" /> Struk
                 </button>
               </div>
             </div>
@@ -2301,12 +2368,12 @@ export function PosConsole({
         );
       })()}
 
-      {/* Persistent floating Ticket Drawer Trigger (opens overlay, NEVER scrolls page) */}
-      <div className="fixed bottom-4 right-4 sm:right-6 z-40 pointer-events-none">
+      {/* Persistent floating Ticket Drawer Trigger (thumb-friendly full-width bar on mobile) */}
+      <div className="fixed bottom-3 inset-x-3 sm:left-auto sm:right-6 sm:bottom-4 z-40 pointer-events-none">
         <button
           type="button"
           onClick={() => setTicketDrawerOpen(true)}
-          className={`pointer-events-auto min-h-[50px] px-5 rounded-full shadow-2xl flex items-center gap-3 text-sm font-bold cursor-pointer border transition-all ${
+          className={`pointer-events-auto w-full sm:w-auto min-h-[52px] px-5 rounded-full shadow-2xl flex items-center justify-between sm:justify-center gap-3 text-sm font-bold cursor-pointer border transition-all ${
             posCart.length > 0
               ? 'bg-[#14261C] hover:bg-[#1E3A2B] text-[#F7F6F2] border-[#14261C]'
               : 'bg-white hover:bg-[#F7F6F2] text-[#14261C] border-[#14261C]/20'

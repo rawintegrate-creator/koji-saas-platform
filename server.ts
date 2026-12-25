@@ -510,8 +510,8 @@ async function startServer() {
       res.status(401).json({ error: 'Login staf diperlukan untuk mereset konfigurasi.' });
       return;
     }
-    if (caller.role !== 'owner' && caller.role !== 'manager') {
-      res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat mereset konfigurasi.' });
+    if (caller.role !== 'owner') {
+      res.status(403).json({ error: 'Hanya Owner yang dapat mereset konfigurasi CMS.' });
       return;
     }
     if (!staffAuth.verifyCsrfForCookieMutation(req)) {

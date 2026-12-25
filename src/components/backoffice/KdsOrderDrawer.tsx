@@ -16,6 +16,7 @@ import {
   Lock,
   MessageCircle,
   PackageCheck,
+  Printer,
   ReceiptText,
   Send,
   ShieldAlert,
@@ -25,11 +26,13 @@ import {
 } from 'lucide-react';
 import {
   KojiOrder,
+  KojiProduct,
   OrderInternalNote,
   OrderStatus,
   PaymentStatus,
   ProductRecipe,
   StaffRole,
+  StoreConfig,
   WarehouseItem,
   formatIDR,
   formatKojiDateTime,
@@ -37,6 +40,11 @@ import {
 } from '../../data/kojiOpsData';
 import { OperationType, db, handleFirestoreError } from '../../firebase';
 import { computeOrderCogs } from '../../utils/warehouseInventory';
+import {
+  loadThermalPaperWidth,
+  printKitchenTicket,
+  printThermalReceipt,
+} from '../../utils/thermalPrint';
 import { OrderChatPanel } from './OrderChatPanel';
 
 const CANCEL_PRESETS = [
@@ -56,6 +64,8 @@ interface KdsOrderDrawerProps {
   staffRole: StaffRole;
   recipes: ProductRecipe[];
   warehouseItems: WarehouseItem[];
+  products?: KojiProduct[];
+  storeConfig?: StoreConfig;
   canDeleteOrder?: boolean;
   onClose: () => void;
   onUpdateOrder: (
@@ -79,6 +89,8 @@ export const KdsOrderDrawer: React.FC<KdsOrderDrawerProps> = ({
   staffRole,
   recipes,
   warehouseItems,
+  products = [],
+  storeConfig,
   canDeleteOrder = false,
   onClose,
   onUpdateOrder,
@@ -504,6 +516,31 @@ export const KdsOrderDrawer: React.FC<KdsOrderDrawerProps> = ({
 
                 {/* Action Buttons */}
                 <div className="space-y-2.5 pt-1">
+                  {storeConfig && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          printKitchenTicket(order, storeConfig, products, loadThermalPaperWidth(), 'all')
+                        }
+                        className="min-h-[44px] px-3 rounded-xl border border-[#EA580C]/40 bg-orange-50 dark:bg-orange-950/40 text-[#C2410C] dark:text-orange-300 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Printer className="w-4 h-4" />
+                        Cetak Tiket
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          printThermalReceipt(order, storeConfig, loadThermalPaperWidth(), staffName)
+                        }
+                        className="min-h-[44px] px-3 rounded-xl border border-neutral-300 dark:border-white/15 bg-white dark:bg-[#1A2E23] text-[#14261C] dark:text-[#F7F6F2] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Printer className="w-4 h-4" />
+                        Cetak Struk
+                      </button>
+                    </div>
+                  )}
+
                   {order.paymentStatus !== 'paid' && order.status !== 'cancelled' && (
                     <button
                       type="button"

@@ -29,6 +29,7 @@ import {
   MonitorCheck,
   Moon,
   PackageCheck,
+  Printer,
   ReceiptText,
   Search,
   Sun,
@@ -50,6 +51,7 @@ import {
   getOrderPaymentExpiresAtMs,
 } from '../../data/kojiOpsData';
 import { db } from '../../firebase';
+import { loadThermalPaperWidth, printKitchenTicket } from '../../utils/thermalPrint';
 import { KdsDrawerTab } from './KdsOrderDrawer';
 
 type ViewMode = 'pipeline' | 'table';
@@ -169,6 +171,7 @@ interface KdsTicketCardProps {
   productCategoryMap: Map<string, ProductCategory>;
   busyOrderId: string | null;
   onOpenOrder: (order: KojiOrder, tab: KdsDrawerTab) => void;
+  onPrintTicket: (order: KojiOrder) => void;
   onAction: (
     order: KojiOrder,
     patch: { status?: OrderStatus; paymentStatus?: PaymentStatus; confirmToPos?: boolean }
@@ -189,6 +192,7 @@ const KdsTicketCardContent: React.FC<
   productCategoryMap,
   busyOrderId,
   onOpenOrder,
+  onPrintTicket,
   onAction,
   isOverlay = false,
   dragAttributes,
@@ -397,11 +401,21 @@ const KdsTicketCardContent: React.FC<
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() => onPrintTicket(order)}
+              className="min-h-[44px] px-2.5 py-2 rounded-lg border border-[#EA580C]/40 bg-orange-50 dark:bg-orange-950/35 text-[#C2410C] dark:text-orange-300 text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+              title="Cetak Tiket Bar/Dapur"
+            >
+              <Printer className="w-4 h-4 shrink-0" />
+              <span>Tiket</span>
+            </button>
+
             <button
               type="button"
               onClick={() => onOpenOrder(order, 'chat')}
-              className={`min-h-[44px] px-3 py-2 rounded-lg border text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
+              className={`min-h-[44px] px-2.5 py-2 rounded-lg border text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
                 unreadCount > 0
                   ? 'border-[#DC2626] bg-red-50 dark:bg-red-950/40 text-[#DC2626] dark:text-red-300'
                   : 'border-neutral-200 dark:border-[#2D4D3B] bg-neutral-50 dark:bg-[#1B3124]/80 text-neutral-700 dark:text-slate-200 hover:bg-neutral-100 dark:hover:bg-[#233E2E]'
@@ -419,7 +433,7 @@ const KdsTicketCardContent: React.FC<
             <button
               type="button"
               onClick={() => onOpenOrder(order, 'detail')}
-              className="min-h-[44px] px-3 py-2 rounded-lg border border-neutral-200 dark:border-[#2D4D3B] bg-neutral-50 dark:bg-[#1B3124]/80 text-neutral-700 dark:text-slate-200 hover:bg-neutral-100 dark:hover:bg-[#233E2E] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+              className="min-h-[44px] px-2.5 py-2 rounded-lg border border-neutral-200 dark:border-[#2D4D3B] bg-neutral-50 dark:bg-[#1B3124]/80 text-neutral-700 dark:text-slate-200 hover:bg-neutral-100 dark:hover:bg-[#233E2E] text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
             >
               <ReceiptText className="w-4 h-4 shrink-0" />
               <span>Detail</span>
@@ -469,6 +483,7 @@ interface DroppableKdsColumnProps {
   productCategoryMap: Map<string, ProductCategory>;
   busyOrderId: string | null;
   onOpenOrder: (order: KojiOrder, tab: KdsDrawerTab) => void;
+  onPrintTicket: (order: KojiOrder) => void;
   onAction: (
     order: KojiOrder,
     patch: { status?: OrderStatus; paymentStatus?: PaymentStatus; confirmToPos?: boolean }
@@ -488,6 +503,7 @@ const DroppableKdsColumn: React.FC<DroppableKdsColumnProps> = ({
   productCategoryMap,
   busyOrderId,
   onOpenOrder,
+  onPrintTicket,
   onAction,
 }) => {
   const { isOver, setNodeRef } = useDroppable({ id: status });
@@ -495,7 +511,7 @@ const DroppableKdsColumn: React.FC<DroppableKdsColumnProps> = ({
   return (
     <section
       ref={setNodeRef}
-      className={`rounded-xl border border-neutral-200 dark:border-[#243E2F] bg-neutral-100/80 dark:bg-[#14261C]/90 p-3 flex flex-col min-h-[460px] transition-colors ${
+      className={`rounded-xl border border-neutral-200 dark:border-[#243E2F] bg-neutral-100/80 dark:bg-[#14261C]/90 p-3 flex flex-col min-h-[300px] md:min-h-[460px] transition-colors ${
         isOver ? dropRing : ''
       }`}
     >
@@ -513,7 +529,7 @@ const DroppableKdsColumn: React.FC<DroppableKdsColumnProps> = ({
 
       <div className="flex-1 space-y-3">
         {orders.length === 0 ? (
-          <div className="h-44 rounded-lg border border-dashed border-neutral-300 dark:border-[#2D4D3B] flex flex-col items-center justify-center text-center px-4 text-xs text-neutral-500 dark:text-slate-400">
+          <div className="h-36 md:h-44 rounded-lg border border-dashed border-neutral-300 dark:border-[#2D4D3B] flex flex-col items-center justify-center text-center px-4 text-xs text-neutral-500 dark:text-slate-400">
             <Coffee className="w-5 h-5 mb-1.5 opacity-60" />
             <span>Belum ada antrian di tahap ini.</span>
           </div>
@@ -528,6 +544,7 @@ const DroppableKdsColumn: React.FC<DroppableKdsColumnProps> = ({
               productCategoryMap={productCategoryMap}
               busyOrderId={busyOrderId}
               onOpenOrder={onOpenOrder}
+              onPrintTicket={onPrintTicket}
               onAction={onAction}
             />
           ))
@@ -565,11 +582,16 @@ export const KdsOrdersBoard: React.FC<KdsOrdersBoardWithTableProps> = ({
     }
   });
   const [stationFilter, setStationFilter] = useState<StationFilter>('all');
+  const [mobileStage, setMobileStage] = useState<'all' | PipelineStatus>('all');
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyStatusFilter, setHistoryStatusFilter] = useState<HistoryStatusFilter>('all');
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
   const [activeDragId, setActiveDragId] = useState<string | null>(null);
+
+  const handlePrintTicket = (order: KojiOrder) => {
+    printKitchenTicket(order, storeConfig, products, loadThermalPaperWidth(), stationFilter);
+  };
 
   // Unread chat counts across active queue
   const [latestCustomerMsgsMap, setLatestCustomerMsgsMap] = useState<Record<string, number[]>>({});
@@ -979,25 +1001,56 @@ export const KdsOrdersBoard: React.FC<KdsOrdersBoardWithTableProps> = ({
             onDragEnd={handleDragEnd}
             onDragCancel={() => setActiveDragId(null)}
           >
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-              {PIPELINE_COLUMNS.map((col) => (
-                <DroppableKdsColumn
-                  key={col.status}
-                  status={col.status}
-                  title={col.title}
-                  subtitle={col.subtitle}
-                  accentText={col.accentText}
-                  dropRing={col.dropRing}
-                  orders={columnOrders[col.status]}
-                  nowMs={nowMs}
-                  unreadMap={unreadMap}
-                  stationFilter={stationFilter}
-                  productCategoryMap={productCategoryMap}
-                  busyOrderId={busyOrderId}
-                  onOpenOrder={onOpenOrder}
-                  onAction={handleCardAction}
-                />
+            {/* Mobile quick stage switcher (< md) so baristas don't scroll 3 stacked columns */}
+            <div className="md:hidden grid grid-cols-4 gap-1.5 mb-3">
+              {(
+                [
+                  { id: 'all', label: 'Semua', count: filteredPipelineOrders.length },
+                  { id: 'pending', label: 'Antri', count: columnOrders.pending.length },
+                  { id: 'preparing', label: 'Racik', count: columnOrders.preparing.length },
+                  { id: 'ready', label: 'Siap', count: columnOrders.ready.length },
+                ] as const
+              ).map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setMobileStage(st.id)}
+                  className={`min-h-[42px] px-2 rounded-lg text-[11px] font-bold flex flex-col items-center justify-center leading-tight border cursor-pointer transition-colors ${
+                    mobileStage === st.id
+                      ? 'bg-[#14261C] text-[#F7F6F2] border-[#14261C] dark:bg-emerald-600 dark:border-emerald-600'
+                      : 'bg-neutral-50 text-neutral-700 border-neutral-200 dark:bg-[#14261C] dark:text-slate-300 dark:border-[#243E2F]'
+                  }`}
+                >
+                  <span>{st.label}</span>
+                  <span className="font-mono text-[10px] tabular-nums opacity-80">{st.count}</span>
+                </button>
               ))}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+              {PIPELINE_COLUMNS.map((col) => {
+                const hiddenOnMobile = mobileStage !== 'all' && mobileStage !== col.status;
+                return (
+                  <div key={col.status} className={hiddenOnMobile ? 'hidden md:block' : 'block'}>
+                    <DroppableKdsColumn
+                      status={col.status}
+                      title={col.title}
+                      subtitle={col.subtitle}
+                      accentText={col.accentText}
+                      dropRing={col.dropRing}
+                      orders={columnOrders[col.status]}
+                      nowMs={nowMs}
+                      unreadMap={unreadMap}
+                      stationFilter={stationFilter}
+                      productCategoryMap={productCategoryMap}
+                      busyOrderId={busyOrderId}
+                      onOpenOrder={onOpenOrder}
+                      onPrintTicket={handlePrintTicket}
+                      onAction={handleCardAction}
+                    />
+                  </div>
+                );
+              })}
             </div>
 
             <DragOverlay dropAnimation={null}>
@@ -1011,6 +1064,7 @@ export const KdsOrdersBoard: React.FC<KdsOrdersBoardWithTableProps> = ({
                     productCategoryMap={productCategoryMap}
                     busyOrderId={null}
                     onOpenOrder={onOpenOrder}
+                    onPrintTicket={handlePrintTicket}
                     onAction={handleCardAction}
                     isOverlay
                   />

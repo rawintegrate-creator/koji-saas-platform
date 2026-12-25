@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Clock,
+  Download,
   LocateFixed,
   MapPin,
   RefreshCw,
@@ -37,6 +38,7 @@ import {
   uploadAttendancePhoto,
   verifyServerAttendance,
 } from '../../services/backofficeStoreService';
+import { exportCsvSafely, type ErpShiftSchedule } from '../../services/erpService';
 
 interface AttendanceTabProps {
   userUid: string;
@@ -46,6 +48,7 @@ interface AttendanceTabProps {
   isManagerOrOwner: boolean;
   storeConfig: StoreConfig;
   attendanceRecords: AttendanceRecord[];
+  shifts?: ErpShiftSchedule[];
   useServerOps?: boolean;
   resolveBearer?: () => Promise<string | null>;
   onRecordAdded?: (rec: AttendanceRecord) => void;
@@ -105,6 +108,7 @@ export function AttendanceTab({
   isManagerOrOwner,
   storeConfig,
   attendanceRecords,
+  shifts = [],
   useServerOps = true,
   resolveBearer,
   onRecordAdded,
@@ -132,6 +136,8 @@ export function AttendanceTab({
   const [submitting, setSubmitting] = useState(false);
 
   const [historyFilter, setHistoryFilter] = useState<'all' | 'today' | 'masuk' | 'pulang' | VerificationStatus>('all');
+  const [historyDateFilter, setHistoryDateFilter] = useState('');
+  const [historySearch, setHistorySearch] = useState('');
   const [previewRecord, setPreviewRecord] = useState<AttendanceRecord | null>(null);
   const [compareOpen, setCompareOpen] = useState(false);
   const [verifyNote, setVerifyNote] = useState('');
@@ -211,8 +217,46 @@ export function AttendanceTab({
     [requiredAreas, cleaningDrafts, activeSessionMap]
   );
 
+  const todayShiftStatus = useMemo(() => {
+    const todayShifts = shifts.filter((s) => s.dateKey === todayKey && s.shiftType !== 'off');
+    return todayShifts.map((s) => {
+      const sKey = s.staffName.trim().toLowerCase();
+      const recs = attendanceRecords.filter(
+        (r) => r.dateKey === todayKey && r.staffName.trim().toLowerCase() === sKey
+      );
+      const clockIns = recs.filter((r) => r.type === 'clock_in');
+      const clockOuts = recs.filter((r) => r.type === 'clock_out');
+      let state: 'belum' | 'tepat' | 'telat' | 'selesai' = 'belum';
+      if (clockIns.length > 0 && clockOuts.length > 0) {
+        state = 'selesai';
+      } else if (clockIns.length > 0) {
+        const [hh, mm] = String(s.startTime || '08:00').split(':').map(Number);
+        const startMin = (Number.isFinite(hh) ? hh : 8) * 60 + (Number.isFinite(mm) ? mm : 0);
+        const rawTs = clockIns[clockIns.length - 1].createdAt;
+        const ms =
+          typeof rawTs === 'number'
+            ? rawTs
+            : typeof rawTs === 'string'
+            ? Date.parse(rawTs)
+            : rawTs && typeof rawTs === 'object' && 'seconds' in (rawTs as Record<string, unknown>)
+            ? Number((rawTs as { seconds?: number }).seconds) * 1000
+            : NaN;
+        if (Number.isFinite(ms)) {
+          const dt = new Date(ms);
+          state = dt.getHours() * 60 + dt.getMinutes() > startMin + 10 ? 'telat' : 'tepat';
+        } else {
+          state = 'tepat';
+        }
+      }
+      return { shift: s, state };
+    });
+  }, [shifts, attendanceRecords, todayKey]);
+
   const filteredRecords = useMemo(() => {
+    const q = historySearch.trim().toLowerCase();
     return attendanceRecords.filter((r) => {
+      if (historyDateFilter && r.dateKey !== historyDateFilter) return false;
+      if (q && !r.staffName.toLowerCase().includes(q) && !String(r.staffRole || '').toLowerCase().includes(q)) return false;
       if (historyFilter === 'today') return r.dateKey === todayKey;
       if (historyFilter === 'masuk') return r.type === 'clock_in';
       if (historyFilter === 'pulang') return r.type === 'clock_out';
@@ -221,7 +265,7 @@ export function AttendanceTab({
       }
       return true;
     });
-  }, [attendanceRecords, historyFilter, todayKey]);
+  }, [attendanceRecords, historyFilter, historyDateFilter, historySearch, todayKey]);
 
   const stopCamera = () => {
     if (streamRef.current) {
@@ -613,6 +657,54 @@ export function AttendanceTab({
         </div>
       </div>
 
+      {/* Live Shift vs Attendance Status Strip */}
+      {todayShiftStatus.length > 0 && (
+        <div className="bg-white border border-neutral-200 rounded-2xl p-4 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="font-bold text-xs text-[#14261C] inline-flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 text-[#EA580C]" />
+              Jadwal vs Kehadiran Hari Ini ({todayShiftStatus.length} shift aktif)
+            </div>
+            <div className="flex flex-wrap gap-2 text-[11px] font-mono">
+              <span className="text-emerald-700 font-semibold">
+                Hadir: {todayShiftStatus.filter((x) => x.state === 'tepat' || x.state === 'selesai').length}
+              </span>
+              <span className="text-amber-700 font-semibold">
+                Terlambat: {todayShiftStatus.filter((x) => x.state === 'telat').length}
+              </span>
+              <span className="text-red-700 font-semibold">
+                Belum Masuk: {todayShiftStatus.filter((x) => x.state === 'belum').length}
+              </span>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            {todayShiftStatus.map(({ shift, state }) => {
+              const badge =
+                state === 'selesai'
+                  ? { label: 'Selesai Shift', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' }
+                  : state === 'tepat'
+                  ? { label: 'Hadir', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' }
+                  : state === 'telat'
+                  ? { label: 'Terlambat', cls: 'bg-amber-50 text-amber-800 border-amber-200' }
+                  : { label: 'Belum Absen', cls: 'bg-red-50 text-red-800 border-red-200' };
+              return (
+                <div key={shift.id} className="rounded-xl border border-neutral-200 bg-[#F7F6F2]/60 px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                  <div className="min-w-0">
+                    <div className="font-bold text-[#14261C] truncate">{shift.staffName}</div>
+                    <div className="text-[10px] font-mono text-neutral-500">
+                      {shift.shiftType.toUpperCase()} · {shift.startTime}–{shift.endTime}
+                    </div>
+                  </div>
+                  <span className={`shrink-0 px-2 py-0.5 rounded border text-[10px] font-semibold ${badge.cls}`}>
+                    {badge.label}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: Attendance + GPS + Selfie + Area Cleaning Proof Form */}
         <form
@@ -953,11 +1045,135 @@ export function AttendanceTab({
             </div>
           </div>
 
+          {(() => {
+            const todayWithPhotos = attendanceRecords.filter(
+              (r) => r.dateKey === todayKey && (r.cleaningPhotos || []).length > 0
+            );
+            const areasMap = new Map<
+              string,
+              {
+                label: string;
+                before?: { url: string; rec: AttendanceRecord };
+                after?: { url: string; rec: AttendanceRecord };
+              }
+            >();
+            for (const rec of todayWithPhotos) {
+              for (const cp of rec.cleaningPhotos || []) {
+                const isMasuk = cp.session === 'masuk' || (!cp.session && rec.type === 'clock_in');
+                const key = cp.areaId || cp.areaLabel;
+                const entry = areasMap.get(key) || { label: cp.areaLabel || key };
+                if (isMasuk && !entry.before) entry.before = { url: cp.photoUrl, rec };
+                if (!isMasuk && !entry.after) entry.after = { url: cp.photoUrl, rec };
+                areasMap.set(key, entry);
+              }
+            }
+            const comparisons = Array.from(areasMap.entries());
+            if (comparisons.length === 0) return null;
+            return (
+              <div className="bg-white border border-neutral-200 rounded-2xl overflow-hidden">
+                <div className="px-4 py-3 border-b border-neutral-200 flex items-center justify-between gap-2">
+                  <div className="font-bold text-sm text-[#14261C] inline-flex items-center gap-2">
+                    <Camera className="w-4 h-4 text-[#EA580C]" />
+                    Galeri Area Hari Ini (Masuk vs Pulang)
+                  </div>
+                  <span className="text-[11px] text-neutral-500">{comparisons.length} area</span>
+                </div>
+                <div className="p-3.5 space-y-3">
+                  {comparisons.map(([key, item]) => (
+                    <div key={key} className="space-y-1.5">
+                      <div className="text-xs font-semibold text-[#14261C]">{item.label}</div>
+                      <div className="grid grid-cols-2 gap-2">
+                        {([
+                          { title: 'Sesi Masuk (Opening)', slot: item.before },
+                          { title: 'Sesi Pulang (Closing)', slot: item.after },
+                        ] as const).map((col) => (
+                          <div key={col.title} className="rounded-xl border border-neutral-200 bg-[#F7F6F2]/60 overflow-hidden">
+                            <div className="px-2.5 py-1 text-[10px] font-medium text-neutral-600 flex items-center justify-between border-b border-neutral-200/80">
+                              <span>{col.title}</span>
+                              {col.slot && (
+                                <span className={col.slot.rec.verificationStatus === 'verified' ? 'text-emerald-700 font-semibold' : col.slot.rec.verificationStatus === 'redo' ? 'text-red-700 font-semibold' : 'text-amber-700 font-semibold'}>
+                                  {VERIFY_BADGE[col.slot.rec.verificationStatus || 'pending'].label}
+                                </span>
+                              )}
+                            </div>
+                            {col.slot ? (
+                              <button
+                                type="button"
+                                onClick={() => setPreviewRecord(col.slot!.rec)}
+                                className="block w-full aspect-[16/10] bg-neutral-900 overflow-hidden cursor-pointer"
+                              >
+                                <img
+                                  src={col.slot.url}
+                                  alt={`${item.label} ${col.title}`}
+                                  referrerPolicy="no-referrer"
+                                  className="w-full h-full object-cover hover:scale-[1.02] transition-transform"
+                                />
+                              </button>
+                            ) : (
+                              <div className="aspect-[16/10] flex items-center justify-center text-[11px] text-neutral-400">
+                                Belum dikirim
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
+
           <div className="bg-white border border-neutral-200 rounded-2xl overflow-hidden">
-            <div className="px-4 py-3 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-2">
-              <div className="font-bold text-sm text-[#14261C] inline-flex items-center gap-2">
-                <Clock className="w-4 h-4 text-[#EA580C]" />
-                Riwayat Absensi &amp; Bukti Foto ({filteredRecords.length})
+            <div className="px-4 py-3 border-b border-neutral-200 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-bold text-sm text-[#14261C] inline-flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-[#EA580C]" />
+                  Riwayat Absensi &amp; Bukti Foto ({filteredRecords.length})
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportCsvSafely(
+                      `absensi-${historyDateFilter || todayKey}.csv`,
+                      ['Tanggal', 'Nama', 'Role', 'Tipe', 'Jarak (m)', 'Dalam Radius', 'Status Verifikasi', 'Jumlah Foto', 'Catatan'],
+                      filteredRecords.map((r) => [
+                        r.dateKey,
+                        r.staffName,
+                        r.staffRole,
+                        r.type === 'clock_in' ? 'Masuk' : 'Pulang',
+                        r.distanceMeters ?? '',
+                        r.withinRadius ? 'Ya' : 'Tidak',
+                        r.verificationStatus || 'pending',
+                        (r.cleaningPhotos || []).length,
+                        r.notes || '',
+                      ])
+                    )
+                  }
+                  className="px-2.5 py-1 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Download className="w-3 h-3" /> CSV
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <input
+                  type="text"
+                  value={historySearch}
+                  onChange={(e) => setHistorySearch(e.target.value)}
+                  placeholder="Cari nama/role..."
+                  className="px-2.5 py-1 rounded-lg border border-neutral-200 text-[11px] w-36"
+                />
+                <input
+                  type="date"
+                  value={historyDateFilter}
+                  onChange={(e) => setHistoryDateFilter(e.target.value)}
+                  className="px-2 py-1 rounded-lg border border-neutral-200 text-[11px]"
+                />
+                {historyDateFilter && (
+                  <button type="button" onClick={() => setHistoryDateFilter('')} className="text-[11px] text-neutral-500 underline cursor-pointer">
+                    Reset
+                  </button>
+                )}
               </div>
               <div className="flex flex-wrap gap-1">
                 {([

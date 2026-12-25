@@ -245,6 +245,15 @@ export interface ErpAutomationConfig {
     pendingExpense: string;
     shiftReminder: string;
   };
+  alertRules: {
+    lowStock: boolean;
+    stockVariance: boolean;
+    missingClockIn: boolean;
+    missingClockOut: boolean;
+    missingChecklist: boolean;
+    pendingExpense: boolean;
+    shiftReminder: boolean;
+  };
   lastTestAt?: number;
   lastTestStatus?: 'ok' | 'failed';
   lastTestMessage?: string;
@@ -272,10 +281,45 @@ export interface ErpAuditLog {
   createdAt: number;
 }
 
+export interface ErpSpTemplate {
+  id: string;
+  level: 'SP1' | 'SP2' | 'SP3';
+  title: string;
+  subject: string;
+  body: string;
+  validDays: number;
+  updatedAt: number;
+}
+
+export interface ErpWarningLetter {
+  id: string;
+  letterNumber: string;
+  level: 'SP1' | 'SP2' | 'SP3';
+  staffId: string;
+  staffName: string;
+  staffRole: string;
+  staffPhone: string;
+  issuedDate: string; // YYYY-MM-DD
+  validUntil: string; // YYYY-MM-DD
+  reason: string;
+  subject: string;
+  body: string;
+  consequenceNote?: string;
+  status: 'draft' | 'sent' | 'acknowledged' | 'resolved';
+  sentVia?: 'wa_api' | 'manual_wa';
+  waSentAt?: number;
+  waLastDetail?: string;
+  issuedBy: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface ErpState {
   employeeProfiles: ErpEmployeeProfile[];
   shiftSchedules: ErpShiftSchedule[];
   payrollSlips: ErpPayrollSlip[];
+  warningLetters: ErpWarningLetter[];
+  spTemplates: ErpSpTemplate[];
   dailyStockChecks: ErpDailyStockCheck[];
   managementAudits: ErpManagementAudit[];
   centralWarehouseItems: ErpCentralWarehouseItem[];
@@ -309,14 +353,55 @@ const DEFAULT_AUTOMATION_CONFIG: ErpAutomationConfig = {
     pendingExpense: 'Persetujuan Pengeluaran: {{description}} senilai {{amount}} menunggu approval manajemen.',
     shiftReminder: 'Jadwal Shift: {{staffName}} dijadwalkan {{shift}} ({{time}}) pada {{date}}.',
   },
+  alertRules: {
+    lowStock: true,
+    stockVariance: true,
+    missingClockIn: true,
+    missingClockOut: true,
+    missingChecklist: true,
+    pendingExpense: true,
+    shiftReminder: true,
+  },
   updatedAt: Date.now(),
 };
+
+const DEFAULT_SP_TEMPLATES: ErpSpTemplate[] = [
+  {
+    id: 'tpl-sp1-default',
+    level: 'SP1',
+    title: 'Template Standar SP1 (Peringatan Pertama)',
+    subject: 'Surat Peringatan Pertama (SP1) — Pembinaan Disiplin Kerja',
+    body: `Dengan hormat,\n\nBerdasarkan catatan evaluasi operasional {{toko}}, manajemen menyampaikan Surat Peringatan Pertama (SP1) Nomor {{nomor}} kepada:\n- Nama: {{nama}}\n- Jabatan: {{role}}\n\nHal ini diberikan atas pelanggaran / ketidaksesuaian berikut:\n{{alasan}}\n\nSurat peringatan ini berlaku sejak {{tanggal}} hingga {{berlaku}} (60 hari kalender). Kami mengharapkan perbaikan sikap, kedisiplinan, dan pelaksanaan SOP kerja agar operasional berjalan baik.\n\nDemikian surat peringatan ini disampaikan untuk menjadi perhatian dan perbaikan bersama.`,
+    validDays: 60,
+    updatedAt: 0,
+  },
+  {
+    id: 'tpl-sp2-default',
+    level: 'SP2',
+    title: 'Template Standar SP2 (Peringatan Kedua)',
+    subject: 'Surat Peringatan Kedua (SP2) — Evaluasi Pelanggaran Berulang',
+    body: `Dengan hormat,\n\nMenindaklanjuti catatan pembinaan sebelumnya, manajemen {{toko}} menerbitkan Surat Peringatan Kedua (SP2) Nomor {{nomor}} kepada:\n- Nama: {{nama}}\n- Jabatan: {{role}}\n\nAlasan penerbitan SP2:\n{{alasan}}\n\nSurat peringatan ini berlaku sejak {{tanggal}} hingga {{berlaku}} (90 hari kalender). Apabila dalam masa berlaku kembali terjadi pelanggaran serupa atau pelanggaran SOP berat lainnya, manajemen akan meninjau penerbitan SP3.\n\nMohon segera berkoordinasi dengan Store Manager/Owner untuk rencana perbaikan.`,
+    validDays: 90,
+    updatedAt: 0,
+  },
+  {
+    id: 'tpl-sp3-default',
+    level: 'SP3',
+    title: 'Template Standar SP3 (Peringatan Terakhir)',
+    subject: 'Surat Peringatan Ketiga / Terakhir (SP3)',
+    body: `Dengan hormat,\n\nManajemen {{toko}} menerbitkan Surat Peringatan Ketiga / Terakhir (SP3) Nomor {{nomor}} kepada:\n- Nama: {{nama}}\n- Jabatan: {{role}}\n\nDasar penerbitan SP3:\n{{alasan}}\n\nSurat ini berlaku sejak {{tanggal}} hingga {{berlaku}} (90 hari kalender). Surat ini merupakan peringatan terakhir sebelum manajemen mengambil keputusan lanjutan sesuai perjanjian kerja dan ketentuan ketenagakerjaan yang berlaku.\n\nHarap segera melakukan pertemuan klarifikasi dengan manajemen.`,
+    validDays: 90,
+    updatedAt: 0,
+  },
+];
 
 function emptyErpState(): ErpState {
   return {
     employeeProfiles: [],
     shiftSchedules: [],
     payrollSlips: [],
+    warningLetters: [],
+    spTemplates: DEFAULT_SP_TEMPLATES.map((t) => ({ ...t })),
     dailyStockChecks: [],
     managementAudits: [],
     centralWarehouseItems: [],
@@ -352,6 +437,7 @@ function sanitizeAutomationConfigForClient(cfg: ErpAutomationConfig) {
     openingDeadlineTime: cfg.openingDeadlineTime,
     closingDeadlineTime: cfg.closingDeadlineTime,
     templates: cfg.templates,
+    alertRules: { ...DEFAULT_AUTOMATION_CONFIG.alertRules, ...(cfg.alertRules || {}) },
     lastTestAt: cfg.lastTestAt,
     lastTestStatus: cfg.lastTestStatus,
     lastTestMessage: cfg.lastTestMessage,
@@ -437,6 +523,11 @@ function normalizeErpState(raw: Partial<ErpState> | null): ErpState {
     employeeProfiles: Array.isArray(raw.employeeProfiles) ? raw.employeeProfiles : [],
     shiftSchedules: Array.isArray(raw.shiftSchedules) ? raw.shiftSchedules : [],
     payrollSlips: Array.isArray(raw.payrollSlips) ? raw.payrollSlips : [],
+    warningLetters: Array.isArray(raw.warningLetters) ? raw.warningLetters : [],
+    spTemplates:
+      Array.isArray(raw.spTemplates) && raw.spTemplates.length > 0
+        ? raw.spTemplates
+        : DEFAULT_SP_TEMPLATES.map((t) => ({ ...t })),
     dailyStockChecks: Array.isArray(raw.dailyStockChecks) ? raw.dailyStockChecks : [],
     managementAudits: Array.isArray(raw.managementAudits) ? raw.managementAudits : [],
     centralWarehouseItems: Array.isArray(raw.centralWarehouseItems) ? raw.centralWarehouseItems : [],
@@ -564,6 +655,12 @@ export function registerErpStoreRoutes(
         payrollSlips: canSeeFinance
           ? erp.payrollSlips
           : erp.payrollSlips.filter((s) => s.staffId === caller.account.id),
+        warningLetters: isManagerOrOwner(caller.role) || caller.role === 'admin'
+          ? erp.warningLetters
+          : erp.warningLetters.filter(
+              (w) => w.staffId === caller.account.id || w.staffName.toLowerCase() === callerLabel(caller).toLowerCase()
+            ),
+        spTemplates: isManagerOrOwner(caller.role) || caller.role === 'admin' ? erp.spTemplates : [],
         dailyStockChecks: erp.dailyStockChecks,
         managementAudits: isManagerOrOwner(caller.role) ? erp.managementAudits : [],
         centralWarehouseItems: isWarehouseRole(caller.role) ? erp.centralWarehouseItems : erp.centralWarehouseItems.map((i) => ({ ...i, unitCost: 0 })),
@@ -572,11 +669,11 @@ export function registerErpStoreRoutes(
         purchaseOrders: isWarehouseRole(caller.role) ? erp.purchaseOrders : [],
         cashbookEntries: canSeeFinance ? erp.cashbookEntries : [],
         cashBalance: canSeeFinance ? cashBalance : 0,
-        automationConfig: isManagerOrOwner(caller.role)
+        automationConfig: caller.role === 'owner'
           ? sanitizeAutomationConfigForClient(erp.automationConfig)
           : null,
-        automationLogs: isManagerOrOwner(caller.role) ? erp.automationLogs.slice(0, 100) : [],
-        auditLogs: isManagerOrOwner(caller.role) ? erp.auditLogs.slice(0, 200) : [],
+        automationLogs: caller.role === 'owner' ? erp.automationLogs.slice(0, 100) : [],
+        auditLogs: caller.role === 'owner' ? erp.auditLogs.slice(0, 200) : [],
         updatedAt: erp.updatedAt,
       },
     });
@@ -671,6 +768,74 @@ export function registerErpStoreRoutes(
     pushAudit(state, caller, 'SHIFT_CREATED', 'shift', rec.id, `Jadwal ${rec.staffName} ${rec.shiftType} (${rec.dateKey})`);
     await writeErp(state);
     res.status(201).json({ shift: rec });
+  });
+
+  app.patch('/api/erp/shifts/:id', async (req: Request, res: Response) => {
+    if (!verifyStaffCsrf(req)) {
+      res.status(403).json({ error: 'Permintaan tidak valid.' });
+      return;
+    }
+    const caller = await resolveStaffCaller(req);
+    if (!caller) {
+      res.status(401).json({ error: 'Login diperlukan.' });
+      return;
+    }
+    if (!isManagerOrOwner(caller.role)) {
+      res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat mengubah jadwal shift.' });
+      return;
+    }
+    const id = String(req.params.id || '');
+    const state = await readErp();
+    const idx = state.shiftSchedules.findIndex((s) => s.id === id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Jadwal shift tidak ditemukan.' });
+      return;
+    }
+    const cur = state.shiftSchedules[idx];
+    const body = req.body || {};
+    const shiftType = ['opening', 'mid', 'closing', 'off'].includes(String(body.shiftType))
+      ? (String(body.shiftType) as ErpShiftSchedule['shiftType'])
+      : cur.shiftType;
+    const updated: ErpShiftSchedule = {
+      ...cur,
+      staffName: body.staffName !== undefined ? String(body.staffName).trim().slice(0, 80) || cur.staffName : cur.staffName,
+      role: body.role !== undefined ? String(body.role).slice(0, 30) : cur.role,
+      dateKey: body.dateKey !== undefined ? String(body.dateKey).slice(0, 16) : cur.dateKey,
+      shiftType,
+      startTime: body.startTime !== undefined ? String(body.startTime).slice(0, 8) : cur.startTime,
+      endTime: body.endTime !== undefined ? String(body.endTime).slice(0, 8) : cur.endTime,
+    };
+    state.shiftSchedules[idx] = updated;
+    pushAudit(state, caller, 'SHIFT_UPDATED', 'shift', id, `Ubah jadwal ${updated.staffName} ${updated.shiftType} (${updated.dateKey})`);
+    await writeErp(state);
+    res.json({ shift: updated });
+  });
+
+  app.delete('/api/erp/shifts/:id', async (req: Request, res: Response) => {
+    if (!verifyStaffCsrf(req)) {
+      res.status(403).json({ error: 'Permintaan tidak valid.' });
+      return;
+    }
+    const caller = await resolveStaffCaller(req);
+    if (!caller) {
+      res.status(401).json({ error: 'Login diperlukan.' });
+      return;
+    }
+    if (!isManagerOrOwner(caller.role)) {
+      res.status(403).json({ error: 'Hanya Owner atau Manager yang dapat menghapus jadwal shift.' });
+      return;
+    }
+    const id = String(req.params.id || '');
+    const state = await readErp();
+    const cur = state.shiftSchedules.find((s) => s.id === id);
+    if (!cur) {
+      res.status(404).json({ error: 'Jadwal shift tidak ditemukan.' });
+      return;
+    }
+    state.shiftSchedules = state.shiftSchedules.filter((s) => s.id !== id);
+    pushAudit(state, caller, 'SHIFT_DELETED', 'shift', id, `Hapus jadwal ${cur.staffName} (${cur.dateKey})`);
+    await writeErp(state);
+    res.json({ ok: true, id });
   });
 
   app.post('/api/erp/shifts/:id/request-swap', async (req: Request, res: Response) => {
@@ -891,6 +1056,32 @@ export function registerErpStoreRoutes(
     pushAudit(state, caller, 'PAYROLL_PAID', 'payroll', slip.id, `Bayar gaji ${slip.staffName} ${formatRupiah(slip.netSalary)} → Cashbook ${cbEntry.id}`);
     await writeErp(state);
     res.json({ slip: state.payrollSlips[idx], cashbookEntry: cbEntry });
+  });
+
+  app.delete('/api/erp/payroll/:id', async (req: Request, res: Response) => {
+    if (!verifyStaffCsrf(req)) {
+      res.status(403).json({ error: 'Permintaan tidak valid.' });
+      return;
+    }
+    const caller = await resolveStaffCaller(req);
+    if (!caller || !isManagerOrOwner(caller.role)) {
+      res.status(caller ? 403 : 401).json({ error: 'Hanya Owner atau Manager yang dapat menghapus draft slip gaji.' });
+      return;
+    }
+    const state = await readErp();
+    const cur = state.payrollSlips.find((s) => s.id === req.params.id);
+    if (!cur) {
+      res.status(404).json({ error: 'Slip gaji tidak ditemukan.' });
+      return;
+    }
+    if (cur.status !== 'draft') {
+      res.status(409).json({ error: 'Hanya slip gaji berstatus draft yang dapat dihapus.' });
+      return;
+    }
+    state.payrollSlips = state.payrollSlips.filter((s) => s.id !== req.params.id);
+    pushAudit(state, caller, 'PAYROLL_DRAFT_DELETED', 'payroll', cur.id, `Hapus draft slip gaji ${cur.staffName} (${cur.periodKey})`);
+    await writeErp(state);
+    res.json({ ok: true, id: cur.id });
   });
 
   // ==================== 5. DAILY STOCK CHECK (WEIGHING + PHOTO) ====================
@@ -1577,8 +1768,8 @@ export function registerErpStoreRoutes(
       return;
     }
     const caller = await resolveStaffCaller(req);
-    if (!caller || !isManagerOrOwner(caller.role)) {
-      res.status(caller ? 403 : 401).json({ error: 'Hanya Owner/Manager yang dapat mengatur otomasi notifikasi.' });
+    if (!caller || caller.role !== 'owner') {
+      res.status(caller ? 403 : 401).json({ error: 'Hanya Owner yang dapat mengatur otomasi notifikasi.' });
       return;
     }
     const body = req.body || {};
@@ -1612,6 +1803,21 @@ export function registerErpStoreRoutes(
         ...cur.templates,
         ...(body.templates && typeof body.templates === 'object' ? body.templates : {}),
       },
+      alertRules: {
+        ...DEFAULT_AUTOMATION_CONFIG.alertRules,
+        ...(cur.alertRules || {}),
+        ...(body.alertRules && typeof body.alertRules === 'object'
+          ? {
+              ...(body.alertRules.lowStock !== undefined ? { lowStock: Boolean(body.alertRules.lowStock) } : {}),
+              ...(body.alertRules.stockVariance !== undefined ? { stockVariance: Boolean(body.alertRules.stockVariance) } : {}),
+              ...(body.alertRules.missingClockIn !== undefined ? { missingClockIn: Boolean(body.alertRules.missingClockIn) } : {}),
+              ...(body.alertRules.missingClockOut !== undefined ? { missingClockOut: Boolean(body.alertRules.missingClockOut) } : {}),
+              ...(body.alertRules.missingChecklist !== undefined ? { missingChecklist: Boolean(body.alertRules.missingChecklist) } : {}),
+              ...(body.alertRules.pendingExpense !== undefined ? { pendingExpense: Boolean(body.alertRules.pendingExpense) } : {}),
+              ...(body.alertRules.shiftReminder !== undefined ? { shiftReminder: Boolean(body.alertRules.shiftReminder) } : {}),
+            }
+          : {}),
+      },
       updatedAt: Date.now(),
     };
     pushAudit(state, caller, 'AUTOMATION_CONFIG_UPDATED', 'automation', 'config', 'Update konfigurasi & template WhatsApp/Telegram');
@@ -1625,8 +1831,8 @@ export function registerErpStoreRoutes(
       return;
     }
     const caller = await resolveStaffCaller(req);
-    if (!caller || !isManagerOrOwner(caller.role)) {
-      res.status(caller ? 403 : 401).json({ error: 'Hanya Owner/Manager yang dapat menguji integrasi notifikasi.' });
+    if (!caller || caller.role !== 'owner') {
+      res.status(caller ? 403 : 401).json({ error: 'Hanya Owner yang dapat menguji integrasi notifikasi.' });
       return;
     }
     const channel: 'telegram' | 'whatsapp' = req.body?.channel === 'whatsapp' ? 'whatsapp' : 'telegram';
@@ -1676,25 +1882,38 @@ export function registerErpStoreRoutes(
     const bo = await readJsonSafe<Record<string, unknown>>(backofficeFilePath, {});
     const whItems = Array.isArray(bo.warehouseItems) ? (bo.warehouseItems as Array<Record<string, unknown>>) : [];
     const attRecs = Array.isArray(bo.attendanceRecords) ? (bo.attendanceRecords as Array<Record<string, unknown>>) : [];
+    const checkSubs = Array.isArray(bo.jobdeskSubmissions) ? (bo.jobdeskSubmissions as Array<Record<string, unknown>>) : [];
+    const rules = { ...DEFAULT_AUTOMATION_CONFIG.alertRules, ...(state.automationConfig.alertRules || {}) };
 
     const alerts: string[] = [];
-    for (const w of whItems) {
-      const stk = Number(w.stock ?? w.currentStock ?? 0);
-      const min = Number(w.minStock ?? 0);
-      if (min > 0 && stk <= min) {
-        alerts.push(`Stok minimum: ${String(w.name || w.id)} (${stk} / min ${min} ${String(w.unit || '')})`);
+    if (rules.lowStock) {
+      for (const w of whItems) {
+        const stk = Number(w.stock ?? w.currentStock ?? 0);
+        const min = Number(w.minStock ?? 0);
+        if (min > 0 && stk <= min) {
+          alerts.push(`Stok minimum: ${String(w.name || w.id)} (${stk} / min ${min} ${String(w.unit || '')})`);
+        }
       }
     }
     const todayIn = attRecs.filter((a) => String(a.dateKey) === today && a.type === 'clock_in');
     const todayOut = attRecs.filter((a) => String(a.dateKey) === today && a.type === 'clock_out');
-    if (todayIn.length === 0) alerts.push(`Belum ada absen masuk tercatat hari ini (${today}).`);
-    if (todayIn.length > 0 && todayOut.length === 0) alerts.push(`Pengingat closing: ${todayIn.length} staf masuk, belum ada absen pulang.`);
+    if (rules.missingClockIn && todayIn.length === 0) alerts.push(`Belum ada absen masuk tercatat hari ini (${today}).`);
+    if (rules.missingClockOut && todayIn.length > 0 && todayOut.length === 0) alerts.push(`Pengingat closing: ${todayIn.length} staf masuk, belum ada absen pulang.`);
 
-    const pendingExpenses = state.cashbookEntries.filter((e) => e.approvalStatus === 'pending');
-    if (pendingExpenses.length > 0) alerts.push(`${pendingExpenses.length} pengeluaran kas menunggu persetujuan.`);
+    if (rules.missingChecklist) {
+      const hasOpenCheck = checkSubs.some((c) => String(c.dateKey) === today && c.shiftType === 'opening');
+      if (!hasOpenCheck) alerts.push(`Checklist jobdesk opening hari ini (${today}) belum dikirim.`);
+    }
 
-    const pendingAudits = state.managementAudits.filter((a) => a.status === 'pending_review');
-    if (pendingAudits.length > 0) alerts.push(`${pendingAudits.length} hasil audit stok menunggu review manajemen.`);
+    if (rules.pendingExpense) {
+      const pendingExpenses = state.cashbookEntries.filter((e) => e.approvalStatus === 'pending');
+      if (pendingExpenses.length > 0) alerts.push(`${pendingExpenses.length} pengeluaran kas menunggu persetujuan.`);
+    }
+
+    if (rules.stockVariance) {
+      const pendingAudits = state.managementAudits.filter((a) => a.status === 'pending_review');
+      if (pendingAudits.length > 0) alerts.push(`${pendingAudits.length} hasil audit stok menunggu review manajemen.`);
+    }
 
     const summaryMsg =
       alerts.length > 0
@@ -1766,5 +1985,667 @@ export function registerErpStoreRoutes(
       pendingPoCount: state.purchaseOrders.filter((p) => p.status === 'requested').length,
       pendingSwapCount: state.shiftSchedules.filter((s) => s.swapStatus === 'pending').length,
     });
+  });
+
+  // ==================== 13. OWNER-ONLY ONE-CLICK DEMO SEED & CLEAR ====================
+  app.post('/api/erp/demo/seed', async (req: Request, res: Response) => {
+    if (!verifyStaffCsrf(req)) {
+      res.status(403).json({ error: 'Permintaan tidak valid.' });
+      return;
+    }
+    const caller = await resolveStaffCaller(req);
+    if (!caller || caller.role !== 'owner') {
+      res.status(caller ? 403 : 401).json({ error: 'Hanya Owner yang dapat memuat data demo.' });
+      return;
+    }
+
+    const now = Date.now();
+    const d = new Date(now);
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const tomorrowDate = new Date(now + 86400000);
+    const tomorrow = `${tomorrowDate.getFullYear()}-${String(tomorrowDate.getMonth() + 1).padStart(2, '0')}-${String(tomorrowDate.getDate()).padStart(2, '0')}`;
+    const periodKey = today.slice(0, 7);
+
+    const erp = await readErp();
+    const hasDemo = (arr: Array<{ id: string }>, id: string) => arr.some((x) => x.id === id);
+
+    // Suppliers
+    const demoSuppliers: ErpSupplier[] = [
+      { id: 'demo-sup-roastery', name: 'Rasa Nusantara Roastery', contactName: 'Bapak Hendra', phone: '6281234560101', email: 'order@rasanusantara.example', address: 'Bandung Selatan', paymentTerms: 'NET 14', rating: 4.8, catalog: [{ itemName: 'House Blend Espresso', unit: 'gr', unitPrice: 240 }], notes: 'Pengiriman setiap Selasa & Jumat', active: true, createdAt: now - 86400000 * 14, updatedAt: now },
+      { id: 'demo-sup-dairy', name: 'Segar Dairy Farm', contactName: 'Ibu Sari', phone: '6281234560202', email: 'halo@segardairy.example', address: 'Lembang, Bandung', paymentTerms: 'COD', rating: 4.7, catalog: [{ itemName: 'Fresh Milk Pasteurized', unit: 'ml', unitPrice: 22 }], notes: 'Minimum order 12 liter', active: true, createdAt: now - 86400000 * 12, updatedAt: now },
+      { id: 'demo-sup-pack', name: 'Kemas Kita Supply', contactName: 'Riko', phone: '6281234560303', email: 'cs@kemaskita.example', address: 'Jakarta Timur', paymentTerms: 'NET 7', rating: 4.5, catalog: [{ itemName: 'Cup Iced 12oz + Lid', unit: 'pcs', unitPrice: 950 }], notes: 'Cup, lid, paper bag custom logo', active: true, createdAt: now - 86400000 * 10, updatedAt: now },
+    ];
+    for (const sup of demoSuppliers) if (!hasDemo(erp.suppliers, sup.id)) erp.suppliers.push(sup);
+
+    // Central Warehouse
+    const demoCentral: ErpCentralWarehouseItem[] = [
+      { id: 'demo-cw-beans', sku: 'CW-BN-01', name: 'House Blend Koji Espresso', category: 'Coffee Beans', unit: 'gr', stock: 8000, minStock: 3000, unitCost: 240, updatedAt: now },
+      { id: 'demo-cw-matcha', sku: 'CW-MT-01', name: 'Uji Matcha Ceremonial', category: 'Tea & Matcha', unit: 'gr', stock: 650, minStock: 400, unitCost: 1100, updatedAt: now },
+    ];
+    for (const cw of demoCentral) if (!hasDemo(erp.centralWarehouseItems, cw.id)) erp.centralWarehouseItems.push(cw);
+
+    // Purchase Orders
+    const demoPOs: ErpPurchaseOrder[] = [
+      {
+        id: 'demo-po-1',
+        poNumber: 'PO-DEMO-001',
+        supplierId: 'demo-sup-dairy',
+        supplierName: 'Segar Dairy Farm',
+        items: [{ itemId: 'demo-wh-milk', itemName: 'Fresh Milk Pasteurized', unit: 'ml', qty: 12000, unitPrice: 22, subtotal: 264000 }],
+        totalAmount: 264000,
+        status: 'approved',
+        requestedBy: 'Manager Raka',
+        approvedBy: 'Owner Koji',
+        note: 'Restock susu harian prioritas',
+        createdAt: now - 86400000 * 2,
+        updatedAt: now - 86400000,
+      },
+      {
+        id: 'demo-po-2',
+        poNumber: 'PO-DEMO-002',
+        supplierId: 'demo-sup-roastery',
+        supplierName: 'Rasa Nusantara Roastery',
+        items: [{ itemId: 'demo-wh-beans', itemName: 'House Blend Espresso', unit: 'gr', qty: 3000, unitPrice: 240, subtotal: 720000 }],
+        totalAmount: 720000,
+        status: 'requested',
+        requestedBy: 'Barista Dimas',
+        note: 'Persiapan akhir pekan',
+        createdAt: now - 3600000 * 6,
+        updatedAt: now - 3600000 * 6,
+      },
+    ];
+    for (const po of demoPOs) if (!hasDemo(erp.purchaseOrders, po.id)) erp.purchaseOrders.unshift(po);
+
+    // Daily Stock Check + Management Audit
+    const demoChecks: ErpDailyStockCheck[] = [
+      {
+        id: 'demo-sc-open',
+        dateKey: today,
+        session: 'opening',
+        branchId: 'main',
+        staffId: 'demo-emp-barista',
+        staffName: 'Dimas Pratama',
+        staffRole: 'barista',
+        items: [
+          { itemId: 'demo-wh-beans', itemName: 'House Blend Espresso', unit: 'gr', systemQty: 1850, actualWeight: 1710, wasteQty: 40, transferQty: 0, variance: -140, photoUrl: '', note: 'Kalibrasi dial-in pagi 40gr' },
+          { itemId: 'demo-wh-milk', itemName: 'Fresh Milk Pasteurized', unit: 'ml', systemQty: 2500, actualWeight: 2400, wasteQty: 100, transferQty: 0, variance: -100, photoUrl: '', note: 'Steaming test' },
+        ],
+        notes: 'Kalibrasi espresso opening selesai.',
+        status: 'submitted',
+        createdAt: now - 3600000 * 4,
+      },
+    ];
+    for (const sc of demoChecks) if (!hasDemo(erp.dailyStockChecks, sc.id)) erp.dailyStockChecks.unshift(sc);
+
+    if (!hasDemo(erp.managementAudits, 'demo-audit-1')) {
+      erp.managementAudits.unshift({
+        id: 'demo-audit-1',
+        dateKey: today,
+        session: 'opening',
+        branchId: 'main',
+        stockCheckId: 'demo-sc-open',
+        auditorId: caller.account.id,
+        auditorName: caller.account.name || 'Owner',
+        items: [
+          { itemId: 'demo-wh-beans', itemName: 'House Blend Espresso', unit: 'gr', systemQty: 1850, teamReportedQty: 1710, blindActualQty: 1690, varianceVsSystem: -160, varianceVsTeam: -20, unitCost: 240, varianceCost: -38400 },
+        ],
+        totalVarianceCost: -38400,
+        notes: 'Selisih beans perlu dikonfirmasi ke tim bar.',
+        status: 'pending_review',
+        appliedToInventory: false,
+        createdAt: now - 3600000 * 2,
+      });
+    }
+
+    // Employee Profiles & Weekly Shifts
+    const demoProfiles: ErpEmployeeProfile[] = [
+      { staffId: 'demo-emp-barista', name: 'Dimas Pratama', email: 'dimas.demo@kojispace.local', phone: '081200000101', role: 'barista', division: 'Bar & Coffee', employmentStatus: 'tetap', joinDate: '2026-01-10', baseSalary: 3200000, allowance: 400000, overtimeHourlyRate: 28000, bankName: 'BCA', bankAccount: '123000111', notes: 'Data demo', updatedAt: now },
+      { staffId: 'demo-emp-kasir', name: 'Nadia Putri', email: 'nadia.demo@kojispace.local', phone: '081200000102', role: 'kasir', division: 'Frontliner', employmentStatus: 'tetap', joinDate: '2026-02-01', baseSalary: 3000000, allowance: 350000, overtimeHourlyRate: 25000, bankName: 'Mandiri', bankAccount: '123000222', notes: 'Data demo', updatedAt: now },
+      { staffId: 'demo-emp-runner', name: 'Arif Santoso', email: 'arif.demo@kojispace.local', phone: '081200000103', role: 'runner', division: 'Kitchen & Floor', employmentStatus: 'kontrak', joinDate: '2026-03-15', baseSalary: 2700000, allowance: 300000, overtimeHourlyRate: 22000, bankName: 'BRI', bankAccount: '123000333', notes: 'Data demo', updatedAt: now },
+    ];
+    for (const pr of demoProfiles) {
+      if (!erp.employeeProfiles.some((x) => x.staffId === pr.staffId)) erp.employeeProfiles.push(pr);
+    }
+
+    const createdBy = callerLabel(caller);
+    const demoShifts: ErpShiftSchedule[] = [
+      { id: 'demo-sh-1', staffId: 'demo-emp-barista', staffName: 'Dimas Pratama', role: 'barista', branchId: 'main', dateKey: today, shiftType: 'opening', startTime: '08:00', endTime: '16:00', status: 'scheduled', createdBy, createdAt: now },
+      { id: 'demo-sh-2', staffId: 'demo-emp-kasir', staffName: 'Nadia Putri', role: 'kasir', branchId: 'main', dateKey: today, shiftType: 'opening', startTime: '08:00', endTime: '16:00', status: 'swap_requested', swapStatus: 'pending', swapTargetStaffName: 'Arif Santoso', swapReason: 'Keperluan kampus pagi', createdBy, createdAt: now },
+      { id: 'demo-sh-3', staffId: 'demo-emp-runner', staffName: 'Arif Santoso', role: 'runner', branchId: 'main', dateKey: today, shiftType: 'closing', startTime: '14:00', endTime: '22:00', status: 'scheduled', createdBy, createdAt: now },
+      { id: 'demo-sh-4', staffId: 'demo-emp-barista', staffName: 'Dimas Pratama', role: 'barista', branchId: 'main', dateKey: tomorrow, shiftType: 'mid', startTime: '11:00', endTime: '19:00', status: 'scheduled', createdBy, createdAt: now },
+      { id: 'demo-sh-5', staffId: 'demo-emp-kasir', staffName: 'Nadia Putri', role: 'kasir', branchId: 'main', dateKey: tomorrow, shiftType: 'closing', startTime: '14:00', endTime: '22:00', status: 'scheduled', createdBy, createdAt: now },
+    ];
+    for (const sh of demoShifts) if (!hasDemo(erp.shiftSchedules, sh.id)) erp.shiftSchedules.push(sh);
+
+    // Payroll Drafts
+    const demoSlips: ErpPayrollSlip[] = [
+      {
+        id: 'demo-pay-1',
+        periodKey,
+        staffId: 'demo-emp-barista',
+        staffName: 'Dimas Pratama',
+        role: 'barista',
+        attendanceDays: 22,
+        lateCount: 1,
+        absentCount: 0,
+        disciplineScore: 92,
+        baseSalary: 3200000,
+        allowance: 400000,
+        overtimeHours: 4,
+        overtimePay: 112000,
+        deductionAmount: 0,
+        deductionReason: '',
+        netSalary: 3712000,
+        status: 'draft',
+        createdAt: now - 3600000 * 12,
+      },
+      {
+        id: 'demo-pay-2',
+        periodKey,
+        staffId: 'demo-emp-kasir',
+        staffName: 'Nadia Putri',
+        role: 'kasir',
+        attendanceDays: 23,
+        lateCount: 0,
+        absentCount: 0,
+        disciplineScore: 98,
+        baseSalary: 3000000,
+        allowance: 350000,
+        overtimeHours: 2,
+        overtimePay: 50000,
+        deductionAmount: 0,
+        deductionReason: '',
+        netSalary: 3400000,
+        status: 'approved',
+        approvedBy: 'Owner Koji',
+        approvedAt: now - 3600000 * 5,
+        createdAt: now - 86400000,
+      },
+    ];
+    for (const sl of demoSlips) if (!hasDemo(erp.payrollSlips, sl.id)) erp.payrollSlips.unshift(sl);
+
+    // Cashbook Entries
+    const demoCash: ErpCashbookEntry[] = [
+      { id: 'demo-cb-1', dateKey: today, type: 'in', category: 'sales_income', amount: 1850000, description: 'Rekap Penjualan Shift Pagi (Demo)', approvalStatus: 'approved', createdBy: 'Nadia Putri', approvedBy: 'Owner Koji', createdAt: now - 3600000 * 5 },
+      { id: 'demo-cb-2', dateKey: today, type: 'out', category: 'operational_expense', amount: 95000, description: 'Es batu kristal & galon air isi ulang (Demo)', approvalStatus: 'pending', createdBy: 'Dimas Pratama', createdAt: now - 3600000 * 1 },
+      { id: 'demo-cb-3', dateKey: today, type: 'out', category: 'inventory_purchase', amount: 264000, description: 'DP Fresh Milk Segar Dairy (Demo)', approvalStatus: 'approved', createdBy: 'Manager Raka', approvedBy: 'Owner Koji', createdAt: now - 86400000 },
+    ];
+    for (const cb of demoCash) if (!hasDemo(erp.cashbookEntries, cb.id)) erp.cashbookEntries.unshift(cb);
+
+    pushAudit(erp, caller, 'DEMO_SEEDED', 'system', 'demo', 'Memuat paket data demo operasional lengkap');
+    await writeErp(erp);
+
+    // Backoffice Warehouse Items, Attendance (with safe SVG placeholder photos), Checklists
+    const bo = await readJsonSafe<Record<string, unknown>>(backofficeFilePath, {});
+    const whArr = Array.isArray(bo.warehouseItems) ? [...(bo.warehouseItems as Array<Record<string, unknown>>)] : [];
+    const makeSvgPhoto = (label: string, accent: string) =>
+      `data:image/svg+xml;utf8,${encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400"><rect width="640" height="400" fill="#14261C"/><rect x="20" y="20" width="600" height="360" rx="18" fill="#1f3829" stroke="${accent}" stroke-width="4"/><text x="320" y="185" fill="#F7F6F2" font-family="sans-serif" font-size="28" font-weight="700" text-anchor="middle">${label}</text><text x="320" y="225" fill="${accent}" font-family="monospace" font-size="16" text-anchor="middle">KOJI SPACE · DEMO ${today}</text></svg>`
+      )}`;
+
+    const demoWhItems = [
+      { id: 'demo-wh-beans', sku: 'BN-001', name: 'House Blend Espresso', category: 'Coffee Beans', unit: 'gr', currentStock: 1710, minStock: 1000, costPerUnit: 240, supplier: 'Rasa Nusantara Roastery' },
+      { id: 'demo-wh-milk', sku: 'ML-001', name: 'Fresh Milk Pasteurized', category: 'Dairy & Susu', unit: 'ml', currentStock: 1800, minStock: 3000, costPerUnit: 22, supplier: 'Segar Dairy Farm' },
+      { id: 'demo-wh-matcha', sku: 'MT-001', name: 'Uji Matcha Grade A', category: 'Tea & Matcha', unit: 'gr', currentStock: 120, minStock: 250, costPerUnit: 1100, supplier: 'Rasa Nusantara Roastery' },
+      { id: 'demo-wh-cup', sku: 'PK-001', name: 'Cup Iced 12oz + Lid', category: 'Packaging', unit: 'pcs', currentStock: 420, minStock: 150, costPerUnit: 950, supplier: 'Kemas Kita Supply' },
+      { id: 'demo-wh-syrup', sku: 'SY-001', name: 'Sirup Aren Organik', category: 'Syrup', unit: 'ml', currentStock: 1500, minStock: 500, costPerUnit: 85, supplier: 'Rasa Nusantara Roastery' },
+    ];
+    for (const w of demoWhItems) {
+      if (!whArr.some((x) => String(x.id) === w.id)) whArr.push(w);
+    }
+
+    const attArr = Array.isArray(bo.attendanceRecords) ? [...(bo.attendanceRecords as Array<Record<string, unknown>>)] : [];
+    const demoAtt = [
+      {
+        id: 'demo-att-in-1',
+        staffUid: 'demo-emp-barista',
+        staffEmail: 'dimas.demo@kojispace.local',
+        staffName: 'Dimas Pratama',
+        staffRole: 'barista',
+        type: 'clock_in',
+        lat: -7.9432,
+        lng: 112.6171,
+        withinRadius: true,
+        distanceMeters: 18,
+        dateKey: today,
+        photoUrl: makeSvgPhoto('SELFIE MASUK · DIMAS', '#4ade80'),
+        cleaningPhotos: [
+          { areaId: 'bar_area', areaLabel: 'Area Bar Espresso', session: 'masuk', photoUrl: makeSvgPhoto('BAR · OPENING BERSIH', '#4ade80'), capturedAt: now - 3600000 * 5 },
+          { areaId: 'outdoor_yard', areaLabel: 'Halaman & Teras', session: 'masuk', photoUrl: makeSvgPhoto('HALAMAN · OPENING RAPI', '#4ade80'), capturedAt: now - 3600000 * 5 },
+        ],
+        verificationStatus: 'verified',
+        createdAt: now - 3600000 * 5,
+      },
+      {
+        id: 'demo-att-out-1',
+        staffUid: 'demo-emp-barista',
+        staffEmail: 'dimas.demo@kojispace.local',
+        staffName: 'Dimas Pratama',
+        staffRole: 'barista',
+        type: 'clock_out',
+        lat: -7.9432,
+        lng: 112.6171,
+        withinRadius: true,
+        distanceMeters: 15,
+        dateKey: today,
+        photoUrl: makeSvgPhoto('SELFIE PULANG · DIMAS', '#fb923c'),
+        cleaningPhotos: [
+          { areaId: 'bar_area', areaLabel: 'Area Bar Espresso', session: 'pulang', photoUrl: makeSvgPhoto('BAR · CLOSING BERSIH', '#fb923c'), capturedAt: now - 3600000 * 1 },
+          { areaId: 'outdoor_yard', areaLabel: 'Halaman & Teras', session: 'pulang', photoUrl: makeSvgPhoto('HALAMAN · CLOSING RAPI', '#fb923c'), capturedAt: now - 3600000 * 1 },
+        ],
+        verificationStatus: 'pending',
+        createdAt: now - 3600000 * 1,
+      },
+    ];
+    for (const a of demoAtt) {
+      if (!attArr.some((x) => String(x.id) === a.id)) attArr.unshift(a);
+    }
+
+    const subArr = Array.isArray(bo.jobdeskSubmissions) ? [...(bo.jobdeskSubmissions as Array<Record<string, unknown>>)] : [];
+    const demoSub = {
+      id: 'demo-sub-open',
+      dateKey: today,
+      shiftType: 'opening',
+      staffUid: 'demo-emp-barista',
+      staffName: 'Dimas Pratama',
+      staffRole: 'barista',
+      completedTaskIds: ['t1', 't2', 't3'],
+      totalTasks: 4,
+      notes: 'Mesin espresso sudah dial-in, area bar bersih siap buka.',
+      verificationStatus: 'pending',
+      createdAt: now - 3600000 * 4,
+    };
+    if (!subArr.some((x) => String(x.id) === demoSub.id)) subArr.unshift(demoSub);
+
+    const nextBo = {
+      ...bo,
+      warehouseItems: whArr,
+      attendanceRecords: attArr,
+      jobdeskSubmissions: subArr,
+    };
+    await writeJsonAtomic(backofficeFilePath, nextBo);
+    broadcastLiveEvent('backoffice:updated', { collection: 'all', action: 'demo_seeded' });
+
+    res.json({
+      ok: true,
+      message: 'Data demo operasional lengkap berhasil dimuat.',
+      counts: {
+        warehouseItems: demoWhItems.length,
+        suppliers: demoSuppliers.length,
+        purchaseOrders: demoPOs.length,
+        shifts: demoShifts.length,
+        payrollSlips: demoSlips.length,
+        cashbookEntries: demoCash.length,
+        attendanceRecords: demoAtt.length,
+      },
+    });
+  });
+
+  app.post('/api/erp/demo/clear', async (req: Request, res: Response) => {
+    if (!verifyStaffCsrf(req)) {
+      res.status(403).json({ error: 'Permintaan tidak valid.' });
+      return;
+    }
+    const caller = await resolveStaffCaller(req);
+    if (!caller || caller.role !== 'owner') {
+      res.status(caller ? 403 : 401).json({ error: 'Hanya Owner yang dapat menghapus data demo.' });
+      return;
+    }
+
+    const isDemoId = (id: unknown) => String(id || '').startsWith('demo-');
+    const erp = await readErp();
+    erp.suppliers = erp.suppliers.filter((x) => !isDemoId(x.id));
+    erp.centralWarehouseItems = erp.centralWarehouseItems.filter((x) => !isDemoId(x.id));
+    erp.stockTransfers = erp.stockTransfers.filter((x) => !isDemoId(x.id));
+    erp.purchaseOrders = erp.purchaseOrders.filter((x) => !isDemoId(x.id));
+    erp.dailyStockChecks = erp.dailyStockChecks.filter((x) => !isDemoId(x.id));
+    erp.managementAudits = erp.managementAudits.filter((x) => !isDemoId(x.id));
+    erp.employeeProfiles = erp.employeeProfiles.filter((x) => !isDemoId(x.staffId));
+    erp.shiftSchedules = erp.shiftSchedules.filter((x) => !isDemoId(x.id));
+    erp.payrollSlips = erp.payrollSlips.filter((x) => !isDemoId(x.id));
+    erp.warningLetters = erp.warningLetters.filter((x) => !isDemoId(x.id));
+    erp.cashbookEntries = erp.cashbookEntries.filter((x) => !isDemoId(x.id));
+    pushAudit(erp, caller, 'DEMO_CLEARED', 'system', 'demo', 'Menghapus seluruh data demo operasional');
+    await writeErp(erp);
+
+    const bo = await readJsonSafe<Record<string, unknown>>(backofficeFilePath, {});
+    const filterList = (v: unknown) => (Array.isArray(v) ? v.filter((x) => !isDemoId((x as Record<string, unknown>)?.id)) : v);
+    const nextBo = {
+      ...bo,
+      warehouseItems: filterList(bo.warehouseItems),
+      attendanceRecords: filterList(bo.attendanceRecords),
+      jobdeskSubmissions: filterList(bo.jobdeskSubmissions),
+    };
+    await writeJsonAtomic(backofficeFilePath, nextBo);
+    broadcastLiveEvent('backoffice:updated', { collection: 'all', action: 'demo_cleared' });
+
+    res.json({ ok: true, message: 'Seluruh data demo telah dihapus. Data asli tetap aman.' });
+  });
+
+  // ==================== 14. SURAT PERINGATAN (SP) & TEMPLATE CRUD + WA ====================
+  const normalizePhoneForWa = (raw: string): string => {
+    const digits = String(raw || '').replace(/[^\d]/g, '');
+    if (!digits) return '';
+    if (digits.startsWith('0')) return '62' + digits.slice(1);
+    return digits;
+  };
+
+  app.post('/api/erp/warning-letters', async (req: Request, res: Response) => {
+    if (!verifyStaffCsrf(req)) {
+      res.status(403).json({ error: 'Permintaan tidak valid.' });
+      return;
+    }
+    const caller = await resolveStaffCaller(req);
+    if (!caller || !isManagerOrOwner(caller.role)) {
+      res.status(caller ? 403 : 401).json({ error: 'Hanya Owner atau Manager yang dapat membuat Surat Peringatan.' });
+      return;
+    }
+    const body = req.body || {};
+    const level: ErpWarningLetter['level'] = ['SP1', 'SP2', 'SP3'].includes(String(body.level))
+      ? (String(body.level) as ErpWarningLetter['level'])
+      : 'SP1';
+    const staffName = String(body.staffName || '').trim().slice(0, 80);
+    const letterBody = String(body.body || '').trim().slice(0, 4000);
+    if (!staffName || !letterBody) {
+      res.status(400).json({ error: 'Nama karyawan dan isi surat SP wajib diisi.' });
+      return;
+    }
+    const state = await readErp();
+    const now = Date.now();
+    const issuedDate = String(body.issuedDate || new Date(now).toISOString().slice(0, 10)).slice(0, 10);
+    const validUntil = String(
+      body.validUntil || new Date(Date.parse(issuedDate) + 60 * 86400000).toISOString().slice(0, 10)
+    ).slice(0, 10);
+    const seq = String(state.warningLetters.filter((w) => w.level === level).length + 1).padStart(3, '0');
+    const ym = issuedDate.slice(0, 7).replace('-', '/');
+    const letterNumber = String(body.letterNumber || '').trim().slice(0, 60) || `${level}/KOJI/${ym}/${seq}`;
+    const letter: ErpWarningLetter = {
+      id: makeId('sp'),
+      letterNumber,
+      level,
+      staffId: String(body.staffId || staffName.toLowerCase().replace(/\s+/g, '-')).slice(0, 80),
+      staffName,
+      staffRole: String(body.staffRole || 'staff').slice(0, 30),
+      staffPhone: normalizePhoneForWa(String(body.staffPhone || '')).slice(0, 24),
+      issuedDate,
+      validUntil,
+      reason: String(body.reason || '').trim().slice(0, 500),
+      subject: String(body.subject || `Surat Peringatan (${level})`).trim().slice(0, 180),
+      body: letterBody,
+      consequenceNote: String(body.consequenceNote || '').trim().slice(0, 400),
+      status: 'draft',
+      issuedBy: callerLabel(caller),
+      createdAt: now,
+      updatedAt: now,
+    };
+    state.warningLetters = [letter, ...state.warningLetters].slice(0, 500);
+    pushAudit(state, caller, 'SP_CREATED', 'warning_letter', letter.id, `Buat ${letter.level} (${letter.letterNumber}) untuk ${letter.staffName}`);
+    await writeErp(state);
+    res.status(201).json({ letter });
+  });
+
+  app.patch('/api/erp/warning-letters/:id', async (req: Request, res: Response) => {
+    if (!verifyStaffCsrf(req)) {
+      res.status(403).json({ error: 'Permintaan tidak valid.' });
+      return;
+    }
+    const caller = await resolveStaffCaller(req);
+    if (!caller || !isManagerOrOwner(caller.role)) {
+      res.status(caller ? 403 : 401).json({ error: 'Hanya Owner atau Manager yang dapat mengubah Surat Peringatan.' });
+      return;
+    }
+    const state = await readErp();
+    const idx = state.warningLetters.findIndex((w) => w.id === req.params.id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Surat Peringatan tidak ditemukan.' });
+      return;
+    }
+    const cur = state.warningLetters[idx];
+    const body = req.body || {};
+    const status: ErpWarningLetter['status'] = ['draft', 'sent', 'acknowledged', 'resolved'].includes(String(body.status))
+      ? (String(body.status) as ErpWarningLetter['status'])
+      : cur.status;
+    const level: ErpWarningLetter['level'] = ['SP1', 'SP2', 'SP3'].includes(String(body.level))
+      ? (String(body.level) as ErpWarningLetter['level'])
+      : cur.level;
+    const updated: ErpWarningLetter = {
+      ...cur,
+      letterNumber: body.letterNumber !== undefined ? String(body.letterNumber).trim().slice(0, 60) || cur.letterNumber : cur.letterNumber,
+      level,
+      staffName: body.staffName !== undefined ? String(body.staffName).trim().slice(0, 80) || cur.staffName : cur.staffName,
+      staffRole: body.staffRole !== undefined ? String(body.staffRole).slice(0, 30) : cur.staffRole,
+      staffPhone: body.staffPhone !== undefined ? normalizePhoneForWa(String(body.staffPhone)).slice(0, 24) : cur.staffPhone,
+      issuedDate: body.issuedDate !== undefined ? String(body.issuedDate).slice(0, 10) : cur.issuedDate,
+      validUntil: body.validUntil !== undefined ? String(body.validUntil).slice(0, 10) : cur.validUntil,
+      reason: body.reason !== undefined ? String(body.reason).trim().slice(0, 500) : cur.reason,
+      subject: body.subject !== undefined ? String(body.subject).trim().slice(0, 180) : cur.subject,
+      body: body.body !== undefined ? String(body.body).trim().slice(0, 4000) : cur.body,
+      consequenceNote: body.consequenceNote !== undefined ? String(body.consequenceNote).trim().slice(0, 400) : cur.consequenceNote,
+      status,
+      updatedAt: Date.now(),
+    };
+    state.warningLetters[idx] = updated;
+    pushAudit(state, caller, 'SP_UPDATED', 'warning_letter', updated.id, `Update ${updated.level} (${updated.letterNumber}) — ${updated.staffName}`);
+    await writeErp(state);
+    res.json({ letter: updated });
+  });
+
+  app.delete('/api/erp/warning-letters/:id', async (req: Request, res: Response) => {
+    if (!verifyStaffCsrf(req)) {
+      res.status(403).json({ error: 'Permintaan tidak valid.' });
+      return;
+    }
+    const caller = await resolveStaffCaller(req);
+    if (!caller || !isManagerOrOwner(caller.role)) {
+      res.status(caller ? 403 : 401).json({ error: 'Hanya Owner atau Manager yang dapat menghapus Surat Peringatan.' });
+      return;
+    }
+    const state = await readErp();
+    const cur = state.warningLetters.find((w) => w.id === req.params.id);
+    if (!cur) {
+      res.status(404).json({ error: 'Surat Peringatan tidak ditemukan.' });
+      return;
+    }
+    state.warningLetters = state.warningLetters.filter((w) => w.id !== req.params.id);
+    pushAudit(state, caller, 'SP_DELETED', 'warning_letter', cur.id, `Hapus ${cur.level} (${cur.letterNumber}) — ${cur.staffName}`);
+    await writeErp(state);
+    res.json({ ok: true, id: cur.id });
+  });
+
+  app.post('/api/erp/warning-letters/:id/send-wa', async (req: Request, res: Response) => {
+    if (!verifyStaffCsrf(req)) {
+      res.status(403).json({ error: 'Permintaan tidak valid.' });
+      return;
+    }
+    const caller = await resolveStaffCaller(req);
+    if (!caller || !isManagerOrOwner(caller.role)) {
+      res.status(caller ? 403 : 401).json({ error: 'Hanya Owner atau Manager yang dapat mengirim SP via WhatsApp.' });
+      return;
+    }
+    const state = await readErp();
+    const idx = state.warningLetters.findIndex((w) => w.id === req.params.id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Surat Peringatan tidak ditemukan.' });
+      return;
+    }
+    const letter = state.warningLetters[idx];
+    const overridePhone = normalizePhoneForWa(String(req.body?.phone || ''));
+    const targetPhone = overridePhone || letter.staffPhone || normalizePhoneForWa(state.automationConfig.whatsappTargetPhone);
+    if (!targetPhone) {
+      res.status(400).json({ error: 'Nomor WhatsApp tujuan belum diisi (isi di SP atau Profil Karyawan).' });
+      return;
+    }
+    if (!state.automationConfig.whatsappApiUrl) {
+      res.status(400).json({ error: 'Gateway WhatsApp API belum dikonfigurasi di Pengaturan > Notifikasi & Automation. Gunakan tombol Salin Pesan WA atau Buka WhatsApp.' });
+      return;
+    }
+    const message = `*${letter.subject}*\nNo: ${letter.letterNumber}\nKepada: ${letter.staffName} (${letter.staffRole.toUpperCase()})\nBerlaku: ${letter.issuedDate} s/d ${letter.validUntil}\n\n${letter.body}${letter.consequenceNote ? `\n\nCatatan: ${letter.consequenceNote}` : ''}`;
+    const result = await sendWhatsappWebhook(
+      state.automationConfig.whatsappApiUrl,
+      state.automationConfig.whatsappApiKey,
+      targetPhone,
+      message
+    );
+    const now = Date.now();
+    state.automationLogs = [
+      {
+        id: makeId('log'),
+        channel: 'whatsapp' as const,
+        eventKey: `sp_${letter.level.toLowerCase()}`,
+        message: `Kirim ${letter.level} (${letter.letterNumber}) ke ${targetPhone}`,
+        status: result.ok ? ('sent' as const) : ('failed' as const),
+        detail: result.detail,
+        createdAt: now,
+      },
+      ...state.automationLogs,
+    ].slice(0, 300);
+
+    if (result.ok) {
+      state.warningLetters[idx] = {
+        ...letter,
+        staffPhone: targetPhone,
+        status: 'sent',
+        sentVia: 'wa_api',
+        waSentAt: now,
+        waLastDetail: result.detail,
+        updatedAt: now,
+      };
+      pushAudit(state, caller, 'SP_SENT_WA', 'warning_letter', letter.id, `Kirim ${letter.level} (${letter.letterNumber}) via WA API ke ${targetPhone}`);
+      await writeErp(state);
+      res.json({ ok: true, detail: result.detail, letter: state.warningLetters[idx] });
+      return;
+    }
+
+    state.warningLetters[idx] = {
+      ...letter,
+      waLastDetail: result.detail,
+      updatedAt: now,
+    };
+    await writeErp(state);
+    res.status(502).json({ ok: false, error: result.detail, letter: state.warningLetters[idx] });
+  });
+
+  app.post('/api/erp/warning-letters/:id/mark-sent', async (req: Request, res: Response) => {
+    if (!verifyStaffCsrf(req)) {
+      res.status(403).json({ error: 'Permintaan tidak valid.' });
+      return;
+    }
+    const caller = await resolveStaffCaller(req);
+    if (!caller || !isManagerOrOwner(caller.role)) {
+      res.status(caller ? 403 : 401).json({ error: 'Hanya Owner atau Manager yang dapat memperbarui status SP.' });
+      return;
+    }
+    const state = await readErp();
+    const idx = state.warningLetters.findIndex((w) => w.id === req.params.id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Surat Peringatan tidak ditemukan.' });
+      return;
+    }
+    const now = Date.now();
+    state.warningLetters[idx] = {
+      ...state.warningLetters[idx],
+      status: 'sent',
+      sentVia: 'manual_wa',
+      waSentAt: now,
+      waLastDetail: 'Ditandai terkirim manual via WhatsApp Web / salin pesan.',
+      updatedAt: now,
+    };
+    pushAudit(state, caller, 'SP_MARKED_SENT', 'warning_letter', req.params.id, `Tandai terkirim manual ${state.warningLetters[idx].letterNumber}`);
+    await writeErp(state);
+    res.json({ letter: state.warningLetters[idx] });
+  });
+
+  app.post('/api/erp/sp-templates', async (req: Request, res: Response) => {
+    if (!verifyStaffCsrf(req)) {
+      res.status(403).json({ error: 'Permintaan tidak valid.' });
+      return;
+    }
+    const caller = await resolveStaffCaller(req);
+    if (!caller || !isManagerOrOwner(caller.role)) {
+      res.status(caller ? 403 : 401).json({ error: 'Hanya Owner atau Manager yang dapat mengelola template SP.' });
+      return;
+    }
+    const body = req.body || {};
+    const title = String(body.title || '').trim().slice(0, 120);
+    const tplBody = String(body.body || '').trim().slice(0, 4000);
+    if (!title || !tplBody) {
+      res.status(400).json({ error: 'Judul dan isi template SP wajib diisi.' });
+      return;
+    }
+    const level: ErpSpTemplate['level'] = ['SP1', 'SP2', 'SP3'].includes(String(body.level))
+      ? (String(body.level) as ErpSpTemplate['level'])
+      : 'SP1';
+    const tpl: ErpSpTemplate = {
+      id: makeId('sptpl'),
+      level,
+      title,
+      subject: String(body.subject || `Surat Peringatan (${level})`).trim().slice(0, 180),
+      body: tplBody,
+      validDays: Math.max(1, Math.min(365, Math.round(Number(body.validDays || 60)))),
+      updatedAt: Date.now(),
+    };
+    const state = await readErp();
+    state.spTemplates = [tpl, ...state.spTemplates].slice(0, 50);
+    pushAudit(state, caller, 'SP_TEMPLATE_CREATED', 'sp_template', tpl.id, `Tambah template SP: ${tpl.title}`);
+    await writeErp(state);
+    res.status(201).json({ template: tpl });
+  });
+
+  app.put('/api/erp/sp-templates/:id', async (req: Request, res: Response) => {
+    if (!verifyStaffCsrf(req)) {
+      res.status(403).json({ error: 'Permintaan tidak valid.' });
+      return;
+    }
+    const caller = await resolveStaffCaller(req);
+    if (!caller || !isManagerOrOwner(caller.role)) {
+      res.status(caller ? 403 : 401).json({ error: 'Hanya Owner atau Manager yang dapat mengubah template SP.' });
+      return;
+    }
+    const state = await readErp();
+    const idx = state.spTemplates.findIndex((t) => t.id === req.params.id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Template SP tidak ditemukan.' });
+      return;
+    }
+    const cur = state.spTemplates[idx];
+    const body = req.body || {};
+    const level: ErpSpTemplate['level'] = ['SP1', 'SP2', 'SP3'].includes(String(body.level))
+      ? (String(body.level) as ErpSpTemplate['level'])
+      : cur.level;
+    const updated: ErpSpTemplate = {
+      ...cur,
+      level,
+      title: body.title !== undefined ? String(body.title).trim().slice(0, 120) || cur.title : cur.title,
+      subject: body.subject !== undefined ? String(body.subject).trim().slice(0, 180) : cur.subject,
+      body: body.body !== undefined ? String(body.body).trim().slice(0, 4000) || cur.body : cur.body,
+      validDays: body.validDays !== undefined ? Math.max(1, Math.min(365, Math.round(Number(body.validDays || 60)))) : cur.validDays,
+      updatedAt: Date.now(),
+    };
+    state.spTemplates[idx] = updated;
+    pushAudit(state, caller, 'SP_TEMPLATE_UPDATED', 'sp_template', updated.id, `Update template SP: ${updated.title}`);
+    await writeErp(state);
+    res.json({ template: updated });
+  });
+
+  app.delete('/api/erp/sp-templates/:id', async (req: Request, res: Response) => {
+    if (!verifyStaffCsrf(req)) {
+      res.status(403).json({ error: 'Permintaan tidak valid.' });
+      return;
+    }
+    const caller = await resolveStaffCaller(req);
+    if (!caller || !isManagerOrOwner(caller.role)) {
+      res.status(caller ? 403 : 401).json({ error: 'Hanya Owner atau Manager yang dapat menghapus template SP.' });
+      return;
+    }
+    const state = await readErp();
+    const cur = state.spTemplates.find((t) => t.id === req.params.id);
+    if (!cur) {
+      res.status(404).json({ error: 'Template SP tidak ditemukan.' });
+      return;
+    }
+    state.spTemplates = state.spTemplates.filter((t) => t.id !== req.params.id);
+    pushAudit(state, caller, 'SP_TEMPLATE_DELETED', 'sp_template', cur.id, `Hapus template SP: ${cur.title}`);
+    await writeErp(state);
+    res.json({ ok: true, id: cur.id });
   });
 }

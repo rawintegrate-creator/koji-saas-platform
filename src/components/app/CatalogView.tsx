@@ -42,6 +42,8 @@ export function CatalogView() {
     customer,
     toggleFavorite,
     siteConfig,
+    fulfillmentMethod,
+    selectedTable,
   } = useKoji();
 
   const [activeCategory, setActiveCategory] = useState<ProductCategory>('Semua');
@@ -103,6 +105,22 @@ export function CatalogView() {
         </button>
       </div>
 
+      {fulfillmentMethod === 'dine_in' && selectedTable?.number && (
+        <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-white border border-[#14261C]/12 text-xs">
+          <div className="min-w-0 truncate text-[#14261C]">
+            <span className="font-bold">Dine-In · Meja {selectedTable.number}</span>
+            <span className="text-neutral-500"> · {selectedTable.area} · Pesanan langsung diantar</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('cart')}
+            className="text-xs font-semibold text-koji-cta hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Lihat Keranjang ({cartCount})
+          </button>
+        </div>
+      )}
+
       {/* Search & Category Filter Pills */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         <div className="relative flex items-center lg:w-80">
@@ -134,7 +152,7 @@ export function CatalogView() {
                 key={cat}
                 type="button"
                 onClick={() => setActiveCategory(cat)}
-                className={`min-h-[38px] px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                className={`min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   active
                     ? 'bg-koji-cta text-white'
                     : 'bg-koji-muted text-koji-ink/75 hover:text-koji-green'

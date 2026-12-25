@@ -13,8 +13,10 @@ import {
   Boxes,
   History,
   Plus,
+  Printer,
   RefreshCw,
   Search,
+  ShoppingCart,
   Trash2,
   X,
 } from 'lucide-react';
@@ -36,6 +38,8 @@ import {
 import { db } from '../../firebase';
 import { describeFirestoreFailure } from '../../utils/firestoreFailure';
 import { computeProductCost } from '../../utils/warehouseInventory';
+import { erpApi } from '../../services/erpService';
+import { printReorderListPdf } from '../../utils/thermalPrint';
 
 interface WarehouseRecipeTabProps {
   staffEmail: string;
@@ -44,6 +48,9 @@ interface WarehouseRecipeTabProps {
   warehouseItems: WarehouseItem[];
   recipes: ProductRecipe[];
   inventoryLogs: InventoryLog[];
+  storeName?: string;
+  resolveBearer?: () => Promise<string | null>;
+  onRefreshErp?: () => void;
   onToast: (msg: string) => void;
 }
 
@@ -54,12 +61,18 @@ export function WarehouseRecipeTab({
   warehouseItems,
   recipes,
   inventoryLogs,
+  storeName = 'Koji Space',
+  resolveBearer,
+  onRefreshErp,
   onToast,
 }: WarehouseRecipeTabProps) {
-  const [subTab, setSubTab] = useState<'stock' | 'recipes' | 'logs'>('stock');
+  const [subTab, setSubTab] = useState<'stock' | 'reorder' | 'recipes' | 'logs'>('stock');
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState<'all' | WarehouseCategory>('all');
   const [syncing, setSyncing] = useState(false);
+  const [minMarginTarget, setMinMarginTarget] = useState(60);
+  const [reorderQtys, setReorderQtys] = useState<Record<string, number>>({});
+  const [creatingPoSup, setCreatingPoSup] = useState<string | null>(null);
 
   // Item Add/Edit Modal
   const [editingItem, setEditingItem] = useState<WarehouseItem | null>(null);
@@ -81,6 +94,58 @@ export function WarehouseRecipeTab({
     () => warehouseItems.filter((w) => w.currentStock <= w.minStock),
     [warehouseItems]
   );
+
+  const reorderRows = useMemo(
+    () =>
+      lowStockItems.map((w) => {
+        const suggested = Math.max(w.minStock * 3 - w.currentStock, w.minStock || 1);
+        const orderQty = reorderQtys[w.id] !== undefined ? reorderQtys[w.id] : suggested;
+        return {
+          ...w,
+          supplierName: w.supplier || 'Supplier Umum',
+          orderQty: Math.max(1, orderQty),
+        };
+      }),
+    [lowStockItems, reorderQtys]
+  );
+
+  const reorderBySupplier = useMemo(() => {
+    const map = new Map<string, typeof reorderRows>();
+    for (const r of reorderRows) {
+      const list = map.get(r.supplierName) || [];
+      list.push(r);
+      map.set(r.supplierName, list);
+    }
+    return Array.from(map.entries());
+  }, [reorderRows]);
+
+  const handleCreateDraftPo = async (supplierName: string, rows: typeof reorderRows) => {
+    if (!resolveBearer || creatingPoSup) return;
+    setCreatingPoSup(supplierName);
+    try {
+      await erpApi.createPO(
+        {
+          supplierId: '',
+          supplierName,
+          note: 'Draft PO otomatis dari Alert Stok Minimum',
+          items: rows.map((r) => ({
+            itemId: r.id,
+            itemName: r.name,
+            unit: r.unit,
+            qty: r.orderQty,
+            unitPrice: r.costPerUnit,
+          })),
+        },
+        await resolveBearer()
+      );
+      onToast(`Draft PO untuk ${supplierName} (${rows.length} bahan) berhasil dibuat.`);
+      onRefreshErp?.();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Gagal membuat Draft PO.');
+    } finally {
+      setCreatingPoSup(null);
+    }
+  };
 
   const totalAssetValue = useMemo(
     () => warehouseItems.reduce((s, w) => s + w.currentStock * w.costPerUnit, 0),
@@ -290,7 +355,7 @@ export function WarehouseRecipeTab({
           <button
             type="button"
             onClick={() => setSubTab('stock')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
               subTab === 'stock' ? 'bg-[#14261C] text-[#F7F6F2]' : 'text-neutral-700 hover:bg-neutral-100'
             }`}
           >
@@ -298,8 +363,17 @@ export function WarehouseRecipeTab({
           </button>
           <button
             type="button"
+            onClick={() => setSubTab('reorder')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+              subTab === 'reorder' ? 'bg-[#EA580C] text-white' : lowStockItems.length > 0 ? 'text-[#C2410C] hover:bg-orange-50' : 'text-neutral-700 hover:bg-neutral-100'
+            }`}
+          >
+            <ShoppingCart className="w-3.5 h-3.5" /> Reorder ({lowStockItems.length})
+          </button>
+          <button
+            type="button"
             onClick={() => setSubTab('recipes')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
               subTab === 'recipes' ? 'bg-[#14261C] text-[#F7F6F2]' : 'text-neutral-700 hover:bg-neutral-100'
             }`}
           >
@@ -308,7 +382,7 @@ export function WarehouseRecipeTab({
           <button
             type="button"
             onClick={() => setSubTab('logs')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
               subTab === 'logs' ? 'bg-[#14261C] text-[#F7F6F2]' : 'text-neutral-700 hover:bg-neutral-100'
             }`}
           >
@@ -484,34 +558,175 @@ export function WarehouseRecipeTab({
         </div>
       )}
 
+      {/* ================= REORDER & DRAFT PO TAB ================= */}
+      {subTab === 'reorder' && (
+        <div className="space-y-4">
+          <div className="bg-white border border-neutral-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="font-bold text-sm text-[#14261C]">Daftar Belanja Stok Minimum</div>
+              <div className="text-xs text-neutral-500">
+                Bahan dengan stok ≤ minimum dikelompokkan per supplier agar bisa langsung dijadikan Draft PO.
+              </div>
+            </div>
+            {reorderRows.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const ok = printReorderListPdf(
+                    storeName,
+                    reorderRows.map((r) => ({
+                      name: r.name,
+                      supplier: r.supplierName,
+                      currentStock: r.currentStock,
+                      minStock: r.minStock,
+                      orderQty: r.orderQty,
+                      unit: r.unit,
+                      unitCost: r.costPerUnit,
+                    }))
+                  );
+                  onToast(ok ? 'Daftar belanja siap dicetak / simpan PDF.' : 'Gagal membuka pratinjau cetak.');
+                }}
+                className="min-h-[38px] px-3.5 py-2 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-xs font-semibold text-[#14261C] inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5" /> Cetak Daftar Belanja
+              </button>
+            )}
+          </div>
+
+          {reorderBySupplier.length === 0 ? (
+            <div className="bg-white border border-neutral-200 rounded-xl p-10 text-center text-xs text-neutral-500">
+              Semua stok bahan saat ini berada di atas batas minimum. Tidak ada rekomendasi reorder.
+            </div>
+          ) : (
+            reorderBySupplier.map(([supName, rows]) => {
+              const estTotal = rows.reduce((s, r) => s + r.orderQty * r.costPerUnit, 0);
+              return (
+                <div key={supName} className="bg-white border border-neutral-200 rounded-xl overflow-hidden">
+                  <div className="px-4 py-3 bg-[#F7F6F2] border-b border-neutral-200 flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs">
+                      <span className="font-bold text-[#14261C]">{supName}</span>
+                      <span className="text-neutral-500"> · {rows.length} bahan · Est. {formatIDR(estTotal)}</span>
+                    </div>
+                    {isManagerOrOwner && resolveBearer && (
+                      <button
+                        type="button"
+                        disabled={creatingPoSup === supName}
+                        onClick={() => void handleCreateDraftPo(supName, rows)}
+                        className="px-3.5 py-1.5 rounded-lg bg-[#14261C] hover:bg-[#233D2B] disabled:opacity-50 text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <ShoppingCart className="w-3.5 h-3.5" />
+                        <span>{creatingPoSup === supName ? 'Membuat...' : 'Buat Draft PO'}</span>
+                      </button>
+                    )}
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs">
+                      <thead className="bg-neutral-50 text-neutral-500 text-[11px] uppercase">
+                        <tr>
+                          <th className="text-left px-4 py-2">Bahan</th>
+                          <th className="text-right px-4 py-2">Stok / Min</th>
+                          <th className="text-right px-4 py-2">Jumlah Pesan</th>
+                          <th className="text-right px-4 py-2">Est. Biaya</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-neutral-200">
+                        {rows.map((r) => (
+                          <tr key={r.id}>
+                            <td className="px-4 py-2.5 font-semibold text-[#14261C]">{r.name}</td>
+                            <td className="px-4 py-2.5 text-right font-mono tabular-nums text-red-700">
+                              {r.currentStock} / {r.minStock} {r.unit}
+                            </td>
+                            <td className="px-4 py-2.5 text-right">
+                              <input
+                                type="number"
+                                min={1}
+                                value={r.orderQty}
+                                onChange={(e) =>
+                                  setReorderQtys((p) => ({
+                                    ...p,
+                                    [r.id]: Math.max(1, Number(e.target.value) || 1),
+                                  }))
+                                }
+                                className="w-24 px-2 py-1 rounded border border-neutral-300 text-right font-mono tabular-nums text-xs"
+                              />
+                              <span className="ml-1 text-neutral-500">{r.unit}</span>
+                            </td>
+                            <td className="px-4 py-2.5 text-right font-mono tabular-nums font-semibold text-[#14261C]">
+                              {formatIDR(r.orderQty * r.costPerUnit)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
+
       {/* ================= RECIPES & BOM TAB ================= */}
       {subTab === 'recipes' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredProducts.map((p) => {
-            const recipe = recipes.find((r) => r.id === p.id);
-            const estHpp = computeProductCost(p.id, recipes, warehouseItems);
-            const margin = p.price - estHpp;
-            const marginPct = p.price > 0 ? Math.round((margin / p.price) * 100) : 0;
+        <div className="space-y-4">
+          <div className="bg-white border border-neutral-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="text-neutral-600">
+              Peringatan otomatis untuk resep dengan margin di bawah target.
+            </div>
+            <label className="inline-flex items-center gap-2 font-semibold text-[#14261C]">
+              Target Margin Minimum:
+              <input
+                type="number"
+                min={10}
+                max={95}
+                value={minMarginTarget}
+                onChange={(e) => setMinMarginTarget(Math.min(95, Math.max(10, Number(e.target.value) || 60)))}
+                className="w-16 px-2 py-1 rounded border border-neutral-300 text-right font-mono tabular-nums"
+              />
+              <span>%</span>
+            </label>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filteredProducts.map((p) => {
+              const recipe = recipes.find((r) => r.id === p.id);
+              const estHpp = computeProductCost(p.id, recipes, warehouseItems);
+              const margin = p.price - estHpp;
+              const marginPct = p.price > 0 ? Math.round((margin / p.price) * 100) : 0;
+              const belowTarget = estHpp > 0 && marginPct < minMarginTarget;
+              const suggestedPrice = belowTarget && minMarginTarget < 100
+                ? Math.ceil(estHpp / (1 - minMarginTarget / 100) / 1000) * 1000
+                : 0;
 
-            return (
-              <div
-                key={p.id}
-                className="bg-white border border-neutral-200 rounded-xl p-4 flex flex-col justify-between gap-3"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="font-bold text-sm text-[#14261C]">{p.name}</div>
-                      <div className="text-[11px] text-neutral-500">
-                        {p.category} · Jual {formatIDR(p.price)}
+              return (
+                <div
+                  key={p.id}
+                  className={`bg-white border rounded-xl p-4 flex flex-col justify-between gap-3 ${
+                    belowTarget ? 'border-amber-300' : 'border-neutral-200'
+                  }`}
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="font-bold text-sm text-[#14261C]">{p.name}</div>
+                        <div className="text-[11px] text-neutral-500">
+                          {p.category} · Jual {formatIDR(p.price)}
+                        </div>
                       </div>
+                      <span
+                        className={`font-mono tabular-nums text-[11px] font-bold whitespace-nowrap ${
+                          belowTarget ? 'text-amber-700' : 'text-emerald-700'
+                        }`}
+                      >
+                        Margin {marginPct}%
+                      </span>
                     </div>
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 font-mono text-[11px] font-bold">
-                      Margin {marginPct}%
-                    </span>
-                  </div>
+                    {belowTarget && (
+                      <div className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                        Di bawah target {minMarginTarget}% · Saran harga: <b>{formatIDR(suggestedPrice)}</b>
+                      </div>
+                    )}
 
-                  {!recipe || recipe.ingredients.length === 0 ? (
+                    {!recipe || recipe.ingredients.length === 0 ? (
                     <div className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
                       Belum ada resep bahan gudang terhubung.
                     </div>
@@ -546,6 +761,7 @@ export function WarehouseRecipeTab({
               </div>
             );
           })}
+          </div>
         </div>
       )}
 

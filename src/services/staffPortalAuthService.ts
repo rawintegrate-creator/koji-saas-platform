@@ -257,3 +257,58 @@ export async function changeStaffPortalPassword(
   }
   return data.message || 'Password berhasil diperbarui.';
 }
+
+export async function listStaffDirectory(
+  bearerToken?: string | null
+): Promise<{ id: string; name: string; role: StaffRole; area: string }[]> {
+  const resp = await fetch('/api/staff-auth/directory', {
+    credentials: 'include',
+    headers: buildAuthHeaders(bearerToken),
+  });
+  const data = (await resp.json().catch(() => ({}))) as {
+    staff?: { id: string; name: string; role: StaffRole; area: string }[];
+  };
+  if (!resp.ok || !Array.isArray(data.staff)) return [];
+  return data.staff;
+}
+
+export async function updatePortalStaffRole(
+  bearerToken: string | null | undefined,
+  payload: { id: string; role: StaffRole; area?: string }
+): Promise<PortalStaffAccount> {
+  const resp = await fetch('/api/staff-auth/update-role', {
+    method: 'POST',
+    credentials: 'include',
+    headers: buildAuthHeaders(bearerToken, true),
+    body: JSON.stringify(payload),
+  });
+  const data = (await resp.json().catch(() => ({}))) as {
+    staff?: PortalStaffAccount;
+    error?: string;
+  };
+  if (!resp.ok || !data.staff) {
+    throw new Error(data.error || 'Gagal mengubah role akun.');
+  }
+  return data.staff;
+}
+
+export async function adminResetStaffPassword(
+  bearerToken: string | null | undefined,
+  payload: { id: string; newPassword: string }
+): Promise<string> {
+  const resp = await fetch('/api/staff-auth/admin-reset-password', {
+    method: 'POST',
+    credentials: 'include',
+    headers: buildAuthHeaders(bearerToken, true),
+    body: JSON.stringify(payload),
+  });
+  const data = (await resp.json().catch(() => ({}))) as {
+    ok?: boolean;
+    message?: string;
+    error?: string;
+  };
+  if (!resp.ok) {
+    throw new Error(data.error || 'Gagal mereset password akun.');
+  }
+  return data.message || 'Password akun berhasil direset.';
+}
