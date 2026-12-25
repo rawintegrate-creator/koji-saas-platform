@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type { Express, Request, Response } from 'express';
 import { broadcastLiveEvent } from './liveHub';
 import { computeServerCheckout } from './saasCommerceRoutes';
+import { emitOutboxEvent } from './transactionHub';
 import { nowMs, safeJsonParse, uid, type SaasDb } from './saasDb';
 import {
   checkTenantPlanQuota,
@@ -740,6 +741,23 @@ export function registerWorkspaceRoutes(
         INSERT INTO commerce_order_events (id, tenant_id, order_id, event_type, message, actor_email, created_at)
         VALUES (?, ?, ?, 'created', ?, 'customer', ?)
       `).run(uid('oev'), tenant.id, orderId, `Online order ${orderNumber} placed — awaiting verified payment.`, ts);
+    });
+
+    emitOutboxEvent(saasDb, {
+      tenantId: tenant.id,
+      aggregateId: orderId,
+      eventType: 'commerce_order.created',
+      idempotencyKey: `commerce_order.created:${orderId}`,
+      actor: { type: 'customer', id: customerPhone },
+      payload: { orderNumber, totalIdr: computed.data.totalIdr, fulfillmentType },
+    });
+    emitOutboxEvent(saasDb, {
+      tenantId: tenant.id,
+      aggregateId: orderId,
+      eventType: 'payment.pending',
+      idempotencyKey: `payment.pending:${orderId}`,
+      actor: { type: 'customer', id: customerPhone },
+      payload: { orderNumber, paymentStatus: 'awaiting_payment' },
     });
 
     broadcastLiveEvent('saas:commerce_updated', { tenantId: tenant.id, action: 'web_order_created', orderId });

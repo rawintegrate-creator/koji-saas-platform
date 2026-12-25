@@ -2,7 +2,8 @@ import crypto from 'node:crypto';
 import type { Express, Request, Response } from 'express';
 import { broadcastLiveEvent } from './liveHub';
 import { recordOrderPaidJournal } from './referenceAdaptations';
-import { nowMs, uid, type SaasDb } from './saasDb';
+import { emitOutboxEvent, processOutboxEvent } from './transactionHub';
+import { nowMs, safeJsonParse, uid, type SaasDb } from './saasDb';
 import { getClientIp, logAuditEvent, type createTenantContextResolver } from './tenantContext';
 
 type TenantContextResolver = ReturnType<typeof createTenantContextResolver>;
@@ -200,13 +201,13 @@ export function registerPaymentGatewayRoutes(
     const ts = nowMs();
     let matchedTenantId: string | null = null;
     let outcomeType = 'ignored';
-    let paidOrderForJournal: { id: string; order_number: string; total_idr: number; tax_idr: number } | null = null;
+    let paidOrderForJournal: { id: string; order_number: string; total_idr: number; tax_idr: number; branch_id: string | null; customer_name: string; fulfillment_type: string; items_json: string; notes: string } | null = null;
 
     saasDb.transaction(() => {
       if (referenceId) {
         const ord = db
-          .prepare(`SELECT id, tenant_id, order_number, total_idr, tax_idr, payment_status FROM commerce_orders WHERE order_number = ?`)
-          .get(referenceId) as { id: string; tenant_id: string; order_number: string; total_idr: number; tax_idr: number; payment_status: string } | undefined;
+          .prepare(`SELECT id, tenant_id, branch_id, order_number, total_idr, tax_idr, payment_status, customer_name, fulfillment_type, items_json, notes FROM commerce_orders WHERE order_number = ?`)
+          .get(referenceId) as { id: string; tenant_id: string; branch_id: string | null; order_number: string; total_idr: number; tax_idr: number; payment_status: string; customer_name: string; fulfillment_type: string; items_json: string; notes: string } | undefined;
 
         if (ord) {
           matchedTenantId = ord.tenant_id;
@@ -217,7 +218,17 @@ export function registerPaymentGatewayRoutes(
               ord.id,
               ord.tenant_id
             );
-            paidOrderForJournal = { id: ord.id, order_number: ord.order_number, total_idr: ord.total_idr, tax_idr: ord.tax_idr };
+            paidOrderForJournal = {
+              id: ord.id,
+              order_number: ord.order_number,
+              total_idr: ord.total_idr,
+              tax_idr: ord.tax_idr,
+              branch_id: ord.branch_id,
+              customer_name: ord.customer_name,
+              fulfillment_type: ord.fulfillment_type,
+              items_json: ord.items_json,
+              notes: ord.notes,
+            };
             db.prepare(`INSERT INTO commerce_order_events (id, tenant_id, order_id, event_type, message, actor_email, created_at) VALUES (?, ?, ?, 'payment_verified', ?, ?, ?)`).run(
               uid('oev'),
               ord.tenant_id,
@@ -289,7 +300,25 @@ export function registerPaymentGatewayRoutes(
     });
 
     if (matchedTenantId && paidOrderForJournal) {
-      recordOrderPaidJournal(saasDb, matchedTenantId, paidOrderForJournal, `webhook:${provider}`);
+      const paidOrd: { id: string; order_number: string; total_idr: number; tax_idr: number; branch_id: string | null; customer_name: string; fulfillment_type: string; items_json: string; notes: string } = paidOrderForJournal;
+      recordOrderPaidJournal(saasDb, matchedTenantId, paidOrd, `webhook:${provider}`);
+      const evt = emitOutboxEvent(saasDb, {
+        tenantId: matchedTenantId,
+        branchId: paidOrd.branch_id,
+        aggregateId: paidOrd.id,
+        eventType: 'payment.succeeded',
+        idempotencyKey: `payment.succeeded:${paidOrd.id}`,
+        actor: { type: 'webhook', id: provider },
+        payload: {
+          originType: 'commerce_web',
+          orderNumber: paidOrd.order_number,
+          customerName: paidOrd.customer_name,
+          fulfillmentType: paidOrd.fulfillment_type,
+          items: safeJsonParse<unknown[]>(paidOrd.items_json, []),
+          notes: paidOrd.notes,
+        },
+      });
+      processOutboxEvent(saasDb, evt.eventId);
     }
     if (matchedTenantId) {
       broadcastLiveEvent('saas:commerce_updated', { tenantId: matchedTenantId, action: outcomeType, referenceId });
