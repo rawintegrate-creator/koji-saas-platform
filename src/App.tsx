@@ -43,6 +43,7 @@ import { QrScannerModal } from './components/shared/QrScannerModal';
 import { LandingKnowledgeWidget } from './components/shared/LandingKnowledgeWidget';
 import { KojiFrontLanding } from './components/public/KojiFrontLanding';
 import { TenantPublicSite } from './components/storefront/TenantPublicSite';
+import { KojiSaasLanding } from './components/saas/KojiSaasLanding';
 
 function resolveTenantSlugFromUrl(): string | null {
   if (typeof window === 'undefined') return null;
@@ -129,8 +130,19 @@ function KojiRouter() {
   const toggleLang = () => setLang((prev) => (prev === 'ID' ? 'EN' : 'ID'));
 
   // Multi-tenant public storefront route: /t/:slug or /?tenant=:slug
-  // KOJI SPACE ('koji-space') always preserves its dedicated 3D flagship experience.
+  // KOJI SPACE ('koji-space') keeps its dedicated 3D flagship experience at /t/koji-space.
+  // Root '/' now renders the RAW DIGITAL TECH — KOJI SaaS Platform Landing Page.
   const urlTenantSlug = resolveTenantSlugFromUrl();
+  const isFlagshipPath = urlTenantSlug === 'koji-space' || forceFlagship3d;
+  const pathnameLower = typeof window !== 'undefined' ? window.location.pathname.toLowerCase() : '/';
+  const isBackofficePath = /^\/(backoffice|back-office|super-admin|admin|login|app)\/?$/.test(pathnameLower);
+
+  useEffect(() => {
+    if (isBackofficePath && route !== 'back_office') {
+      navigate('back_office');
+    }
+  }, [isBackofficePath, route, navigate]);
+
   if (urlTenantSlug && urlTenantSlug !== 'koji-space' && !forceFlagship3d) {
     return (
       <TenantPublicSite
@@ -143,7 +155,7 @@ function KojiRouter() {
   // Dedicated 100% full-page Internal Staff & Back Office Portal (strictly RBAC-gated inside BackOfficeView)
   if (route === 'back_office') {
     return (
-      <div className="min-h-[100dvh] w-full max-w-full overflow-x-clip bg-[#F7F6F2] text-[#14261C] flex flex-col">
+      <div className="min-h-[100dvh] w-full max-w-full overflow-x-clip bg-[#F3F5F0] text-[#252A25] flex flex-col">
         <main className="flex-1 w-full">
           <BackOfficeView />
         </main>
@@ -159,15 +171,34 @@ function KojiRouter() {
     // Hard runtime boundary: Guest/unauthenticated users can ONLY render public discovery routes
     if (isGuestRestricted) {
       if (showingFrontEntry) {
+        if (isFlagshipPath) {
+          return (
+            <KojiFrontLanding
+              lang={lang}
+              onToggleLang={toggleLang}
+              onExplore={() => {
+                setShowFrontLanding(false);
+                navigate('auth');
+              }}
+              customLogoUrl={siteConfig.branding.customLogoUrl}
+            />
+          );
+        }
         return (
-          <KojiFrontLanding
-            lang={lang}
-            onToggleLang={toggleLang}
-            onExplore={() => {
+          <KojiSaasLanding
+            onOpenBackoffice={() => {
+              if (typeof window !== 'undefined') window.history.pushState({}, '', '/backoffice');
+              navigate('back_office');
+            }}
+            onOpenFlagship3d={() => {
+              if (typeof window !== 'undefined') window.history.pushState({}, '', '/t/koji-space');
+              setForceFlagship3d(true);
+            }}
+            onOpenMemberPortal={() => {
+              if (typeof window !== 'undefined') window.history.pushState({}, '', '/t/koji-space');
               setShowFrontLanding(false);
               navigate('auth');
             }}
-            customLogoUrl={siteConfig.branding.customLogoUrl}
           />
         );
       }
@@ -246,7 +277,7 @@ function KojiRouter() {
       <QrScannerModal />
       <GuestGateModal />
       <MemberOnboardingModal />
-      {route !== 'chat' && (
+      {route !== 'chat' && !(showingFrontEntry && !isFlagshipPath) && (
         <LandingKnowledgeWidget
           csPhone={siteConfig.storeInfo.phone}
           area={isGuestRestricted ? 'landing' : 'member'}
