@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Activity,
   ArrowRight,
   BarChart3,
   BedDouble,
   Bell,
+  BookOpen,
   Calendar,
   CalendarClock,
   ChefHat,
@@ -13,6 +15,7 @@ import {
   Cpu,
   CreditCard,
   Globe,
+  HeartHandshake,
   Landmark,
   LayoutDashboard,
   LogOut,
@@ -26,11 +29,13 @@ import {
   PanelLeftOpen,
   Pause,
   Play,
+  Radio,
   RefreshCw,
   Search,
   Settings,
   ShieldCheck,
   ShoppingBag,
+  Sliders,
   Sparkles,
   Store,
   TrendingUp,
@@ -60,6 +65,8 @@ import { storeMusicEngine, type PlayerState } from '../../services/ambientAudioE
 
 export type SaasModuleId =
   | 'dashboard'
+  | 'ops_command'
+  | 'ops_nerve'
   | 'super_admin'
   | 'website'
   | 'commerce'
@@ -74,7 +81,11 @@ export type SaasModuleId =
   | 'ops_cashbook'
   | 'ops_reports'
   | 'ops_attendance'
+  | 'ops_checklists'
   | 'ops_payroll'
+  | 'ops_members'
+  | 'ops_knowledge'
+  | 'ops_settings'
   | 'operations'
   | 'inbox'
   | 'bi_automations'
@@ -87,6 +98,8 @@ export type SaasModuleId =
   | 'settings';
 
 const OPS_TAB_BY_MODULE: Partial<Record<SaasModuleId, AdminTab>> = {
+  ops_command: 'overview',
+  ops_nerve: 'nerve',
   ops_pos: 'pos',
   ops_kds: 'orders',
   ops_floor: 'floor',
@@ -96,7 +109,11 @@ const OPS_TAB_BY_MODULE: Partial<Record<SaasModuleId, AdminTab>> = {
   ops_cashbook: 'cashbook',
   ops_reports: 'reports',
   ops_attendance: 'attendance',
+  ops_checklists: 'checklists',
   ops_payroll: 'payroll',
+  ops_members: 'members',
+  ops_knowledge: 'knowledge',
+  ops_settings: 'settings',
   operations: 'overview',
 };
 
@@ -242,41 +259,87 @@ export function KojiSaasShell({
         role: 'owner',
       });
 
-  const navItems: Array<{ id: SaasModuleId; label: string; icon: React.ComponentType<any>; badge?: string | number }> =
+  type NavItem = { id: SaasModuleId; label: string; icon: React.ComponentType<any>; badge?: string | number; group: string };
+  const navItems: NavItem[] =
     isPlatform && !hasTenantWorkspace
-      ? [{ id: 'super_admin', label: 'Super Admin', icon: ShieldCheck, badge: 'RDT' }]
+      ? [{ id: 'super_admin', label: 'Super Admin', icon: ShieldCheck, badge: 'RDT', group: 'PLATFORM CONTROL' }]
       : [
-          { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-          { id: 'website', label: activeTenant.websiteType === 'flagship_3d' ? 'Flagship 3D Site' : 'Website Studio', icon: Globe },
-          { id: 'commerce', label: 'Commerce', icon: ShoppingBag },
-          { id: 'ops_pos', label: 'POS & Operations', icon: MonitorCheck },
-          { id: 'tx_engine', label: 'Kitchen & Engine', icon: ChefHat },
-          { id: 'ops_warehouse', label: 'Inventory', icon: Package },
-          { id: 'ops_procurement', label: 'Procurement', icon: Truck },
-          { id: 'finance_ledger', label: 'Finance', icon: Landmark },
-          { id: 'ops_attendance', label: 'HR & Shifts', icon: CalendarClock },
-          { id: 'ops_payroll', label: 'Payroll & Tim', icon: ClipboardCheck },
-          { id: 'bi_automations', label: 'CRM & Automations', icon: Users },
-          { id: 'content_calendar', label: 'Content Calendar', icon: Calendar },
-          { id: 'tv_display', label: 'TV Display', icon: Tv },
-          { id: 'music_player', label: 'RAW SONIC', icon: Music, badge: musicState.playing ? 'ON' : undefined },
-          { id: 'inbox', label: 'Inbox', icon: MessageSquare, badge: unreadBadge > 0 ? unreadBadge : undefined },
-          { id: 'ai', label: 'AI Assistant', icon: Sparkles },
-          { id: 'ops_reports', label: 'Analytics', icon: BarChart3 },
-          { id: 'hospitality', label: 'Hospitality', icon: BedDouble },
-          { id: 'ops_floor', label: 'Floor & Tables', icon: MapPin },
-          { id: 'ops_menu', label: 'Menu & Harga', icon: Coffee },
-          { id: 'ops_cashbook', label: 'Cashbook', icon: Wallet },
-          { id: 'settings', label: 'Team & Settings', icon: Settings },
-          ...(isPlatform ? [{ id: 'super_admin' as SaasModuleId, label: 'Super Admin', icon: ShieldCheck, badge: 'RDT' }] : []),
+          // Command & Overview
+          { id: 'dashboard', label: 'Executive Dashboard', icon: LayoutDashboard, group: 'COMMAND & ANALYTICS' },
+          { id: 'ops_command', label: 'Command Center', icon: Activity, group: 'COMMAND & ANALYTICS' },
+          { id: 'ops_nerve', label: 'Live Nerve Center', icon: Radio, group: 'COMMAND & ANALYTICS' },
+          { id: 'ops_reports', label: 'Laporan & Export', icon: BarChart3, group: 'COMMAND & ANALYTICS' },
+
+          // Operasional Outlet (POS, KDS, Floor, Menu, BOM)
+          { id: 'ops_pos', label: 'Kasir / POS', icon: MonitorCheck, group: 'OPERASIONAL & POS' },
+          { id: 'ops_kds', label: 'Dapur & Bar (KDS)', icon: ChefHat, group: 'OPERASIONAL & POS' },
+          { id: 'ops_floor', label: 'Denah Meja & Service', icon: MapPin, group: 'OPERASIONAL & POS' },
+          { id: 'ops_menu', label: 'Menu, Opsi & Harga', icon: Coffee, group: 'OPERASIONAL & POS' },
+          { id: 'tx_engine', label: 'Recipe BOM & Outbox', icon: Cpu, group: 'OPERASIONAL & POS' },
+
+          // Inventori, Gudang & Finance
+          { id: 'ops_warehouse', label: 'Stok, Opname & Gudang', icon: Package, group: 'INVENTORI & FINANCE' },
+          { id: 'ops_procurement', label: 'Supplier & PO', icon: Truck, group: 'INVENTORI & FINANCE' },
+          { id: 'ops_cashbook', label: 'Cashbook Outlet', icon: Wallet, group: 'INVENTORI & FINANCE' },
+          { id: 'finance_ledger', label: 'Double-Entry GL', icon: Landmark, group: 'INVENTORI & FINANCE' },
+
+          // Tim, HR & Payroll
+          { id: 'ops_attendance', label: 'Roster & Absensi GPS', icon: CalendarClock, group: 'TIM, HR & PAYROLL' },
+          { id: 'ops_checklists', label: 'Checklist, Disiplin & SP', icon: ClipboardCheck, group: 'TIM, HR & PAYROLL' },
+          { id: 'ops_payroll', label: 'Payroll Otomatis', icon: CreditCard, group: 'TIM, HR & PAYROLL' },
+
+          // Storefront, Commerce, Member & Media
+          {
+            id: 'website',
+            label: activeTenant.websiteType === 'flagship_3d' ? 'Flagship 3D Site' : 'Website Studio',
+            icon: Globe,
+            group: 'COMMERCE, MEMBER & MEDIA',
+          },
+          { id: 'commerce', label: 'Native Commerce', icon: ShoppingBag, group: 'COMMERCE, MEMBER & MEDIA' },
+          { id: 'ops_members', label: 'Member, Loyalty & Growth', icon: HeartHandshake, group: 'COMMERCE, MEMBER & MEDIA' },
+          { id: 'bi_automations', label: 'BI, CRM & Automations', icon: Users, group: 'COMMERCE, MEMBER & MEDIA' },
+          { id: 'content_calendar', label: 'Content Calendar', icon: Calendar, group: 'COMMERCE, MEMBER & MEDIA' },
+          { id: 'tv_display', label: 'Smart TV Display', icon: Tv, group: 'COMMERCE, MEMBER & MEDIA' },
+          {
+            id: 'music_player',
+            label: 'RAW SONIC',
+            icon: Music,
+            badge: musicState.playing ? 'ON' : undefined,
+            group: 'COMMERCE, MEMBER & MEDIA',
+          },
+
+          // Inbox, AI & Hospitality
+          {
+            id: 'inbox',
+            label: 'Unified Inbox',
+            icon: MessageSquare,
+            badge: unreadBadge > 0 ? unreadBadge : undefined,
+            group: 'INBOX, AI & HOSPITALITY',
+          },
+          { id: 'ai', label: 'KOJI AI Assistant', icon: Sparkles, group: 'INBOX, AI & HOSPITALITY' },
+          { id: 'ops_knowledge', label: 'Knowledge Base & SOP', icon: BookOpen, group: 'INBOX, AI & HOSPITALITY' },
+          { id: 'hospitality', label: 'Hospitality & Reservasi', icon: BedDouble, group: 'INBOX, AI & HOSPITALITY' },
+
+          // Pengaturan & SaaS
+          { id: 'ops_settings', label: 'Pengaturan Toko & CMS', icon: Sliders, group: 'PENGATURAN & SAAS' },
+          { id: 'settings', label: 'Cabang, Staf & MFA', icon: Settings, group: 'PENGATURAN & SAAS' },
+          { id: 'billing', label: 'Langganan & Billing', icon: CreditCard, group: 'PENGATURAN & SAAS' },
+          ...(isPlatform
+            ? [{ id: 'super_admin' as SaasModuleId, label: 'Super Admin', icon: ShieldCheck, badge: 'RDT', group: 'PENGATURAN & SAAS' }]
+            : []),
         ];
 
-  const extraSearchItems: Array<{ id: SaasModuleId; label: string; icon: React.ComponentType<any> }> = [
-    { id: 'ops_kds', label: 'Dapur & Bar (KDS Legacy)', icon: ChefHat },
-    { id: 'ops_menu', label: 'Menu & Harga', icon: Coffee },
-    { id: 'ops_payroll', label: 'Payroll & Tim', icon: ClipboardCheck },
-    { id: 'billing', label: 'Subscription & Plans', icon: CreditCard },
-  ];
+  const groupedNav = useMemo(() => {
+    const map = new Map<string, NavItem[]>();
+    for (const item of navItems) {
+      const list = map.get(item.group) || [];
+      list.push(item);
+      map.set(item.group, list);
+    }
+    return Array.from(map.entries());
+  }, [navItems]);
+
+  const extraSearchItems: Array<{ id: SaasModuleId; label: string; icon: React.ComponentType<any> }> = [];
 
   const allSearchItems = [...navItems, ...extraSearchItems];
   const searchMatches = allSearchItems.filter((i) => i.label.toLowerCase().includes(searchQuery.trim().toLowerCase()));
@@ -324,44 +387,48 @@ export function KojiSaasShell({
         </button>
       </div>
 
-      {/* Main Navigation */}
-      <nav className={`flex-1 overflow-y-auto ${collapsed ? 'px-2' : 'px-3'} pb-3 space-y-1`}>
-        {!collapsed && (
-          <div className="px-2.5 pb-1.5 pt-1 text-[10px] font-bold uppercase tracking-[0.1em] text-[#5A6A5C]">
-            {isPlatform && !hasTenantWorkspace ? 'PLATFORM CONTROL' : 'MAIN NAVIGATION'}
-          </div>
-        )}
-        {navItems.map((item) => {
-          const active = moduleId === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              title={collapsed ? item.label : undefined}
-              onClick={() => {
-                setModuleId(item.id);
-                setMobileNavOpen(false);
-              }}
-              className={`w-full flex items-center ${collapsed ? 'justify-center px-0 py-2.5' : 'gap-2.5 px-3 py-2'} rounded-full text-[12px] lg:text-[13px] font-medium transition-all ${
-                active
-                  ? 'koji-nav-active font-semibold'
-                  : 'text-[#2E3F30] hover:bg-white/55 hover:text-[#1A3A24]'
-              }`}
-            >
-              <item.icon className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-[#3D523E]'}`} />
-              {!collapsed && <span className="truncate flex-1 text-left">{item.label}</span>}
-              {!collapsed && item.badge !== undefined && (
-                <span
-                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                    active ? 'bg-white/25 text-white' : 'bg-[#1A3A24] text-white'
+      {/* Main Navigation — Full Enterprise Grouped Sidebar (Zero Missing Features) */}
+      <nav className={`flex-1 overflow-y-auto ${collapsed ? 'px-2' : 'px-3'} pb-3 space-y-3`}>
+        {groupedNav.map(([groupLabel, items]) => (
+          <div key={groupLabel} className="space-y-0.5">
+            {!collapsed && (
+              <div className="px-2.5 pb-1 pt-1 text-[9.5px] font-extrabold uppercase tracking-[0.11em] text-[#5A6A5C]/90">
+                {groupLabel}
+              </div>
+            )}
+            {items.map((item) => {
+              const active = moduleId === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  title={collapsed ? item.label : undefined}
+                  onClick={() => {
+                    setModuleId(item.id);
+                    setMobileNavOpen(false);
+                  }}
+                  className={`w-full flex items-center ${collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 px-3 py-1.5'} rounded-full text-[12px] lg:text-[12.5px] font-medium transition-all ${
+                    active
+                      ? 'koji-nav-active font-semibold'
+                      : 'text-[#2E3F30] hover:bg-white/55 hover:text-[#1A3A24]'
                   }`}
                 >
-                  {item.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
+                  <item.icon className={`w-3.5 h-3.5 lg:w-4 lg:h-4 shrink-0 ${active ? 'text-white' : 'text-[#3D523E]'}`} />
+                  {!collapsed && <span className="truncate flex-1 text-left">{item.label}</span>}
+                  {!collapsed && item.badge !== undefined && (
+                    <span
+                      className={`text-[9.5px] font-bold px-1.5 py-0.5 rounded-full ${
+                        active ? 'bg-white/25 text-white' : 'bg-[#1A3A24] text-white'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ))}
       </nav>
 
       {/* Bottom Active Tenant + Upgrade Plan Liquid Glass Cards */}

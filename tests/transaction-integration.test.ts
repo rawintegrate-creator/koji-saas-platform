@@ -381,4 +381,46 @@ describe('End-to-End Transaction Integration (Outbox, Commerce→KDS, POS→Fina
     });
     assert.equal(crossTr.status, 404);
   });
+
+  it('17. Standard Tenant Member Portal (/member), Dine-In Table Checkout & Order Tracker (/orders/:num) + isolation', async () => {
+    // Customer joins Tenant A's Member & Loyalty program
+    const joinA = await call(base, 'POST', '/api/public/sites/tx-cafe-a/member', {
+      body: { name: 'Raka Member', phone: '081234560001', email: 'raka@test.id' },
+    });
+    assert.equal(joinA.status, 200);
+    assert.equal(joinA.json.member.tier, 'Bronze');
+    assert.ok(joinA.json.member.points >= 10);
+
+    // Dine-In checkout requires tableCode
+    const noTable = await call(base, 'POST', '/api/public/sites/tx-cafe-a/checkout', {
+      body: {
+        customerName: 'Raka Member',
+        customerPhone: '081234560001',
+        fulfillmentType: 'dine_in',
+        items: [{ productId: productAId, quantity: 1 }],
+      },
+    });
+    assert.equal(noTable.status, 400);
+
+    // Valid Dine-In checkout with tableCode succeeds
+    const dineIn = await call(base, 'POST', '/api/public/sites/tx-cafe-a/checkout', {
+      body: {
+        customerName: 'Raka Member',
+        customerPhone: '081234560001',
+        fulfillmentType: 'dine_in',
+        tableCode: 'T-07',
+        items: [{ productId: productAId, quantity: 1 }],
+      },
+    });
+    assert.equal(dineIn.status, 201);
+    const ordNum = dineIn.json.orderNumber;
+
+    // Order tracker returns order on Tenant A, 404 on Tenant B (strict isolation)
+    const trackA = await call(base, 'GET', `/api/public/sites/tx-cafe-a/orders/${encodeURIComponent(ordNum)}`);
+    assert.equal(trackA.status, 200);
+    assert.ok(String(trackA.json.order.notes).includes('T-07'));
+
+    const trackB = await call(base, 'GET', `/api/public/sites/tx-bistro-b/orders/${encodeURIComponent(ordNum)}`);
+    assert.equal(trackB.status, 404);
+  });
 });

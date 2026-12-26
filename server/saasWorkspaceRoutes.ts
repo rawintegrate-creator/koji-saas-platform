@@ -665,11 +665,24 @@ export function registerWorkspaceRoutes(
       res.status(400).json({ error: 'Customer name and phone number are required.' });
       return;
     }
-    const fulfillmentType = body.fulfillmentType === 'delivery' ? 'delivery' : 'pickup';
+    const rawFulfillment = String(body.fulfillmentType || 'pickup').toLowerCase();
+    const fulfillmentType: 'pickup' | 'delivery' = rawFulfillment === 'delivery' ? 'delivery' : 'pickup';
+    const orderChannelMode = rawFulfillment === 'dine_in' ? 'dine_in' : fulfillmentType;
+    const tableCode = String(body.tableCode || '').trim().slice(0, 24);
+    if (orderChannelMode === 'dine_in' && !tableCode) {
+      res.status(400).json({ error: 'Table number / code is required for Dine-In orders.' });
+      return;
+    }
     if (fulfillmentType === 'delivery' && !String(body.shippingAddress || '').trim()) {
       res.status(400).json({ error: 'Delivery address is required for delivery orders.' });
       return;
     }
+    const mergedNotes = [
+      orderChannelMode === 'dine_in' ? `[DINE-IN MEJA ${tableCode}]` : '',
+      String(body.notes || '').trim(),
+    ]
+      .filter(Boolean)
+      .join(' ');
 
     const computed = computeServerCheckout(db, tenant.id, {
       items: body.items,
@@ -726,7 +739,7 @@ export function registerWorkspaceRoutes(
         computed.data.taxIdr,
         computed.data.totalIdr,
         String(body.paymentMethod || 'cash_on_pickup'),
-        String(body.notes || ''),
+        mergedNotes,
         ts,
         ts
       );
@@ -791,6 +804,131 @@ export function registerWorkspaceRoutes(
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)
     `).run(id, tenant.id, name, phone, String(req.body?.customerEmail || ''), Math.max(1, Math.min(50, Number(req.body?.partySize || 2))), reservedFor, String(req.body?.notes || ''), nowMs());
     res.status(201).json({ ok: true, reservationId: id, status: 'pending' });
+  });
+
+  // Tenant-Isolated Public Member & Loyalty Portal (same member & voucher experience as KOJI SPACE, for EVERY tenant!)
+  app.post('/api/public/sites/:slug/member', (req: Request, res: Response) => {
+    const slug = String(req.params.slug || '').trim().toLowerCase();
+    const tenant = db
+      .prepare(`SELECT id, name, slug FROM tenants WHERE slug = ? AND status != 'archived'`)
+      .get(slug) as { id: string; name: string; slug: string } | undefined;
+    if (!tenant) {
+      res.status(404).json({ error: 'Storefront not found.' });
+      return;
+    }
+    const phone = String(req.body?.phone || '').trim().slice(0, 32);
+    const name = String(req.body?.name || '').trim().slice(0, 80);
+    const email = String(req.body?.email || '').trim().toLowerCase().slice(0, 120);
+    if (!phone || phone.length < 7) {
+      res.status(400).json({ error: 'Nomor WhatsApp / HP valid wajib diisi (min. 7 digit).' });
+      return;
+    }
+
+    const ts = nowMs();
+    let cus = db
+      .prepare(`SELECT * FROM commerce_customers WHERE tenant_id = ? AND phone = ?`)
+      .get(tenant.id, phone) as Record<string, unknown> | undefined;
+
+    if (!cus) {
+      if (!name || name.length < 2) {
+        res.status(400).json({ error: 'Nama lengkap wajib diisi untuk pendaftaran member baru.' });
+        return;
+      }
+      const id = uid('cus');
+      db.prepare(`
+        INSERT INTO commerce_customers (id, tenant_id, name, email, phone, addresses_json, tags_json, segment, orders_count, total_spent_idr, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, '[]', '["member"]', 'member', 0, 0, ?, ?)
+      `).run(id, tenant.id, name, email, phone, ts, ts);
+      cus = db.prepare(`SELECT * FROM commerce_customers WHERE id = ?`).get(id) as Record<string, unknown>;
+    }
+
+    const totalSpent = Number(cus.total_spent_idr || 0);
+    const ordersCount = Number(cus.orders_count || 0);
+    const points = 10 + Math.floor(totalSpent / 10000);
+    const tier = points >= 300 ? 'Gold' : points >= 100 ? 'Silver' : 'Bronze';
+
+    const recentOrders = db
+      .prepare(`
+        SELECT order_number, fulfillment_type, total_idr, status, payment_status, fulfillment_status, created_at
+        FROM commerce_orders
+        WHERE tenant_id = ? AND customer_phone = ?
+        ORDER BY created_at DESC
+        LIMIT 8
+      `)
+      .all(tenant.id, phone);
+
+    const activeVouchers = db
+      .prepare(`
+        SELECT code, title, discount_type, value, min_order_idr
+        FROM commerce_discounts
+        WHERE tenant_id = ? AND active = 1
+        ORDER BY created_at DESC
+        LIMIT 8
+      `)
+      .all(tenant.id);
+
+    res.json({
+      member: {
+        id: String(cus.id),
+        name: String(cus.name),
+        phone: String(cus.phone),
+        email: String(cus.email || ''),
+        points,
+        tier,
+        ordersCount,
+        totalSpentIdr: totalSpent,
+        tenantName: tenant.name,
+      },
+      recentOrders,
+      vouchers: activeVouchers,
+    });
+  });
+
+  // Public Tenant-Scoped Live Order Tracker (zero PII)
+  app.get('/api/public/sites/:slug/orders/:orderNumber', (req: Request, res: Response) => {
+    const slug = String(req.params.slug || '').trim().toLowerCase();
+    const orderNumber = String(req.params.orderNumber || '').trim();
+    const tenant = db
+      .prepare(`SELECT id, name FROM tenants WHERE slug = ? AND status != 'archived'`)
+      .get(slug) as { id: string; name: string } | undefined;
+    if (!tenant) {
+      res.status(404).json({ error: 'Storefront not found.' });
+      return;
+    }
+    const ord = db
+      .prepare(`
+        SELECT id, order_number, fulfillment_type, items_json, total_idr, status, payment_status, fulfillment_status, notes, created_at
+        FROM commerce_orders
+        WHERE tenant_id = ? AND upper(order_number) = upper(?)
+      `)
+      .get(tenant.id, orderNumber) as Record<string, unknown> | undefined;
+    if (!ord) {
+      res.status(404).json({ error: `Pesanan "${orderNumber}" tidak ditemukan di ${tenant.name}.` });
+      return;
+    }
+    let kdsStatus: string | null = null;
+    try {
+      const ticket = db
+        .prepare(`SELECT status FROM kds_tickets WHERE tenant_id = ? AND upper(order_number) = upper(?) ORDER BY created_at DESC LIMIT 1`)
+        .get(tenant.id, orderNumber) as { status?: string } | undefined;
+      kdsStatus = ticket?.status || null;
+    } catch {
+      // ignore if kds table empty
+    }
+    res.json({
+      order: {
+        orderNumber: String(ord.order_number),
+        fulfillmentType: String(ord.fulfillment_type),
+        totalIdr: Number(ord.total_idr || 0),
+        status: String(ord.status),
+        paymentStatus: String(ord.payment_status),
+        fulfillmentStatus: String(ord.fulfillment_status),
+        kdsStatus,
+        items: safeJsonParse(ord.items_json, []),
+        notes: String(ord.notes || ''),
+        createdAt: Number(ord.created_at || 0),
+      },
+    });
   });
 
   // =========================================================================
