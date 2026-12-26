@@ -186,7 +186,7 @@ export function WebsiteBuilderStudio({
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
         {/* Editor Panel */}
         <div className="xl:col-span-5 koji-saas-card overflow-hidden">
-          <div className="flex items-center border-b border-zinc-200 overflow-x-auto bg-zinc-50 px-2 pt-1.5 gap-1">
+          <div className="koji-pill-tabs bg-white/55 border-b border-white/80 p-2.5">
             {([
               ['sections', 'Sections', Eye],
               ['templates', 'Templates', LayoutTemplate],
@@ -198,9 +198,7 @@ export function WebsiteBuilderStudio({
                 key={id}
                 type="button"
                 onClick={() => setTab(id)}
-                className={`px-2.5 py-2 text-xs font-medium inline-flex items-center gap-1 border-b-2 whitespace-nowrap ${
-                  tab === id ? 'border-[#596B42] text-zinc-900' : 'border-transparent text-zinc-500'
-                }`}
+                className={`koji-pill-tab ${tab === id ? 'is-active' : ''}`}
               >
                 <Icon className="w-3.5 h-3.5" />{label}
               </button>

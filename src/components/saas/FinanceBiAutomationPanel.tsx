@@ -173,7 +173,7 @@ export function FinanceLedgerStudio({ api, tenantSlug }: { api: SaasApiClient; t
           <button type="submit" className="koji-saas-btn-primary w-full py-2">Post Journal</button>
         </form>
 
-        <div className="koji-saas-card overflow-x-auto lg:col-span-2">
+        <div className="koji-saas-card koji-table-wrap lg:col-span-2">
           <div className="px-4 py-3 border-b border-zinc-200 font-semibold text-sm">Chart of Accounts</div>
           <table className="koji-saas-table">
             <thead><tr><th>Code</th><th>Account</th><th>Type</th><th>Debit</th><th>Credit</th></tr></thead>
@@ -212,7 +212,7 @@ export function FinanceLedgerStudio({ api, tenantSlug }: { api: SaasApiClient; t
           <button type="submit" disabled={!stkForm.productId} className="koji-saas-btn-primary w-full py-2">Append Ledger Entry</button>
         </form>
 
-        <div className="koji-saas-card overflow-x-auto lg:col-span-2">
+        <div className="koji-saas-card koji-table-wrap lg:col-span-2">
           <div className="px-4 py-3 border-b border-zinc-200 font-semibold text-sm">Immutable Stock Movement Ledger</div>
           <table className="koji-saas-table">
             <thead><tr><th>Time</th><th>Product</th><th>Type</th><th>Delta</th><th>Balance</th><th>Note</th></tr></thead>
@@ -404,7 +404,7 @@ export function BiCrmAutomationStudio({ api, tenantSlug }: { api: SaasApiClient;
           </button>
         </form>
 
-        <div className="koji-saas-card overflow-x-auto lg:col-span-2">
+        <div className="koji-saas-card koji-table-wrap lg:col-span-2">
           <div className="px-4 py-3 border-b border-zinc-200 font-semibold text-sm">Automation Rules ({rules.length}) & Recent Runs ({runs.length})</div>
           <table className="koji-saas-table">
             <thead><tr><th>Rule / Event</th><th>Action / Status</th><th>Time</th></tr></thead>

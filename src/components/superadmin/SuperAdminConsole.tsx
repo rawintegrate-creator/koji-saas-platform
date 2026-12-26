@@ -211,8 +211,8 @@ export function SuperAdminConsole({ api, onTenantCreated }: SuperAdminConsolePro
         </div>
       )}
 
-      {/* Sub-navigation */}
-      <div className="flex items-center gap-1.5 border-b border-zinc-200 overflow-x-auto pb-0.5">
+      {/* Pill-First Wrapping Sub-navigation (Anti-Scroll) */}
+      <div className="koji-pill-tabs pb-1">
         {([
           ['overview', 'Overview', Activity],
           ['tenants', 'Tenants', Building2],
@@ -225,11 +225,7 @@ export function SuperAdminConsole({ api, onTenantCreated }: SuperAdminConsolePro
             key={id}
             type="button"
             onClick={() => setTab(id)}
-            className={`px-3.5 py-2 text-xs font-medium inline-flex items-center gap-1.5 border-b-2 transition-colors whitespace-nowrap ${
-              tab === id
-                ? 'border-[#596B42] text-zinc-900'
-                : 'border-transparent text-zinc-500 hover:text-zinc-800'
-            }`}
+            className={`koji-pill-tab ${tab === id ? 'is-active' : ''}`}
           >
             <Icon className="w-3.5 h-3.5" />
             {label}
@@ -319,7 +315,7 @@ export function SuperAdminConsole({ api, onTenantCreated }: SuperAdminConsolePro
             </button>
           </div>
 
-          <div className="koji-saas-card overflow-x-auto">
+          <div className="koji-saas-card koji-table-wrap">
             <table className="koji-saas-table">
               <thead>
                 <tr>
@@ -414,7 +410,7 @@ export function SuperAdminConsole({ api, onTenantCreated }: SuperAdminConsolePro
             ))}
           </div>
 
-          <div className="koji-saas-card overflow-x-auto">
+          <div className="koji-saas-card koji-table-wrap">
             <div className="px-4 py-3 border-b border-zinc-200 font-semibold text-sm">Invoices (No fake paid statuses)</div>
             <table className="koji-saas-table">
               <thead>
@@ -441,7 +437,7 @@ export function SuperAdminConsole({ api, onTenantCreated }: SuperAdminConsolePro
       {/* GLOBAL USERS */}
       {tab === 'users' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="koji-saas-card overflow-x-auto">
+          <div className="koji-saas-card koji-table-wrap">
             <div className="px-4 py-3 border-b border-zinc-200 font-semibold text-sm">RAW DIGITAL TECH Platform Operators</div>
             <table className="koji-saas-table">
               <thead><tr><th>Email</th><th>Role</th><th>Status</th></tr></thead>
@@ -456,7 +452,7 @@ export function SuperAdminConsole({ api, onTenantCreated }: SuperAdminConsolePro
               </tbody>
             </table>
           </div>
-          <div className="koji-saas-card overflow-x-auto">
+          <div className="koji-saas-card koji-table-wrap">
             <div className="px-4 py-3 border-b border-zinc-200 font-semibold text-sm">Tenant Memberships</div>
             <table className="koji-saas-table">
               <thead><tr><th>User</th><th>Tenant</th><th>Role</th></tr></thead>
@@ -476,7 +472,7 @@ export function SuperAdminConsole({ api, onTenantCreated }: SuperAdminConsolePro
 
       {/* SECURITY & AUDIT */}
       {tab === 'security' && (
-        <div className="koji-saas-card overflow-x-auto">
+        <div className="koji-saas-card koji-table-wrap">
           <div className="px-4 py-3 border-b border-zinc-200 font-semibold text-sm">Platform-Wide Immutable Audit Log</div>
           <table className="koji-saas-table">
             <thead><tr><th>Time</th><th>Actor</th><th>Type</th><th>Action</th><th>Tenant / Target</th></tr></thead>

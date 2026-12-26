@@ -121,8 +121,25 @@ export function KojiSaasShell({
   flagshipCmsNode,
 }: KojiSaasShellProps) {
   const [moduleId, setModuleId] = useState<SaasModuleId>('dashboard');
-  const [collapsed, setCollapsed] = useState(false);
+  // Desktop-First Proportional Scaling:
+  // On Tablet (768px - 1023px), default to compact icon-rail so the workspace stays wide & crisp;
+  // on Desktop (>= 1024px), default to full docked sidebar. User can expand/collapse anytime.
+  const [collapsed, setCollapsed] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 && window.innerWidth < 1024 : false
+  );
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  useEffect(() => {
+    const onResize = () => {
+      if (window.innerWidth >= 768 && window.innerWidth < 1024) {
+        setCollapsed(true);
+      } else if (window.innerWidth >= 1024) {
+        setCollapsed(false);
+      }
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -270,26 +287,33 @@ export function KojiSaasShell({
     .slice(0, 2)
     .toUpperCase();
 
+  const activeNavMeta =
+    allSearchItems.find((i) => i.id === moduleId) ||
+    ({ id: moduleId, label: moduleId === 'billing' ? 'Subscription & Plans' : 'Workspace', icon: LayoutDashboard } as const);
+
   const sidebarContent = (
     <div className="flex flex-col h-full">
       {/* Top Geometric KOJI Brand Mark */}
-      <div className="h-16 px-4 flex items-center justify-between gap-2 shrink-0">
+      <div className={`h-14 lg:h-16 flex items-center ${collapsed ? 'justify-center px-2' : 'justify-between px-4'} gap-2 shrink-0`}>
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-xl bg-[#1A3A24] text-white flex items-center justify-center font-black text-sm tracking-tighter shadow-sm shrink-0">
             K
           </div>
           {!collapsed && (
-            <span className="text-lg font-extrabold tracking-tight text-[#1A3A24] truncate">KOJI</span>
+            <span className="text-base lg:text-lg font-extrabold tracking-tight text-[#1A3A24] truncate">KOJI</span>
           )}
         </div>
-        <button
-          type="button"
-          onClick={() => setCollapsed((v) => !v)}
-          className="hidden md:flex p-1.5 rounded-full text-[#5A6A5C] hover:bg-white/60 transition"
-          aria-label="Toggle sidebar"
-        >
-          {collapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
-        </button>
+        {!collapsed && (
+          <button
+            type="button"
+            onClick={() => setCollapsed(true)}
+            className="hidden md:flex p-1.5 rounded-full text-[#5A6A5C] hover:bg-white/60 transition"
+            aria-label="Collapse sidebar"
+            title="Compact icon rail"
+          >
+            <PanelLeftClose className="w-4 h-4" />
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setMobileNavOpen(false)}
@@ -301,7 +325,7 @@ export function KojiSaasShell({
       </div>
 
       {/* Main Navigation */}
-      <nav className="flex-1 overflow-y-auto px-3 pb-3 space-y-1">
+      <nav className={`flex-1 overflow-y-auto ${collapsed ? 'px-2' : 'px-3'} pb-3 space-y-1`}>
         {!collapsed && (
           <div className="px-2.5 pb-1.5 pt-1 text-[10px] font-bold uppercase tracking-[0.1em] text-[#5A6A5C]">
             {isPlatform && !hasTenantWorkspace ? 'PLATFORM CONTROL' : 'MAIN NAVIGATION'}
@@ -313,11 +337,12 @@ export function KojiSaasShell({
             <button
               key={item.id}
               type="button"
+              title={collapsed ? item.label : undefined}
               onClick={() => {
                 setModuleId(item.id);
                 setMobileNavOpen(false);
               }}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-full text-[13px] font-medium transition-all ${
+              className={`w-full flex items-center ${collapsed ? 'justify-center px-0 py-2.5' : 'gap-2.5 px-3 py-2'} rounded-full text-[12px] lg:text-[13px] font-medium transition-all ${
                 active
                   ? 'koji-nav-active font-semibold'
                   : 'text-[#2E3F30] hover:bg-white/55 hover:text-[#1A3A24]'
@@ -414,17 +439,17 @@ export function KojiSaasShell({
   );
 
   return (
-    <div className="koji-saas-root min-h-[100dvh] flex">
-      {/* Desktop & Tablet Liquid Glass Sidebar */}
+    <div className="koji-saas-root min-h-[100dvh] w-full max-w-full overflow-x-clip flex">
+      {/* Desktop & Tablet Liquid Glass Sidebar (Tablet defaults to compact icon-rail, expandable anytime) */}
       <aside
-        className={`hidden md:flex flex-col koji-glass-sidebar shrink-0 transition-all sticky top-0 h-[100dvh] ${
-          collapsed ? 'w-[68px]' : 'w-[242px]'
+        className={`hidden md:flex flex-col koji-glass-sidebar shrink-0 transition-all duration-200 sticky top-0 h-[100dvh] ${
+          collapsed ? 'w-[64px]' : 'w-[228px] lg:w-[242px]'
         }`}
       >
         {sidebarContent}
       </aside>
 
-      {/* Mobile Drawer */}
+      {/* Mobile Drawer (< md) */}
       {mobileNavOpen && (
         <div className="fixed inset-0 z-50 md:hidden flex">
           <div className="fixed inset-0 bg-[#1A3A24]/35 backdrop-blur-xs" onClick={() => setMobileNavOpen(false)} />
@@ -435,40 +460,63 @@ export function KojiSaasShell({
       )}
 
       {/* Main Content Area */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        {/* Liquid Glass Chrome Top Bar */}
-        <header className="px-4 sm:px-6 pt-3.5 pb-2 flex items-center justify-between gap-3 sticky top-0 z-20">
-          <div className="flex items-center gap-2.5 flex-1 max-w-xl">
+      <div className="flex-1 min-w-0 max-w-full flex flex-col">
+        {/* Single Sticky Global Header (Sidebar Toggle + Breadcrumb + Quick Search + Branch + Account) */}
+        <header className="px-3 md:px-4 lg:px-6 pt-3 pb-2 flex items-center justify-between gap-2 lg:gap-3 sticky top-0 z-20 max-w-full">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            {/* Mobile Drawer Trigger */}
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
-              className="md:hidden koji-glass-pill p-2 text-[#1A3A24]"
+              className="md:hidden koji-glass-pill w-9 h-9 inline-flex items-center justify-center text-[#1A3A24] shrink-0"
               aria-label="Open menu"
             >
               <Menu className="w-4 h-4" />
             </button>
 
+            {/* Tablet / Desktop Rail Toggle */}
+            <button
+              type="button"
+              onClick={() => setCollapsed((v) => !v)}
+              className="hidden md:inline-flex koji-glass-pill w-9 h-9 items-center justify-center text-[#2E3F30] hover:text-[#1A3A24] shrink-0"
+              aria-label="Toggle sidebar width"
+              title={collapsed ? 'Expand sidebar' : 'Compact sidebar'}
+            >
+              {collapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+            </button>
+
+            {/* Active Workspace Breadcrumb */}
+            <div className="hidden sm:flex items-center gap-1.5 min-w-0 max-w-[180px] lg:max-w-[240px] pr-1">
+              <span className="text-[11px] font-semibold text-[#5A6A5C] truncate hidden xl:inline">
+                {activeTenant.name}
+              </span>
+              <span className="text-[#A6B392] hidden xl:inline">/</span>
+              <span className="text-xs lg:text-sm font-extrabold text-[#16281B] truncate">
+                {activeNavMeta.label}
+              </span>
+            </div>
+
             {/* Full-Pill Frosted Glass Search Trigger */}
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              className="koji-glass-pill flex-1 flex items-center justify-between gap-2 px-4 py-2 text-xs text-[#5A6A5C] hover:text-[#1A3A24] transition"
+              className="koji-glass-pill flex-1 min-w-0 max-w-md flex items-center justify-between gap-2 px-3.5 py-2 text-xs text-[#5A6A5C] hover:text-[#1A3A24] transition"
             >
-              <span className="inline-flex items-center gap-2 truncate">
-                <Search className="w-3.5 h-3.5 text-[#3D523E]" />
-                <span className="truncate">Search anything...</span>
+              <span className="inline-flex items-center gap-2 min-w-0 truncate">
+                <Search className="w-3.5 h-3.5 text-[#3D523E] shrink-0" />
+                <span className="truncate">Search modules...</span>
               </span>
-              <kbd className="hidden sm:inline text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-white/75 border border-white text-[#34432D]">
+              <kbd className="hidden sm:inline text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-white/75 border border-white text-[#34432D] shrink-0">
                 ⌘K
               </kbd>
             </button>
           </div>
 
           {/* Right Chrome Controls */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 lg:gap-2 shrink-0">
             {(context?.branches?.length || 0) > 0 && hasTenantWorkspace && (
               <select
-                className="hidden lg:block koji-glass-pill text-xs font-semibold text-[#1B281D] px-3.5 py-2 outline-none max-w-[190px]"
+                className="hidden md:block koji-glass-pill text-[11px] lg:text-xs font-semibold text-[#1B281D] px-2.5 lg:px-3.5 py-1.5 lg:py-2 outline-none max-w-[130px] lg:max-w-[185px] truncate"
                 value={activeBranchId || ''}
                 onChange={(e) => setActiveBranchId(e.target.value)}
               >
@@ -558,8 +606,10 @@ export function KojiSaasShell({
 
         {/* Module Body */}
         <main
-          className={`flex-1 min-w-0 ${
-            OPS_TAB_BY_MODULE[moduleId] ? 'p-3 sm:p-5' : 'px-4 sm:px-6 py-4 max-w-[1440px] w-full mx-auto'
+          className={`flex-1 min-w-0 max-w-full ${
+            OPS_TAB_BY_MODULE[moduleId]
+              ? 'p-2.5 md:p-3.5 lg:p-5'
+              : 'px-3 md:px-4 lg:px-6 py-3 lg:py-4 max-w-[1440px] w-full mx-auto'
           }`}
         >
           {moduleId === 'dashboard' && (

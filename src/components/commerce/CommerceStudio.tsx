@@ -203,7 +203,7 @@ export function CommerceStudio({ api, tenantSlug }: CommerceStudioProps) {
       {error && <div className="koji-saas-card p-3 border-red-200 bg-red-50 text-red-700 text-xs flex items-center gap-2"><CircleAlert className="w-4 h-4" />{error}</div>}
       {notice && <div className="koji-saas-card p-3 border-emerald-200 bg-emerald-50 text-emerald-800 text-xs flex items-center justify-between"><span className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4" />{notice}</span><button type="button" onClick={() => setNotice(null)}><X className="w-3.5 h-3.5" /></button></div>}
 
-      <div className="flex items-center gap-1 border-b border-zinc-200 overflow-x-auto pb-0.5">
+      <div className="koji-pill-tabs pb-1">
         {([
           ['overview', 'Analytics', BarChart3],
           ['products', 'Products', Package],
@@ -217,9 +217,7 @@ export function CommerceStudio({ api, tenantSlug }: CommerceStudioProps) {
             key={id}
             type="button"
             onClick={() => setTab(id)}
-            className={`px-3.5 py-2 text-xs font-medium inline-flex items-center gap-1.5 border-b-2 whitespace-nowrap ${
-              tab === id ? 'border-[#596B42] text-zinc-900' : 'border-transparent text-zinc-500 hover:text-zinc-800'
-            }`}
+            className={`koji-pill-tab ${tab === id ? 'is-active' : ''}`}
           >
             <Icon className="w-3.5 h-3.5" />
             {label}
@@ -283,7 +281,7 @@ export function CommerceStudio({ api, tenantSlug }: CommerceStudioProps) {
       {tab === 'products' && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="relative flex-1 min-w-[220px] max-w-md">
+            <div className="relative flex-1 min-w-0 w-full sm:max-w-md">
               <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-2.5" />
               <input
                 className="koji-saas-input pl-9"
@@ -303,7 +301,7 @@ export function CommerceStudio({ api, tenantSlug }: CommerceStudioProps) {
             )}
           </div>
 
-          <div className="koji-saas-card overflow-x-auto">
+          <div className="koji-saas-card koji-table-wrap">
             <table className="koji-saas-table">
               <thead>
                 <tr>
@@ -383,7 +381,7 @@ export function CommerceStudio({ api, tenantSlug }: CommerceStudioProps) {
 
       {/* ORDERS */}
       {tab === 'orders' && (
-        <div className="koji-saas-card overflow-x-auto">
+        <div className="koji-saas-card koji-table-wrap">
           <table className="koji-saas-table">
             <thead><tr><th>Order #</th><th>Customer</th><th>Channel</th><th>Total</th><th>Payment</th><th>Fulfillment</th><th>Status</th><th></th></tr></thead>
             <tbody>
@@ -427,7 +425,7 @@ export function CommerceStudio({ api, tenantSlug }: CommerceStudioProps) {
             </select>
             <button type="submit" className="koji-saas-btn-primary w-full py-2 text-xs">Save Customer</button>
           </form>
-          <div className="koji-saas-card overflow-x-auto lg:col-span-2">
+          <div className="koji-saas-card koji-table-wrap lg:col-span-2">
             <table className="koji-saas-table">
               <thead><tr><th>Customer</th><th>Contact</th><th>Segment</th><th>Orders</th><th>Total Spent</th></tr></thead>
               <tbody>
@@ -469,7 +467,7 @@ export function CommerceStudio({ api, tenantSlug }: CommerceStudioProps) {
             <input type="number" min={0} className="koji-saas-input text-xs" placeholder="Minimum Order (IDR)" value={discountForm.minOrderIdr} onChange={(e) => setDiscountForm({ ...discountForm, minOrderIdr: Number(e.target.value) })} />
             <button type="submit" className="koji-saas-btn-primary w-full py-2 text-xs">Create Discount</button>
           </form>
-          <div className="koji-saas-card overflow-x-auto lg:col-span-2">
+          <div className="koji-saas-card koji-table-wrap lg:col-span-2">
             <table className="koji-saas-table">
               <thead><tr><th>Code</th><th>Type / Value</th><th>Min Spend</th><th>Usage</th><th></th></tr></thead>
               <tbody>

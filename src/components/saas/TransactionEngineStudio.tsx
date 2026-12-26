@@ -309,7 +309,7 @@ export function TransactionEngineStudio({ api, tenantSlug, activeBranchId }: Tra
       </div>
 
       {/* Sub-navigation */}
-      <div className="flex flex-wrap gap-1.5 border-b border-[#DCE0DC] pb-2">
+      <div className="koji-pill-tabs pb-1">
         {[
           { id: 'kds', label: 'Unified KDS Queue', icon: ChefHat },
           { id: 'bom', label: 'Recipe BOM & Ingredients', icon: Layers },
@@ -448,7 +448,7 @@ export function TransactionEngineStudio({ api, tenantSlug, activeBranchId }: Tra
               </button>
             </form>
 
-            <div className="koji-saas-card overflow-x-auto">
+            <div className="koji-saas-card koji-table-wrap">
               <div className="px-4 py-3 border-b border-[#DCE0DC] font-semibold text-xs text-[#26382B]">
                 Ingredient Stock Ledger ({ingredients.length})
               </div>
@@ -575,7 +575,7 @@ export function TransactionEngineStudio({ api, tenantSlug, activeBranchId }: Tra
               </button>
             </form>
 
-            <div className="koji-saas-card overflow-x-auto">
+            <div className="koji-saas-card koji-table-wrap">
               <div className="px-4 py-3 border-b border-[#DCE0DC] font-semibold text-xs text-[#26382B]">
                 Active Recipe Versions ({recipes.length})
               </div>
@@ -616,7 +616,7 @@ export function TransactionEngineStudio({ api, tenantSlug, activeBranchId }: Tra
 
       {/* TAB 3: TRANSACTIONAL OUTBOX MONITOR */}
       {tab === 'outbox' && (
-        <div className="koji-saas-card overflow-x-auto">
+        <div className="koji-saas-card koji-table-wrap">
           <div className="px-4 py-3 border-b border-[#DCE0DC] flex items-center justify-between">
             <span className="text-xs font-bold text-[#26382B]">
               Transactional Outbox Events (Idempotent Delivery &amp; Replay)

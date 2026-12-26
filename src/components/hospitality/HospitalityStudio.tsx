@@ -104,7 +104,7 @@ export function HospitalityStudio({ api, tenantSlug }: { api: SaasApiClient; ten
           <button type="submit" className="koji-saas-btn-primary w-full py-2">Book Room</button>
         </form>
 
-        <div className="koji-saas-card overflow-x-auto lg:col-span-2">
+        <div className="koji-saas-card koji-table-wrap lg:col-span-2">
           <div className="px-4 py-3 border-b border-zinc-200 font-semibold text-sm">Reservations</div>
           <table className="koji-saas-table">
             <thead><tr><th>Room</th><th>Guest</th><th>Dates</th><th>Total</th><th>Status</th></tr></thead>

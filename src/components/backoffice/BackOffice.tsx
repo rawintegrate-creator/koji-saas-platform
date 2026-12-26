@@ -4218,7 +4218,7 @@ export function BackOffice({
   const renderSubTabs = (
     items: { id: AdminTab; label: string; badge?: number; icon?: React.ReactNode }[]
   ) => (
-    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-neutral-200/80 mb-1">
+    <div className="flex flex-wrap items-center gap-1.5 pb-1.5 border-b border-neutral-200/80 mb-1 max-w-full">
       {items.map((item) => {
         const active = tab === item.id;
         return (
@@ -4226,10 +4226,10 @@ export function BackOffice({
             key={item.id}
             type="button"
             onClick={() => setTab(item.id)}
-            className={`px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
               active
-                ? 'bg-[#14261C] text-[#F7F6F2]'
-                : 'text-neutral-600 hover:bg-neutral-200/60 hover:text-[#14261C]'
+                ? 'bg-[#1A3A24] text-[#F7F6F2] shadow-xs'
+                : 'bg-white/75 border border-neutral-200/80 text-neutral-700 hover:bg-white hover:text-[#1A3A24]'
             }`}
           >
             {item.icon}
@@ -4537,18 +4537,17 @@ export function BackOffice({
           </button>
         ) : embeddedInSaasShell ? (
           isManagerOrOwner ? (
-            <div className="px-4 sm:px-6 pt-4 pb-1 flex flex-wrap items-center justify-between gap-2">
-              <div className="text-sm font-bold text-[#26382B]">{pageTitleMap[tab]}</div>
+            <div className="px-3 md:px-4 lg:px-6 pt-3 pb-1 flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => void openReadinessModal(storeConfig.isOpen ? 'close' : 'open')}
-                className={`h-8 px-3 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                className={`h-7 px-3 rounded-full border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   storeConfig.isOpen
                     ? 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100'
                     : 'bg-red-50 border-red-200 text-red-800 hover:bg-red-100'
                 }`}
               >
-                {storeConfig.isOpen ? 'Toko Buka' : 'Toko Tutup'}
+                Status Outlet: {storeConfig.isOpen ? 'Toko Buka' : 'Toko Tutup'}
               </button>
             </div>
           ) : null
@@ -5534,7 +5533,7 @@ export function BackOffice({
                     </div>
                   </div>
 
-                  <div className="bg-white border border-neutral-200 rounded-xl overflow-x-auto">
+                  <div className="bg-white border border-neutral-200 rounded-xl overflow-hidden max-w-full">
                     <table className="w-full min-w-[840px] text-left text-sm border-collapse">
                       <thead>
                         <tr className="border-b border-neutral-200 bg-neutral-50 text-xs font-mono uppercase text-neutral-500">
@@ -6009,7 +6008,7 @@ export function BackOffice({
                   </div>
 
                   {/* Desktop Table View */}
-                  <div className="hidden md:block bg-white border border-neutral-200 rounded-xl overflow-x-auto">
+                  <div className="hidden md:block bg-white border border-neutral-200 rounded-xl overflow-hidden max-w-full">
                     <table className="w-full min-w-[920px] text-left text-sm border-collapse">
                       <thead>
                         <tr className="border-b border-neutral-200 bg-neutral-50 text-xs font-mono uppercase text-neutral-500">
@@ -7676,8 +7675,8 @@ export function BackOffice({
           {/* ================= PENGATURAN TERPUSAT (STRICT OWNER-ONLY, 6 TABS) ================= */}
           {tab === 'settings' && isOwner && (
             <div className="space-y-4">
-              {/* Sub-tab navigation */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 border-b border-neutral-200">
+              {/* Pill-First Wrapping Sub-tab navigation (Anti-Scroll) */}
+              <div className="flex flex-wrap items-center gap-1.5 pb-1.5 border-b border-neutral-200 max-w-full">
                 {(
                   [
                     { id: 'general', label: 'Umum & Toko', icon: <Store className="w-3.5 h-3.5" /> },

@@ -223,6 +223,14 @@
   flex-shrink: 0;
 }
 
+/* Global Zero Horizontal Scroll Guard */
+html,
+body,
+#root {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 @media print {
   .no-print {
     display: none !important;

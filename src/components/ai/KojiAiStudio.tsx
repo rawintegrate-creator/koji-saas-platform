@@ -115,7 +115,7 @@ export function KojiAiStudio({ api, tenantSlug }: { api: SaasApiClient; tenantSl
           <button type="submit" className="koji-saas-btn-primary w-full py-2">Request Approval</button>
         </form>
 
-        <div className="koji-saas-card overflow-x-auto lg:col-span-2">
+        <div className="koji-saas-card koji-table-wrap lg:col-span-2">
           <div className="px-4 py-3 border-b border-zinc-200 font-semibold text-sm">Approval Queue</div>
           <table className="koji-saas-table">
             <thead><tr><th>Action</th><th>Summary</th><th>Status</th><th>Decision</th></tr></thead>

@@ -43,7 +43,7 @@ export function SubscriptionBillingPanel({ api, tenantSlug }: { api: SaasApiClie
         </div>
       </div>
 
-      <div className="koji-saas-card overflow-x-auto">
+      <div className="koji-saas-card koji-table-wrap">
         <div className="px-4 py-3 border-b border-zinc-200 font-semibold text-sm">Invoices</div>
         <table className="koji-saas-table">
           <thead><tr><th>Invoice #</th><th>Amount</th><th>Status</th><th>Due Date</th></tr></thead>
@@ -438,7 +438,7 @@ export function SettingsSecurityPanel({ api, tenantSlug }: { api: SaasApiClient;
           <div className="space-y-3">
             <div className="flex flex-wrap gap-2 items-center max-w-xl">
               <input
-                className="koji-saas-input text-xs font-mono flex-1 min-w-[180px]"
+                className="koji-saas-input text-xs font-mono flex-1 min-w-0 w-full sm:w-auto"
                 placeholder="Current 6-digit TOTP code"
                 value={mfaCode}
                 onChange={(e) => setMfaCode(e.target.value)}
@@ -493,7 +493,7 @@ export function SettingsSecurityPanel({ api, tenantSlug }: { api: SaasApiClient;
         </div>
       </div>
 
-      <div className="koji-saas-card overflow-x-auto">
+      <div className="koji-saas-card koji-table-wrap">
         <div className="px-4 py-3 border-b border-zinc-200 flex items-center gap-2 font-semibold text-sm"><ShieldCheck className="w-4 h-4 text-[#596B42]" />Tenant Audit Log</div>
         <table className="koji-saas-table">
           <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Target</th></tr></thead>

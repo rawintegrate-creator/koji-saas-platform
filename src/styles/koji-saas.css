@@ -1,4 +1,5 @@
 /* KOJI SaaS Platform — LIQUID GLASS CHROME iOS SaaS · ARMY LEAF GREEN Design System
+ * Desktop-First Proportional Scaling + Zero Horizontal Scroll + Pill-First Navigation
  * Palette:
  *   Army leaf green: #596B42
  *   Deep olive:      #34432D
@@ -26,7 +27,15 @@
   --ks-accent-deep: #1a3a24;
   --ks-sage: #a6b392;
   --ks-radius: 22px;
+  --ks-pad-card: 1.25rem;
+  --ks-table-font: 0.8125rem;
+  --ks-table-th-font: 0.6875rem;
+  --ks-table-px: 0.9rem;
+  --ks-table-py: 0.7rem;
 
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
   background-color: var(--ks-bg);
   background-image:
     linear-gradient(135deg, rgba(244, 247, 242, 0.76) 0%, rgba(234, 240, 231, 0.62) 50%, rgba(242, 245, 239, 0.78) 100%),
@@ -40,6 +49,19 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+.koji-saas-root *,
+.koji-saas-root *::before,
+.koji-saas-root *::after {
+  box-sizing: border-box;
+}
+
+.koji-saas-root main,
+.koji-saas-root section,
+.koji-saas-root article {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .koji-saas-root h1,
 .koji-saas-root h2,
 .koji-saas-root h3 {
@@ -49,6 +71,8 @@
 
 .koji-saas-card,
 .koji-glass-panel {
+  min-width: 0;
+  max-width: 100%;
   background: linear-gradient(145deg, rgba(255, 255, 255, 0.76) 0%, rgba(245, 248, 243, 0.56) 100%);
   backdrop-filter: blur(22px) saturate(165%);
   -webkit-backdrop-filter: blur(22px) saturate(165%);
@@ -62,7 +86,7 @@
 }
 
 .koji-glass-sidebar {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.66) 0%, rgba(239, 244, 237, 0.58) 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.68) 0%, rgba(239, 244, 237, 0.6) 100%);
   backdrop-filter: blur(26px) saturate(170%);
   -webkit-backdrop-filter: blur(26px) saturate(170%);
   border-right: 1px solid rgba(255, 255, 255, 0.85);
@@ -80,6 +104,45 @@
   box-shadow:
     0 4px 16px -6px rgba(24, 46, 28, 0.12),
     inset 0 1.5px 1px rgba(255, 255, 255, 0.96);
+}
+
+/* Pill-First Wrapping Navigation & Filter Container (Zero Horizontal Scroll) */
+.koji-pill-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 100%;
+}
+
+.koji-pill-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.68);
+  color: var(--ks-ink-secondary);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.koji-pill-tab:hover {
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--ks-accent-deep);
+  border-color: rgba(166, 179, 146, 0.55);
+}
+
+.koji-pill-tab.is-active {
+  background: linear-gradient(180deg, #274c32 0%, #1a3a24 100%);
+  color: #ffffff;
+  border-color: rgba(26, 58, 36, 0.9);
+  box-shadow: 0 5px 14px -6px rgba(26, 58, 36, 0.55);
 }
 
 .koji-nav-active {
@@ -132,6 +195,7 @@
 
 .koji-saas-input {
   width: 100%;
+  min-width: 0;
   background: rgba(255, 255, 255, 0.88);
   color: var(--ks-ink);
   border: 1px solid rgba(166, 179, 146, 0.55);
@@ -150,31 +214,42 @@
   box-shadow: 0 0 0 3px rgba(89, 107, 66, 0.18);
 }
 
+/* Anti-Scroll Responsive Table Container & Proportional Scaling */
+.koji-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+}
+
 .koji-saas-table {
   width: 100%;
+  max-width: 100%;
+  table-layout: auto;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 0.8125rem;
+  font-size: var(--ks-table-font);
 }
 
 .koji-saas-table th {
   text-align: left;
-  font-size: 0.6875rem;
+  font-size: var(--ks-table-th-font);
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   color: var(--ks-muted);
   background: rgba(240, 245, 238, 0.78);
   border-bottom: 1px solid rgba(166, 179, 146, 0.35);
-  padding: 0.7rem 0.95rem;
-  white-space: nowrap;
+  padding: var(--ks-table-py) var(--ks-table-px);
+  overflow-wrap: break-word;
 }
 
 .koji-saas-table td {
-  padding: 0.75rem 0.95rem;
+  padding: var(--ks-table-py) var(--ks-table-px);
   border-bottom: 1px solid rgba(220, 224, 220, 0.55);
   color: var(--ks-ink-secondary);
   vertical-align: middle;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .koji-saas-table tbody tr:hover td {
@@ -194,9 +269,118 @@
   border: 1px solid transparent;
 }
 
+/* ============================================================================
+ * DESKTOP-FIRST PROPORTIONAL SCALING PER BREAKPOINT (Zero Horizontal Scroll)
+ * ============================================================================ */
+
+/* Tablet Landscape & Compact Desktop (768px - 1100px):
+ * Preserves full desktop dashboard multi-column density while scaling down typography,
+ * padding, gaps, and table cells proportionally so zero horizontal scroll occurs. */
+@media (max-width: 1100px) and (min-width: 768px) {
+  .koji-saas-root {
+    --ks-radius: 18px;
+    --ks-pad-card: 0.9rem;
+    --ks-table-font: 0.72rem;
+    --ks-table-th-font: 0.625rem;
+    --ks-table-px: 0.5rem;
+    --ks-table-py: 0.5rem;
+    font-size: 13px;
+  }
+
+  .koji-saas-root h1 {
+    font-size: 1.25rem !important;
+    line-height: 1.25;
+  }
+
+  .koji-saas-root h2 {
+    font-size: 0.9rem;
+  }
+
+  .koji-pill-tab {
+    padding: 0.35rem 0.65rem;
+    font-size: 0.7rem;
+  }
+
+  .koji-saas-input {
+    padding: 0.45rem 0.7rem;
+    font-size: 0.78rem;
+    border-radius: 12px;
+  }
+
+  .koji-saas-badge {
+    padding: 0.15rem 0.48rem;
+    font-size: 0.625rem;
+  }
+}
+
+/* Mobile (< 768px):
+ * Clean 1-2 col stack, comfortable touch targets, and stacked card rows for wide tables
+ * guaranteeing scrollWidth <= clientWidth on 390px viewports. */
+@media (max-width: 767px) {
+  .koji-saas-root {
+    --ks-radius: 18px;
+    --ks-pad-card: 0.85rem;
+    --ks-table-font: 0.75rem;
+    --ks-table-px: 0.65rem;
+    --ks-table-py: 0.5rem;
+    background-attachment: scroll;
+  }
+
+  .koji-pill-tab {
+    padding: 0.38rem 0.7rem;
+    font-size: 0.72rem;
+  }
+
+  .koji-saas-table thead {
+    display: none;
+  }
+
+  .koji-saas-table,
+  .koji-saas-table tbody,
+  .koji-saas-table tr,
+  .koji-saas-table td {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .koji-saas-table tbody tr {
+    padding: 0.65rem 0.75rem;
+    border-bottom: 1px solid rgba(166, 179, 146, 0.32);
+    background: rgba(255, 255, 255, 0.45);
+  }
+
+  .koji-saas-table td {
+    padding: 0.2rem 0;
+    border-bottom: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem;
+  }
+}
+
 /* Harmonize embedded Operations ERP tabs inside .koji-saas-root to Liquid Glass Army Leaf Green */
 .koji-saas-root .cc-root {
   background: transparent !important;
+  max-width: 100%;
+  overflow-x: clip;
+}
+.koji-saas-root .cc-root table {
+  max-width: 100%;
+  table-layout: auto;
+}
+.koji-saas-root .cc-root th,
+.koji-saas-root .cc-root td {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1100px) and (min-width: 768px) {
+  .koji-saas-root .cc-root th,
+  .koji-saas-root .cc-root td {
+    padding: 0.45rem 0.5rem;
+    font-size: 0.72rem;
+  }
 }
 .koji-saas-root .cc-root .bg-\[\#EA580C\] {
   background-color: #274c32 !important;
