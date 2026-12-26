@@ -489,8 +489,92 @@ export function registerTenantStudioRoutes(
   });
 
   // ============================================================================
-  // C. IN-STORE MUSIC & AMBIENCE PLAYER (KOJILISTEN™ FOR EVERY TENANT)
+  // C. IN-STORE MUSIC & AMBIENCE PLAYER (RAW MUSIK / RAW SONIC FOR EVERY TENANT)
   // ============================================================================
+  // Online Music & Live Radio Search proxy (zero API key: iTunes Song Previews + Radio Browser Live Streams)
+  app.get('/api/music/search', async (req: Request, res: Response) => {
+    const access = await ctx.resolveTenantAccess(req, res, { permission: 'dashboard:read' });
+    if (!access) return;
+
+    const q = String(req.query.q || '').trim().slice(0, 100);
+    const kind = String(req.query.kind || 'all').toLowerCase(); // 'all' | 'song' | 'radio'
+    if (q.length < 2) {
+      res.status(400).json({ error: 'Kata kunci pencarian minimal 2 karakter.' });
+      return;
+    }
+
+    const songs: Array<Record<string, unknown>> = [];
+    const radios: Array<Record<string, unknown>> = [];
+
+    const tasks: Array<Promise<void>> = [];
+
+    if (kind === 'all' || kind === 'song') {
+      tasks.push(
+        (async () => {
+          try {
+            const url = `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&entity=song&limit=12`;
+            const r = await fetch(url, { signal: AbortSignal.timeout(7000) });
+            if (!r.ok) return;
+            const j = (await r.json()) as { results?: Array<Record<string, any>> };
+            for (const item of j.results || []) {
+              const streamUrl = String(item.previewUrl || '').trim();
+              if (!streamUrl) continue;
+              songs.push({
+                id: `itunes_${item.trackId}`,
+                title: String(item.trackName || 'Untitled'),
+                artist: String(item.artistName || 'Unknown Artist'),
+                album: String(item.collectionName || ''),
+                artworkUrl: String(item.artworkUrl100 || ''),
+                sourceType: 'stream_url',
+                audioUrl: streamUrl,
+                durationSec: Math.round(Number(item.trackTimeMillis || 30000) / 1000),
+                kind: 'song_preview',
+              });
+            }
+          } catch {
+            // graceful fallback if external API unreachable
+          }
+        })()
+      );
+    }
+
+    if (kind === 'all' || kind === 'radio') {
+      tasks.push(
+        (async () => {
+          try {
+            const url = `https://de1.api.radio-browser.info/json/stations/search?name=${encodeURIComponent(q)}&limit=8&hidebroken=true&order=votes&reverse=true`;
+            const r = await fetch(url, {
+              headers: { 'User-Agent': 'RAW-MUSIK-KOJI-SaaS/1.0' },
+              signal: AbortSignal.timeout(7000),
+            });
+            if (!r.ok) return;
+            const list = (await r.json()) as Array<Record<string, any>>;
+            for (const st of list || []) {
+              const streamUrl = String(st.url_resolved || st.url || '').trim();
+              if (!streamUrl || !streamUrl.startsWith('https://')) continue;
+              radios.push({
+                id: `radio_${st.stationuuid}`,
+                title: String(st.name || 'Live Radio').trim(),
+                artist: `Live Radio · ${String(st.country || 'Global')}${st.bitrate ? ` (${st.bitrate}kbps)` : ''}`,
+                album: String(st.tags || '').slice(0, 60),
+                artworkUrl: String(st.favicon || ''),
+                sourceType: 'stream_url',
+                audioUrl: streamUrl,
+                durationSec: 0,
+                kind: 'live_radio',
+              });
+            }
+          } catch {
+            // graceful fallback
+          }
+        })()
+      );
+    }
+
+    await Promise.all(tasks);
+    res.json({ query: q, results: [...songs, ...radios], songsCount: songs.length, radiosCount: radios.length });
+  });
+
   app.get('/api/music/library', async (req: Request, res: Response) => {
     const access = await ctx.resolveTenantAccess(req, res, { permission: 'dashboard:read' });
     if (!access) return;

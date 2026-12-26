@@ -341,7 +341,24 @@ export function createSaasApiClient(opts: {
     updateTvConfig: (body: any) =>
       request<any>('/api/tv/config', { method: 'PUT', body: JSON.stringify(body) }),
 
-    // In-Store Music & Ambience Player
+    // In-Store Music & Ambience Player (RAW MUSIK / RAW SONIC)
+    musicSearch: (q: string, kind: 'all' | 'song' | 'radio' = 'all') =>
+      request<{
+        query: string;
+        results: Array<{
+          id: string;
+          title: string;
+          artist: string;
+          album: string;
+          artworkUrl: string;
+          sourceType: 'stream_url';
+          audioUrl: string;
+          durationSec: number;
+          kind: 'song_preview' | 'live_radio';
+        }>;
+        songsCount: number;
+        radiosCount: number;
+      }>(`/api/music/search?q=${encodeURIComponent(q)}&kind=${encodeURIComponent(kind)}`),
     musicLibrary: () => request<{ playlists: any[]; tracks: any[] }>('/api/music/library'),
     createMusicPlaylist: (body: any) =>
       request<{ playlist: any }>('/api/music/playlists', { method: 'POST', body: JSON.stringify(body) }),

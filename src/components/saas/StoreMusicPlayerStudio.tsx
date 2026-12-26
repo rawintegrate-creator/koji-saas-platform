@@ -3,8 +3,10 @@ import {
   CheckCircle2,
   CircleAlert,
   Disc3,
+  Globe,
   Heart,
   ListMusic,
+  Loader2,
   Music,
   Pause,
   Play,
@@ -42,6 +44,55 @@ export function StoreMusicPlayerStudio({ api, tenantSlug }: { api: SaasApiClient
   const [player, setPlayer] = useState<PlayerState>(storeMusicEngine.getState());
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  // Online Music & Live Radio Search (iTunes Previews + Radio Browser — Zero API Key)
+  const [onlineQuery, setOnlineQuery] = useState('');
+  const [onlineKind, setOnlineKind] = useState<'all' | 'song' | 'radio'>('all');
+  const [onlineLoading, setOnlineLoading] = useState(false);
+  const [onlineResults, setOnlineResults] = useState<any[]>([]);
+  const [onlineSearched, setOnlineSearched] = useState(false);
+
+  const runOnlineSearch = async (queryOverride?: string, kindOverride?: 'all' | 'song' | 'radio') => {
+    const q = (queryOverride ?? onlineQuery).trim();
+    const k = kindOverride ?? onlineKind;
+    if (q.length < 2) {
+      setError('Masukkan minimal 2 karakter untuk mencari lagu atau radio online.');
+      return;
+    }
+    setError(null);
+    setOnlineLoading(true);
+    setOnlineSearched(true);
+    try {
+      const res = await api.musicSearch(q, k);
+      setOnlineResults(res.results || []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mencari musik online.');
+    } finally {
+      setOnlineLoading(false);
+    }
+  };
+
+  const handleSaveOnlineToPlaylist = async (item: any) => {
+    const targetPl = selectedPlaylistId.startsWith('__') ? playlists[0]?.id : selectedPlaylistId;
+    if (!targetPl) {
+      setError('Buat minimal 1 playlist dulu untuk menyimpan lagu.');
+      return;
+    }
+    setError(null);
+    try {
+      await api.createMusicTrack({
+        playlistId: targetPl,
+        title: item.title,
+        artist: item.artist,
+        sourceType: 'stream_url',
+        audioUrl: item.audioUrl,
+      });
+      setNotice(`"${item.title}" disimpan ke playlist!`);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan lagu ke playlist.');
+    }
+  };
 
   const [plForm, setPlForm] = useState({ name: '', daypart: 'all', description: '' });
   const [trackForm, setTrackForm] = useState({
@@ -288,6 +339,155 @@ export function StoreMusicPlayerStudio({ api, tenantSlug }: { api: SaasApiClient
             />
           </div>
         </div>
+      </div>
+
+      {/* ONLINE MUSIC & LIVE RADIO SEARCH (RAW SONIC / RAW MUSIK) */}
+      <div className="koji-saas-card p-5 space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-extrabold text-[#16281B]">
+            <Globe className="w-4 h-4 text-[#596B42]" />
+            <span>Cari Musik Online &amp; Radio Live 24/7</span>
+          </div>
+          <span className="koji-saas-badge bg-emerald-50 text-emerald-800 text-[10px]">
+            Gratis · Tanpa API Key
+          </span>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void runOnlineSearch();
+          }}
+          className="flex flex-col sm:flex-row gap-2"
+        >
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 text-[#5A6A5C] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              className="koji-saas-input pl-10 text-xs"
+              placeholder='Cari lagu, artis, atau radio (mis. "lofi cafe", "jazz", "acoustic", "tulus")...'
+              value={onlineQuery}
+              onChange={(e) => setOnlineQuery(e.target.value)}
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={onlineLoading}
+            className="koji-saas-btn-primary px-5 py-2 text-xs inline-flex items-center justify-center gap-1.5 shrink-0"
+          >
+            {onlineLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
+            Cari Online
+          </button>
+        </form>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {([
+            ['all', 'Semua'],
+            ['song', 'Lagu Online'],
+            ['radio', 'Radio Live 24/7'],
+          ] as const).map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => {
+                setOnlineKind(k);
+                if (onlineQuery.trim().length >= 2) void runOnlineSearch(onlineQuery, k);
+              }}
+              className={`koji-pill-tab text-[11px] py-1 px-3 ${onlineKind === k ? 'is-active' : ''}`}
+            >
+              {label}
+            </button>
+          ))}
+          <span className="text-[10px] text-[#5A6A5C] mx-1">Mood cepat:</span>
+          {['lofi cafe', 'jazz', 'bossa nova', 'acoustic', 'indie chill'].map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              onClick={() => {
+                setOnlineQuery(preset);
+                void runOnlineSearch(preset, onlineKind);
+              }}
+              className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white/75 border border-white text-[#2E3F30] hover:bg-white cursor-pointer"
+            >
+              {preset}
+            </button>
+          ))}
+        </div>
+
+        {onlineSearched && (
+          <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+            {onlineLoading ? (
+              <div className="p-6 text-center text-xs text-[#5A6A5C]">Mencari lagu &amp; stasiun radio online...</div>
+            ) : onlineResults.length === 0 ? (
+              <div className="p-5 text-center text-xs text-[#5A6A5C] rounded-2xl bg-white/60 border border-white">
+                Tidak ada hasil ditemukan untuk &ldquo;{onlineQuery}&rdquo;. Coba kata kunci lain (mis. &ldquo;jazz&rdquo; atau &ldquo;lofi&rdquo;).
+              </div>
+            ) : (
+              onlineResults.map((item) => {
+                const asTrack: StoreTrack = {
+                  id: item.id,
+                  playlist_id: '__online__',
+                  title: item.title,
+                  artist: item.artist,
+                  source_type: 'stream_url',
+                  audio_url: item.audioUrl,
+                  synth_preset: 'lofi_cafe',
+                };
+                const isPlayingThis = player.track?.id === item.id && player.playing;
+                return (
+                  <div
+                    key={item.id}
+                    className="p-2.5 rounded-2xl bg-white/75 border border-white flex items-center justify-between gap-3 hover:bg-white transition"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      {item.artworkUrl ? (
+                        <img src={item.artworkUrl} alt={item.title} className="w-10 h-10 rounded-xl object-cover shrink-0 border border-white" />
+                      ) : (
+                        <div className="w-10 h-10 rounded-xl bg-[#1A3A24] text-white flex items-center justify-center shrink-0">
+                          {item.kind === 'live_radio' ? <Radio className="w-4 h-4" /> : <Music className="w-4 h-4" />}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-[#16281B] truncate">{item.title}</div>
+                        <div className="text-[11px] text-[#5A6A5C] truncate flex items-center gap-1.5">
+                          <span className="truncate">{item.artist}</span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold shrink-0 ${
+                              item.kind === 'live_radio'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-[#EEF2EC] text-[#34432D]'
+                            }`}
+                          >
+                            {item.kind === 'live_radio' ? 'LIVE RADIO' : 'LAGU ONLINE'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => (isPlayingThis ? storeMusicEngine.toggle() : storeMusicEngine.play(asTrack))}
+                        className="koji-saas-btn-primary px-3 py-1.5 text-[11px] inline-flex items-center gap-1"
+                      >
+                        {isPlayingThis ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                        {isPlayingThis ? 'Pause' : 'Putar'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleSaveOnlineToPlaylist(item)}
+                        className="koji-saas-btn-secondary px-2.5 py-1.5 text-[11px] inline-flex items-center gap-1"
+                        title="Simpan ke playlist outlet"
+                      >
+                        <Plus className="w-3 h-3" />
+                        Simpan
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
       </div>
 
       {/* Quick Smart Library Chips (RAW SONIC / Metrolist-style library shortcuts) */}
