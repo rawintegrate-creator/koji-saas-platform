@@ -1052,6 +1052,151 @@ export function registerWorkspaceRoutes(
     res.status(201).json({ ok: true, reservationId: id, status: 'pending' });
   });
 
+  // Self-Hosted Native Member Auth (Zero-Firebase, scrypt password hashing, tenant-scoped)
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS native_member_accounts (
+      id TEXT PRIMARY KEY,
+      tenant_id TEXT NOT NULL,
+      email TEXT NOT NULL,
+      name TEXT NOT NULL,
+      phone TEXT NOT NULL DEFAULT '',
+      password_hash TEXT NOT NULL,
+      member_code TEXT NOT NULL,
+      points INTEGER NOT NULL DEFAULT 10,
+      lifetime_points INTEGER NOT NULL DEFAULT 10,
+      tier TEXT NOT NULL DEFAULT 'Seed',
+      marketing_consent INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      UNIQUE (tenant_id, email)
+    );
+  `);
+
+  const hashNativePw = (pw: string): string => {
+    const salt = crypto.randomBytes(16).toString('hex');
+    const derived = crypto.scryptSync(pw, salt, 64).toString('hex');
+    return `scrypt$${salt}$${derived}`;
+  };
+  const verifyNativePw = (pw: string, stored: string): boolean => {
+    const parts = stored.split('$');
+    if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
+    try {
+      const derived = crypto.scryptSync(pw, parts[1], 64);
+      const expected = Buffer.from(parts[2], 'hex');
+      return derived.length === expected.length && crypto.timingSafeEqual(derived, expected);
+    } catch {
+      return false;
+    }
+  };
+
+  app.post('/api/public/members/register-native', (req: Request, res: Response) => {
+    const slug = String(req.body?.tenantSlug || 'koji-space').trim().toLowerCase();
+    const tenant = db
+      .prepare(`SELECT id, name, slug FROM tenants WHERE slug = ? AND status != 'archived'`)
+      .get(slug) as { id: string; name: string; slug: string } | undefined;
+    if (!tenant) {
+      res.status(404).json({ error: 'Tenant tidak ditemukan.' });
+      return;
+    }
+    const email = String(req.body?.email || '').trim().toLowerCase().slice(0, 120);
+    const password = String(req.body?.password || '');
+    const name = String(req.body?.name || '').trim().slice(0, 80);
+    const phone = String(req.body?.phone || '').trim().slice(0, 32);
+    const marketingConsent = req.body?.marketingConsent ? 1 : 0;
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      res.status(400).json({ error: 'Format email tidak valid.' });
+      return;
+    }
+    if (password.length < 6) {
+      res.status(400).json({ error: 'Password minimal 6 karakter.' });
+      return;
+    }
+    if (name.length < 2) {
+      res.status(400).json({ error: 'Nama minimal 2 karakter.' });
+      return;
+    }
+
+    const existing = db
+      .prepare(`SELECT id FROM native_member_accounts WHERE tenant_id = ? AND email = ?`)
+      .get(tenant.id, email) as { id: string } | undefined;
+    if (existing) {
+      res.status(409).json({ error: 'Email sudah terdaftar. Silakan pindah ke tab Masuk Member.' });
+      return;
+    }
+
+    const ts = nowMs();
+    const id = uid('nmb');
+    const memberCode = `KJ-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    db.prepare(`
+      INSERT INTO native_member_accounts (
+        id, tenant_id, email, name, phone, password_hash, member_code, points, lifetime_points, tier, marketing_consent, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 10, 10, 'Seed', ?, ?, ?)
+    `).run(id, tenant.id, email, name, phone, hashNativePw(password), memberCode, marketingConsent, ts, ts);
+
+    // Sync member into commerce_customers for unified CRM
+    if (phone || email) {
+      const existingCus = phone
+        ? db.prepare(`SELECT id FROM commerce_customers WHERE tenant_id = ? AND phone = ?`).get(tenant.id, phone)
+        : db.prepare(`SELECT id FROM commerce_customers WHERE tenant_id = ? AND email = ?`).get(tenant.id, email);
+      if (!existingCus) {
+        db.prepare(`
+          INSERT INTO commerce_customers (id, tenant_id, name, email, phone, addresses_json, tags_json, segment, orders_count, total_spent_idr, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, '[]', '["member","native_auth"]', 'member', 0, 0, ?, ?)
+        `).run(uid('cus'), tenant.id, name, email, phone || memberCode, ts, ts);
+      }
+    }
+
+    res.status(201).json({
+      ok: true,
+      bonusAwarded: 10,
+      member: {
+        id,
+        memberCode,
+        name,
+        phone,
+        email,
+        points: 10,
+        lifetimePoints: 10,
+        tier: 'Seed',
+      },
+    });
+  });
+
+  app.post('/api/public/members/login-native', (req: Request, res: Response) => {
+    const slug = String(req.body?.tenantSlug || 'koji-space').trim().toLowerCase();
+    const tenant = db
+      .prepare(`SELECT id, name, slug FROM tenants WHERE slug = ? AND status != 'archived'`)
+      .get(slug) as { id: string; name: string; slug: string } | undefined;
+    if (!tenant) {
+      res.status(404).json({ error: 'Tenant tidak ditemukan.' });
+      return;
+    }
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const password = String(req.body?.password || '');
+    const row = db
+      .prepare(`SELECT * FROM native_member_accounts WHERE tenant_id = ? AND email = ?`)
+      .get(tenant.id, email) as Record<string, unknown> | undefined;
+    if (!row || !verifyNativePw(password, String(row.password_hash || ''))) {
+      res.status(401).json({ error: 'Email atau password member tidak sesuai.' });
+      return;
+    }
+    res.json({
+      ok: true,
+      bonusAwarded: 0,
+      member: {
+        id: String(row.id),
+        memberCode: String(row.member_code),
+        name: String(row.name),
+        phone: String(row.phone || ''),
+        email: String(row.email),
+        points: Number(row.points || 0),
+        lifetimePoints: Number(row.lifetime_points || 0),
+        tier: String(row.tier || 'Seed'),
+      },
+    });
+  });
+
   // Tenant-Isolated Public Member & Loyalty Portal (same member & voucher experience as KOJI SPACE, for EVERY tenant!)
   app.post('/api/public/sites/:slug/member', (req: Request, res: Response) => {
     const slug = String(req.params.slug || '').trim().toLowerCase();

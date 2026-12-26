@@ -63,6 +63,9 @@ export function MemberOnboardingModal() {
   const [googleNotice, setGoogleNotice] = useState<string | null>(null);
   const [unauthorizedHost, setUnauthorizedHost] = useState<string | null>(null);
   const [domainCopied, setDomainCopied] = useState(false);
+  const [authMethod, setAuthMethod] = useState<'native' | 'google'>('native');
+  const [nativeMode, setNativeMode] = useState<'register' | 'login'>('register');
+  const [nativePassword, setNativePassword] = useState('');
   const [googleBusy, setGoogleBusy] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
@@ -197,6 +200,68 @@ export function MemberOnboardingModal() {
     setFormError(null);
     setLegacyMemberCode(null);
     setLinkSubmitted(false);
+
+    // Self-Hosted Native KOJI Auth (Zero Firebase dependency — works on ANY domain!)
+    if (authMethod === 'native') {
+      const cleanEmail = email.trim().toLowerCase();
+      const cleanName = name.trim();
+      const cleanPhone = phone.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        setFormError('Masukkan alamat email yang valid.');
+        return;
+      }
+      if (nativePassword.length < 6) {
+        setFormError('Password minimal 6 karakter.');
+        return;
+      }
+      if (nativeMode === 'register' && cleanName.length < 2) {
+        setFormError('Masukkan nama lengkap minimal 2 karakter.');
+        return;
+      }
+      setSubmitting(true);
+      try {
+        const endpoint =
+          nativeMode === 'register'
+            ? '/api/public/members/register-native'
+            : '/api/public/members/login-native';
+        const resp = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            tenantSlug: 'koji-space',
+            email: cleanEmail,
+            password: nativePassword,
+            name: cleanName,
+            phone: cleanPhone,
+            marketingConsent,
+          }),
+        });
+        const json = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          setFormError(json.error || 'Gagal memproses akun member.');
+          return;
+        }
+        setCreatedMember(json.member);
+        setBonusAwarded(Number(json.bonusAwarded || 0));
+        login({
+          name: json.member.name,
+          phone: json.member.phone || '',
+          email: json.member.email,
+          memberId: json.member.memberCode,
+          points: Number(json.member.points || 0),
+          lifetimePoints: Number(json.member.lifetimePoints || 0),
+          tier: json.member.tier || 'Seed',
+          skipNavigate: true,
+          silentToast: true,
+        });
+        setStep('welcome_card');
+      } catch {
+        setFormError('Gagal menghubungi server autentikasi.');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
 
     if (!googleConnected || !googleIdToken) {
       setFormError('Autentikasi Akun Google wajib diselesaikan terlebih dahulu.');
@@ -510,11 +575,98 @@ export function MemberOnboardingModal() {
 
           {step === 'form' && (
             <form id="koji-member-signup-form" onSubmit={handleSubmit} className="space-y-4">
-              <p className="text-xs text-[#4C554F] leading-relaxed m-0">
-                Securely access your KOJI SPACE membership using your Google Account.
-              </p>
+              {/* Primary Switch: Native Self-Hosted Auth (No Firebase Required) vs Google OAuth */}
+              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-full bg-[#132217]/8">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMethod('native');
+                    setFormError(null);
+                  }}
+                  className={`py-2 px-3 rounded-full text-xs font-bold transition cursor-pointer ${
+                    authMethod === 'native' ? 'bg-[#1A3A24] text-white shadow-xs' : 'text-[#2E3F30]'
+                  }`}
+                >
+                  Email &amp; Password (Langsung)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMethod('google');
+                    setFormError(null);
+                  }}
+                  className={`py-2 px-3 rounded-full text-xs font-bold transition cursor-pointer ${
+                    authMethod === 'google' ? 'bg-[#1A3A24] text-white shadow-xs' : 'text-[#2E3F30]'
+                  }`}
+                >
+                  Google (Opsional)
+                </button>
+              </div>
 
-              {/* Step 1 inside form: Mandatory Google Authentication */}
+              {authMethod === 'native' ? (
+                <div className="space-y-3 pt-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-[#14261C]">
+                      {nativeMode === 'register' ? 'Daftar Member Baru (Tanpa Firebase)' : 'Masuk Akun Member'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNativeMode((m) => (m === 'register' ? 'login' : 'register'));
+                        setFormError(null);
+                      }}
+                      className="font-bold text-[#1A3A24] underline cursor-pointer"
+                    >
+                      {nativeMode === 'register' ? 'Sudah punya akun? Masuk' : 'Daftar baru'}
+                    </button>
+                  </div>
+                  {nativeMode === 'register' && (
+                    <input
+                      type="text"
+                      required
+                      maxLength={80}
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Nama Lengkap *"
+                      className="w-full min-h-[44px] px-4 rounded-2xl bg-white border border-[#D7D0C4] text-sm text-[#14261C] placeholder:text-[#8E9690] focus:outline-none focus:ring-2 focus:ring-[#1A3A24]/25 focus:border-[#1A3A24]"
+                    />
+                  )}
+                  <input
+                    type="email"
+                    required
+                    maxLength={120}
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="Alamat Email *"
+                    className="w-full min-h-[44px] px-4 rounded-2xl bg-white border border-[#D7D0C4] text-sm text-[#14261C] placeholder:text-[#8E9690] focus:outline-none focus:ring-2 focus:ring-[#1A3A24]/25 focus:border-[#1A3A24]"
+                  />
+                  {nativeMode === 'register' && (
+                    <input
+                      type="tel"
+                      inputMode="tel"
+                      maxLength={24}
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="Nomor WhatsApp (opsional)"
+                      className="w-full min-h-[44px] px-4 rounded-2xl bg-white border border-[#D7D0C4] text-sm text-[#14261C] placeholder:text-[#8E9690] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#1A3A24]/25 focus:border-[#1A3A24]"
+                    />
+                  )}
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={nativePassword}
+                    onChange={(e) => setNativePassword(e.target.value)}
+                    placeholder="Password (min. 6 karakter) *"
+                    className="w-full min-h-[44px] px-4 rounded-2xl bg-white border border-[#D7D0C4] text-sm text-[#14261C] placeholder:text-[#8E9690] focus:outline-none focus:ring-2 focus:ring-[#1A3A24]/25 focus:border-[#1A3A24]"
+                  />
+                  <p className="text-[11px] text-[#5A6A5C] m-0">
+                    Autentikasi berjalan 100% di server sendiri (scrypt hash + SQLite) — tanpa ketergantungan Firebase Console.
+                  </p>
+                </div>
+              ) : (
+                <>
+              {/* Step 1 inside form: Optional Google Authentication */}
               <div className="space-y-2">
                 {googleConnected && googleIdToken ? (
                   <div className="rounded-2xl bg-[#E7F2EB] border border-[#BFD8C7] px-4 py-3 flex items-center justify-between gap-2">
@@ -615,6 +767,8 @@ export function MemberOnboardingModal() {
                     />
                   </div>
                 </div>
+              )}
+                </>
               )}
 
               {formError && (
@@ -737,9 +891,9 @@ export function MemberOnboardingModal() {
                 type="button"
                 disabled={!acceptedTerms}
                 onClick={() => setStep('form')}
-                className="w-full h-10 rounded-full bg-[#EA580C] hover:bg-[#C2410C] disabled:bg-[#D5CEC2] disabled:text-[#787F7A] text-white font-display font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                className="w-full h-10 rounded-full bg-[#1A3A24] hover:bg-[#274C32] disabled:bg-[#D5CEC2] disabled:text-[#787F7A] text-white font-display font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
-                <span>Setuju &amp; Lanjutkan dengan Google</span>
+                <span>Setuju &amp; Lanjutkan</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             )}
@@ -747,8 +901,8 @@ export function MemberOnboardingModal() {
               <button
                 type="submit"
                 form="koji-member-signup-form"
-                disabled={submitting || !googleConnected || !googleIdToken}
-                className="w-full h-10 rounded-full bg-[#EA580C] hover:bg-[#C2410C] disabled:bg-[#D5CEC2] disabled:text-[#787F7A] text-white font-display font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-[#EA580C]/20 transition-colors cursor-pointer"
+                disabled={submitting || (authMethod === 'google' && (!googleConnected || !googleIdToken))}
+                className="w-full h-10 rounded-full bg-[#1A3A24] hover:bg-[#274C32] disabled:bg-[#D5CEC2] disabled:text-[#787F7A] text-white font-display font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-[#1A3A24]/20 transition-colors cursor-pointer"
               >
                 {submitting ? (
                   <>
