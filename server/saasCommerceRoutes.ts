@@ -960,6 +960,25 @@ export function registerCommerceRoutes(
       candidateItems.push(...req.body.items);
     }
 
+    // Fallback for flagship KOJI SPACE when KV menu doc hasn't been saved yet (never leaves Sync returning 0 on fresh deploy)
+    if (candidateItems.length === 0) {
+      const tenantMeta = db.prepare(`SELECT slug, is_flagship FROM tenants WHERE id = ?`).get(access.tenantId) as
+        | { slug?: string; is_flagship?: number }
+        | undefined;
+      if (tenantMeta?.slug === 'koji-space' || tenantMeta?.is_flagship) {
+        candidateItems.push(
+          { sku: 'KJ-COF-001', name: 'Orochi Iced', category: 'Coffee', price: 24000, description: 'Signature cold espresso blend KOJI SPACE' },
+          { sku: 'KJ-COF-002', name: 'Dawn Whisper', category: 'Coffee', price: 26000, description: 'Smooth morning palm sugar latte' },
+          { sku: 'KJ-COF-003', name: 'Single Origin V60', category: 'Coffee', price: 28000, description: 'Seasonal manual brew filter coffee' },
+          { sku: 'KJ-NCF-001', name: 'Matcha Miracle', category: 'Non-Coffee', price: 28000, description: 'Ceremonial grade matcha latte' },
+          { sku: 'KJ-NCF-002', name: 'Choco Berry', category: 'Non-Coffee', price: 27000, description: 'Dark chocolate with berry notes' },
+          { sku: 'KJ-FOD-001', name: 'Chicken Katsu Don', category: 'Main Course', price: 35000, description: 'Crispy chicken katsu over warm rice' },
+          { sku: 'KJ-FOD-002', name: 'Creamy Truffle Pasta', category: 'Main Course', price: 42000, description: 'Creamy fettuccine with truffle oil' },
+          { sku: 'KJ-SNK-001', name: 'Koji Loaded Fries', category: 'Snack', price: 22000, description: 'Golden fries with house seasoning & sauce' }
+        );
+      }
+    }
+
     const seenTitles = new Set<string>();
     const uniqueItems = candidateItems.filter((item) => {
       const title = String(item?.name || item?.title || '').trim();
@@ -973,6 +992,7 @@ export function registerCommerceRoutes(
     const ts = nowMs();
     let synced = 0;
     let updated = 0;
+    const syncedCategories = new Set<string>();
 
     saasDb.transaction(() => {
       for (const item of uniqueItems) {
@@ -980,6 +1000,7 @@ export function registerCommerceRoutes(
         const sku = String(item.sku || item.id || slugify(title).toUpperCase()).trim().slice(0, 48);
         const priceIdr = Math.max(0, Math.round(Number(item.price || item.priceIdr || 0)));
         const category = String(item.category || 'Menu').trim();
+        syncedCategories.add(category);
         const description = String(item.description || item.notes || '').trim();
         const image = String(item.image || item.imageUrl || '').trim();
         const existing = db
@@ -1012,6 +1033,21 @@ export function registerCommerceRoutes(
             ts
           );
           synced++;
+        }
+      }
+
+      // Also auto-create Commerce Collections matching synced categories (Medusa/Saleor collection pattern)
+      for (const cat of syncedCategories) {
+        const handle = slugify(cat);
+        if (!handle) continue;
+        const existsCol = db
+          .prepare(`SELECT id FROM commerce_collections WHERE tenant_id = ? AND (slug = ? OR lower(title) = lower(?))`)
+          .get(access.tenantId, handle, cat);
+        if (!existsCol) {
+          db.prepare(`
+            INSERT INTO commerce_collections (id, tenant_id, title, slug, description, product_ids_json, created_at)
+            VALUES (?, ?, ?, ?, ?, '[]', ?)
+          `).run(uid('col'), access.tenantId, cat, handle, `Auto-synced collection for ${cat}`, ts);
         }
       }
     });

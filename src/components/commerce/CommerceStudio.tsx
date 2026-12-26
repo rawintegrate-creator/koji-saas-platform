@@ -152,9 +152,9 @@ export function CommerceStudio({ api, tenantSlug }: CommerceStudioProps) {
   const metrics = analytics?.metrics || {};
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
+    <div className="space-y-4 w-full max-w-full min-w-0">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 w-full max-w-full min-w-0">
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span className="koji-saas-badge bg-zinc-900 text-white">NATIVE ENGINE</span>
             <span className="koji-saas-badge bg-zinc-100 text-zinc-600 border-zinc-200">Zero Shopify API Dependency</span>
@@ -173,9 +173,9 @@ export function CommerceStudio({ api, tenantSlug }: CommerceStudioProps) {
               setError(null);
               try {
                 const res = await api.syncMenuToCommerce();
-                setNotice(`Menu synced to KOJI Commerce: ${res.synced} added, ${res.updated} updated (${res.total} total).`);
+                setNotice(`Menu & Collections synced to KOJI Commerce: ${res.synced} added, ${res.updated} updated (${res.total} total).`);
                 setTab('products');
-                await load('products');
+                await Promise.all([load('products'), api.commerceCollections().then((c) => setCollections(c.collections || [])).catch(() => undefined)]);
               } catch (err) {
                 setError(err instanceof Error ? err.message : 'Menu sync failed.');
               }
