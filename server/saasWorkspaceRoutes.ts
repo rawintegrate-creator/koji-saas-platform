@@ -152,9 +152,16 @@ export function registerWorkspaceRoutes(
           .get(tid) as { cnt: number }
       ).cnt;
       const tblDoc = db
-        .prepare(`SELECT doc_json FROM tenant_kv_docs WHERE tenant_id = ? AND doc_key IN ('backoffice_tables','qr_tables') LIMIT 1`)
-        .get(tid) as { doc_json?: string } | undefined;
-      const parsedTbls = safeJsonParse<any>(tblDoc?.doc_json, []);
+        .prepare(`SELECT data_json FROM tenant_kv_docs WHERE tenant_id = ? AND doc_key IN ('backoffice_tables','qr_tables','backoffice-state') ORDER BY updated_at DESC LIMIT 1`)
+        .get(tid) as { data_json?: string } | undefined;
+      const parsedRaw = safeJsonParse<any>(tblDoc?.data_json, []);
+      const parsedTbls = Array.isArray(parsedRaw)
+        ? parsedRaw
+        : Array.isArray(parsedRaw?.tables)
+        ? parsedRaw.tables
+        : Array.isArray(parsedRaw?.qrTables)
+        ? parsedRaw.qrTables
+        : [];
       if (Array.isArray(parsedTbls) && parsedTbls.length > 0) {
         tablesTotal = parsedTbls.length;
         tablesOccupied = parsedTbls.filter((t: any) => t?.status && t.status !== 'available').length;

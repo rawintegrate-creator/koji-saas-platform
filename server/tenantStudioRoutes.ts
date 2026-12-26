@@ -414,10 +414,16 @@ export function registerTenantStudioRoutes(
     if (menuItems.length === 0) {
       try {
         const kv = db
-          .prepare(`SELECT doc_json FROM tenant_kv_docs WHERE tenant_id = ? AND doc_key = 'backoffice_catalog'`)
-          .get(tenantId) as { doc_json?: string } | undefined;
-        const parsed = safeJsonParse<any>(kv?.doc_json, null);
-        const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.products) ? parsed.products : [];
+          .prepare(`SELECT data_json FROM tenant_kv_docs WHERE tenant_id = ? AND doc_key IN ('backoffice-state','site-config','backoffice_catalog') ORDER BY updated_at DESC LIMIT 1`)
+          .get(tenantId) as { data_json?: string } | undefined;
+        const parsed = safeJsonParse<any>(kv?.data_json, null);
+        const list = Array.isArray(parsed)
+          ? parsed
+          : Array.isArray(parsed?.products)
+          ? parsed.products
+          : Array.isArray(parsed?.catalog?.products)
+          ? parsed.catalog.products
+          : [];
         if (list.length > 0) {
           menuItems = list
             .filter((item: any) => item && item.available !== false)

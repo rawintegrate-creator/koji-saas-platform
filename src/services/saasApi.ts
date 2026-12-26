@@ -229,9 +229,37 @@ export function createSaasApiClient(opts: {
 
     // Unified Catalog Bridge (Menu <-> Native Commerce)
     syncMenuToCommerce: (items?: any[]) =>
-      request<{ ok: boolean; synced: number; updated: number; total: number }>('/api/commerce/sync-menu', {
+      request<{ ok: boolean; synced: number; updated: number; total: number; lastSyncedAt?: number }>('/api/commerce/sync-menu', {
         method: 'POST',
         body: JSON.stringify(items ? { items } : {}),
+      }),
+    catalogBridge: () =>
+      request<{
+        tenantId: string;
+        commerceCount: number;
+        menuCount: number;
+        linkedCount: number;
+        unmappedCommerceCount: number;
+        priceDiffCount: number;
+        unmappedMenuCount: number;
+        lastSyncedAt: number | null;
+        items: Array<{
+          commerceProductId: string;
+          menuItemId: string | null;
+          title: string;
+          sku: string;
+          category: string;
+          commercePriceIdr: number;
+          menuPriceIdr: number | null;
+          stockQty: number;
+          status: 'synced' | 'pending_pull' | 'price_changed' | 'conflict';
+        }>;
+        unmappedMenuItems: Array<{ id: string; title: string; category: string; priceIdr: number; syncStatus: string }>;
+      }>('/api/commerce/catalog-bridge'),
+    importCommerceToMenu: (productIds?: string[]) =>
+      request<{ ok: boolean; inserted: number; updated: number; total: number; lastSyncedAt: number }>('/api/commerce/import-to-menu', {
+        method: 'POST',
+        body: JSON.stringify(productIds && productIds.length > 0 ? { productIds } : {}),
       }),
 
     // Transaction Engine: Outbox (Trigger.dev), Unified KDS, POS Split-Tender, Versioned Recipe BOM

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDownRight,
+  ArrowLeftRight,
   ArrowRight,
   ArrowUpRight,
   Calendar,
@@ -19,6 +20,7 @@ import {
   Package,
   Plus,
   RefreshCw,
+  Search,
   ShoppingBag,
   Sparkles,
   Sun,
@@ -27,6 +29,7 @@ import {
   Users,
   Utensils,
   Wallet,
+  X,
 } from 'lucide-react';
 import {
   Area,
@@ -108,6 +111,11 @@ export function DashboardOverview({
   const [syncingMenu, setSyncingMenu] = useState(false);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [bridge, setBridge] = useState<any>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerSearch, setPickerSearch] = useState('');
+  const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
+  const [importing, setImporting] = useState(false);
 
   const toggleDark = () => {
     setDarkTheme((prev) => {
@@ -125,12 +133,13 @@ export function DashboardOverview({
     setLoading(true);
     setError(null);
     try {
-      const [dash, pnlRes, ordRes, prdRes, readyRes] = await Promise.allSettled([
+      const [dash, pnlRes, ordRes, prdRes, readyRes, bridgeRes] = await Promise.allSettled([
         api.getDashboard(),
         api.financePnl(),
         api.commerceOrders(),
         api.commerceProducts(),
         api.systemReady(),
+        api.catalogBridge(),
       ]);
       if (dash.status === 'fulfilled') setData(dash.value);
       else setError(dash.reason instanceof Error ? dash.reason.message : 'Unable to load dashboard metrics.');
@@ -138,6 +147,7 @@ export function DashboardOverview({
       if (ordRes.status === 'fulfilled') setOrders(ordRes.value.orders || []);
       if (prdRes.status === 'fulfilled') setProducts(prdRes.value.products || []);
       if (readyRes.status === 'fulfilled') setReadyInfo(readyRes.value);
+      if (bridgeRes.status === 'fulfilled') setBridge(bridgeRes.value);
     } finally {
       setLoading(false);
     }
@@ -150,6 +160,7 @@ export function DashboardOverview({
   const handleOneClickSync = async () => {
     setSyncingMenu(true);
     setSyncNotice(null);
+    setError(null);
     try {
       const res = await api.syncMenuToCommerce();
       setSyncNotice(`Sinkronisasi selesai: ${res.synced} baru, ${res.updated} diperbarui (${res.total} total).`);
@@ -158,6 +169,23 @@ export function DashboardOverview({
       setError(err instanceof Error ? err.message : 'Gagal sinkronisasi menu ke Commerce.');
     } finally {
       setSyncingMenu(false);
+    }
+  };
+
+  const handleImportFromCommerce = async (ids?: string[]) => {
+    setImporting(true);
+    setSyncNotice(null);
+    setError(null);
+    try {
+      const res = await api.importCommerceToMenu(ids);
+      setSyncNotice(`Import Commerce → Menu selesai: ${res.inserted} baru ditambahkan, ${res.updated} ter-link & diperbarui.`);
+      setPickerOpen(false);
+      setSelectedProductIds([]);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengambil produk dari Commerce Studio.');
+    } finally {
+      setImporting(false);
     }
   };
 
@@ -973,6 +1001,75 @@ export function DashboardOverview({
         </div>
       </div>
 
+      {/* COMMERCE & MENU ZERO-DRIFT SYNC BRIDGE CARD */}
+      <div className={`${cardCls} p-4 sm:p-5 space-y-3`}>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="koji-saas-badge bg-[#1A3A24] text-white text-[10px] inline-flex items-center gap-1">
+                <ArrowLeftRight className="w-3 h-3" />
+                ZERO-DRIFT BRIDGE
+              </span>
+              {bridge?.lastSyncedAt && (
+                <span className={`text-[10px] font-mono ${subText}`}>
+                  Last sync: {new Date(bridge.lastSyncedAt).toLocaleString('id-ID')}
+                </span>
+              )}
+            </div>
+            <h2 className={`text-sm sm:text-base font-extrabold mt-1 ${headingText}`}>
+              Commerce Studio ↔ Menu &amp; Harga ({tenantName})
+            </h2>
+            <p className={`text-xs ${subText}`}>
+              Single source of truth berbasis tenant_id. Copy 1, beberapa, atau semua produk dari Commerce Studio ke Menu tanpa duplikasi.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedProductIds([]);
+                setPickerSearch('');
+                setPickerOpen(true);
+              }}
+              className="koji-saas-btn-primary px-3.5 py-2 text-[11px] inline-flex items-center gap-1.5"
+            >
+              <ShoppingBag className="w-3.5 h-3.5" />
+              Ambil dari Commerce Studio
+            </button>
+            <button
+              type="button"
+              disabled={syncingMenu}
+              onClick={() => void handleOneClickSync()}
+              className={`px-3.5 py-2 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 border ${
+                darkTheme ? 'bg-[#1C3324] border-[#2F4F3A] text-white' : 'koji-saas-btn-secondary'
+              }`}
+            >
+              {syncingMenu ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+              Force 2-Way Sync
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div className={`p-3 rounded-2xl ${innerRow}`}>
+            <div className={`text-[10px] font-bold uppercase ${subText}`}>Commerce Studio</div>
+            <div className={`text-lg font-extrabold ${headingText}`}>{bridge?.commerceCount ?? products.length} SKU</div>
+          </div>
+          <div className={`p-3 rounded-2xl ${innerRow}`}>
+            <div className={`text-[10px] font-bold uppercase ${subText}`}>Sudah Ter-link</div>
+            <div className="text-lg font-extrabold text-emerald-700">{bridge?.linkedCount ?? 0} item</div>
+          </div>
+          <div className={`p-3 rounded-2xl ${innerRow}`}>
+            <div className={`text-[10px] font-bold uppercase ${subText}`}>Belum di Menu</div>
+            <div className="text-lg font-extrabold text-amber-600">{bridge?.unmappedCommerceCount ?? 0} item</div>
+          </div>
+          <div className={`p-3 rounded-2xl ${innerRow}`}>
+            <div className={`text-[10px] font-bold uppercase ${subText}`}>Beda Harga / Konflik</div>
+            <div className="text-lg font-extrabold text-rose-600">{bridge?.priceDiffCount ?? 0} item</div>
+          </div>
+        </div>
+      </div>
+
       {/* ROW 4: Interactive Business Health (Readiness) + Recent Orders + Top Products */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Interactive System Readiness Card */}
@@ -1128,6 +1225,153 @@ export function DashboardOverview({
           </a>
         </div>
       </div>
+
+      {/* Commerce Studio Catalog Picker Modal (Select 1, Several, or All -> Upsert & Link to Menu) */}
+      {pickerOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-[#0E1E14]/55 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setPickerOpen(false)}
+        >
+          <div
+            className={`w-full max-w-2xl rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4 max-h-[88vh] flex flex-col ${
+              darkTheme ? 'bg-[#132419] border border-[#2C4A36] text-[#EEF3EE]' : 'bg-white border border-[#DCE0DC] text-[#16281B]'
+            }`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base sm:text-lg font-extrabold m-0">
+                  Ambil Produk dari Commerce Studio
+                </h3>
+                <p className={`text-xs mt-0.5 ${subText}`}>
+                  Pilih satu, beberapa, atau semua SKU untuk di-upsert &amp; di-link ke Menu &amp; Harga tanpa duplikasi.
+                </p>
+              </div>
+              <button type="button" onClick={() => setPickerOpen(false)} className="p-1.5 rounded-full hover:bg-black/10">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative flex-1 min-w-0">
+                <Search className="w-3.5 h-3.5 text-[#5A6A5C] absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  className="koji-saas-input pl-9 text-xs"
+                  placeholder="Cari nama produk, SKU, atau kategori..."
+                  value={pickerSearch}
+                  onChange={(e) => setPickerSearch(e.target.value)}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const allIds: string[] = (bridge?.items || []).map((it: any) => String(it.commerceProductId));
+                  setSelectedProductIds(selectedProductIds.length === allIds.length ? [] : allIds);
+                }}
+                className="koji-saas-btn-secondary px-3 py-2 text-[11px] shrink-0"
+              >
+                {selectedProductIds.length === (bridge?.items?.length || 0) && (bridge?.items?.length || 0) > 0
+                  ? 'Batal Semua'
+                  : 'Pilih Semua'}
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto space-y-1.5 pr-1">
+              {(bridge?.items || [])
+                .filter((it: any) => {
+                  const q = pickerSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    String(it.title).toLowerCase().includes(q) ||
+                    String(it.sku).toLowerCase().includes(q) ||
+                    String(it.category).toLowerCase().includes(q)
+                  );
+                })
+                .map((it: any) => {
+                  const checked = selectedProductIds.includes(it.commerceProductId);
+                  const badgeCls =
+                    it.status === 'synced'
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : it.status === 'price_changed'
+                      ? 'bg-rose-100 text-rose-800'
+                      : 'bg-amber-100 text-amber-800';
+                  return (
+                    <label
+                      key={it.commerceProductId}
+                      className={`p-3 rounded-2xl flex items-center justify-between gap-3 cursor-pointer border transition ${
+                        checked
+                          ? 'bg-[#596B42]/12 border-[#596B42]/50'
+                          : darkTheme
+                          ? 'bg-[#1C3324]/70 border-[#2E4F39]'
+                          : 'bg-[#F6F8F5] border-[#DCE0DC]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setSelectedProductIds((prev) =>
+                              checked
+                                ? prev.filter((x) => x !== it.commerceProductId)
+                                : [...prev, it.commerceProductId]
+                            )
+                          }
+                          className="w-4 h-4 accent-[#1A3A24] shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold truncate">{it.title}</div>
+                          <div className={`text-[10px] truncate ${subText}`}>
+                            SKU: {it.sku || '—'} · {it.category} · Stok {it.stockQty}
+                            {it.menuPriceIdr !== null && it.menuPriceIdr !== it.commercePriceIdr
+                              ? ` · Harga Menu lama: ${formatIdrCompact(it.menuPriceIdr)}`
+                              : ''}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-xs font-bold">{formatIdrCompact(it.commercePriceIdr)}</span>
+                        <span className={`koji-saas-badge text-[10px] ${badgeCls}`}>
+                          {it.status}
+                        </span>
+                      </div>
+                    </label>
+                  );
+                })}
+              {(bridge?.items || []).length === 0 && (
+                <div className={`p-8 text-center text-xs ${subText}`}>
+                  Belum ada produk di Commerce Studio. Tambahkan produk di tab Native Commerce terlebih dahulu.
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#DCE0DC]/70">
+              <span className={`text-xs ${subText}`}>
+                {selectedProductIds.length} produk dipilih
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPickerOpen(false)}
+                  className="koji-saas-btn-secondary px-4 py-2 text-xs"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={importing || selectedProductIds.length === 0}
+                  onClick={() => void handleImportFromCommerce(selectedProductIds)}
+                  className="koji-saas-btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5"
+                >
+                  {importing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ArrowLeftRight className="w-3.5 h-3.5" />}
+                  Copy &amp; Link ke Menu ({selectedProductIds.length})
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

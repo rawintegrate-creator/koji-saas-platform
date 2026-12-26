@@ -1026,6 +1026,212 @@ export function registerCommerceRoutes(
       ipAddress: getClientIp(req),
     });
     broadcastLiveEvent('saas:commerce_updated', { tenantId: access.tenantId, action: 'menu_synced', synced, updated });
-    res.json({ ok: true, synced, updated, total: uniqueItems.length });
+    res.json({ ok: true, synced, updated, total: uniqueItems.length, lastSyncedAt: ts });
+  });
+
+  // Zero-Drift Catalog Bridge: Compare Commerce Studio products <-> Back Office Menu (tenant-scoped)
+  app.get('/api/commerce/catalog-bridge', async (req: Request, res: Response) => {
+    const access = await ctx.resolveTenantAccess(req, res, { permission: 'commerce:read' });
+    if (!access) return;
+
+    const commerceProducts = db
+      .prepare(`SELECT id, sku, title, category, price_idr, stock_qty, status, media_json, description, updated_at FROM commerce_products WHERE tenant_id = ? ORDER BY title ASC`)
+      .all(access.tenantId) as Array<Record<string, unknown>>;
+
+    const kvRows = db
+      .prepare(`SELECT doc_key, data_json, updated_at FROM tenant_kv_docs WHERE tenant_id = ? AND doc_key IN ('site-config', 'backoffice-state') ORDER BY updated_at DESC`)
+      .all(access.tenantId) as Array<{ doc_key: string; data_json: string; updated_at: number }>;
+
+    const menuItems: Array<Record<string, any>> = [];
+    const seenMenuKeys = new Set<string>();
+    let lastSyncedAt: number | null = null;
+    for (const row of kvRows) {
+      const doc = safeJsonParse<Record<string, any>>(row.data_json, {});
+      if (typeof doc?.catalogLastSyncedAt === 'number') {
+        lastSyncedAt = Math.max(lastSyncedAt || 0, doc.catalogLastSyncedAt);
+      }
+      const list = [
+        ...(Array.isArray(doc?.catalog?.products) ? doc.catalog.products : []),
+        ...(Array.isArray(doc?.products) ? doc.products : []),
+      ];
+      for (const item of list) {
+        const title = String(item?.name || item?.title || '').trim();
+        if (!title) continue;
+        const k = title.toLowerCase();
+        if (seenMenuKeys.has(k)) continue;
+        seenMenuKeys.add(k);
+        menuItems.push({ ...item, _normalizedTitle: title });
+      }
+    }
+
+    const menuByTitle = new Map(menuItems.map((m) => [m._normalizedTitle.toLowerCase(), m]));
+    const commerceByTitle = new Map(commerceProducts.map((p) => [String(p.title || '').trim().toLowerCase(), p]));
+
+    let linkedCount = 0;
+    const diffPreview: Array<{
+      commerceProductId: string;
+      menuItemId: string | null;
+      title: string;
+      sku: string;
+      category: string;
+      commercePriceIdr: number;
+      menuPriceIdr: number | null;
+      stockQty: number;
+      status: 'synced' | 'pending_pull' | 'price_changed' | 'conflict';
+    }> = [];
+
+    for (const p of commerceProducts) {
+      const title = String(p.title || '').trim();
+      const key = title.toLowerCase();
+      const m = menuByTitle.get(key);
+      const cPrice = Number(p.price_idr || 0);
+      if (m) {
+        linkedCount++;
+        const mPrice = Number(m.price || m.priceIdr || 0);
+        const mStock = typeof m.stock === 'number' ? m.stock : null;
+        const cStock = Number(p.stock_qty || 0);
+        const diffStatus =
+          mPrice !== cPrice
+            ? 'price_changed'
+            : mStock !== null && mStock !== cStock
+            ? 'conflict'
+            : 'synced';
+        diffPreview.push({
+          commerceProductId: String(p.id),
+          menuItemId: String(m.id || ''),
+          title,
+          sku: String(p.sku || ''),
+          category: String(p.category || 'Menu'),
+          commercePriceIdr: cPrice,
+          menuPriceIdr: mPrice,
+          stockQty: cStock,
+          status: diffStatus,
+        });
+      } else {
+        diffPreview.push({
+          commerceProductId: String(p.id),
+          menuItemId: null,
+          title,
+          sku: String(p.sku || ''),
+          category: String(p.category || 'Menu'),
+          commercePriceIdr: cPrice,
+          menuPriceIdr: null,
+          stockQty: Number(p.stock_qty || 0),
+          status: 'pending_pull',
+        });
+      }
+    }
+
+    const unmappedMenuItems = menuItems
+      .filter((m) => !commerceByTitle.has(m._normalizedTitle.toLowerCase()))
+      .map((m) => ({
+        id: String(m.id || ''),
+        title: m._normalizedTitle,
+        category: String(m.category || 'Menu'),
+        priceIdr: Number(m.price || m.priceIdr || 0),
+        syncStatus: 'pending_push' as const,
+      }));
+
+    res.json({
+      tenantId: access.tenantId,
+      commerceCount: commerceProducts.length,
+      menuCount: menuItems.length,
+      linkedCount,
+      unmappedCommerceCount: diffPreview.filter((d) => d.status === 'pending_pull').length,
+      priceDiffCount: diffPreview.filter((d) => d.status === 'price_changed').length,
+      unmappedMenuCount: unmappedMenuItems.length,
+      lastSyncedAt,
+      items: diffPreview,
+      unmappedMenuItems,
+    });
+  });
+
+  // Import / Copy selected (1, many, or all) Commerce Studio products into Back Office Menu (upsert & link)
+  app.post('/api/commerce/import-to-menu', async (req: Request, res: Response) => {
+    const access = await ctx.resolveTenantAccess(req, res, { permission: 'commerce:write', csrf: true });
+    if (!access) return;
+
+    const productIds: string[] | null = Array.isArray(req.body?.productIds)
+      ? req.body.productIds.map(String).filter(Boolean)
+      : null;
+
+    const allProducts = db
+      .prepare(`SELECT * FROM commerce_products WHERE tenant_id = ? ORDER BY title ASC`)
+      .all(access.tenantId) as Array<Record<string, unknown>>;
+
+    const selected =
+      productIds && productIds.length > 0
+        ? allProducts.filter((p) => productIds.includes(String(p.id)))
+        : allProducts;
+
+    if (selected.length === 0) {
+      res.status(400).json({ error: 'Tidak ada produk Commerce Studio yang dipilih untuk di-copy.' });
+      return;
+    }
+
+    const kvRow = db
+      .prepare(`SELECT data_json FROM tenant_kv_docs WHERE tenant_id = ? AND doc_key = 'backoffice-state'`)
+      .get(access.tenantId) as { data_json?: string } | undefined;
+    const stateDoc = safeJsonParse<Record<string, any>>(kvRow?.data_json, {});
+    const existingList: Array<Record<string, any>> = Array.isArray(stateDoc.products) ? [...stateDoc.products] : [];
+
+    const ts = nowMs();
+    let inserted = 0;
+    let updated = 0;
+
+    for (const p of selected) {
+      const title = String(p.title || '').trim();
+      const media = safeJsonParse<string[]>(p.media_json, []);
+      const idx = existingList.findIndex(
+        (m) =>
+          String(m.commerceProductId || '') === String(p.id) ||
+          String(m.name || m.title || '').trim().toLowerCase() === title.toLowerCase()
+      );
+      const mapped = {
+        id: idx >= 0 ? String(existingList[idx].id || p.id) : String(p.id),
+        commerceProductId: String(p.id),
+        sku: String(p.sku || ''),
+        name: title,
+        category: String(p.category || 'Menu'),
+        price: Number(p.price_idr || 0),
+        description: String(p.description || ''),
+        available: p.status !== 'archived' && p.status !== 'draft',
+        stock: Number(p.stock_qty ?? 0),
+        imageUrl: media[0] || '',
+        syncStatus: 'synced',
+        lastSyncedAt: ts,
+      };
+      if (idx >= 0) {
+        existingList[idx] = { ...existingList[idx], ...mapped };
+        updated++;
+      } else {
+        existingList.push(mapped);
+        inserted++;
+      }
+    }
+
+    stateDoc.products = existingList;
+    stateDoc.catalogLastSyncedAt = ts;
+
+    db.prepare(`
+      INSERT INTO tenant_kv_docs (tenant_id, doc_key, data_json, updated_at, updated_by)
+      VALUES (?, 'backoffice-state', ?, ?, ?)
+      ON CONFLICT(tenant_id, doc_key) DO UPDATE SET
+        data_json = excluded.data_json,
+        updated_at = excluded.updated_at,
+        updated_by = excluded.updated_by
+    `).run(access.tenantId, JSON.stringify(stateDoc), ts, access.actor.email);
+
+    logAuditEvent(db, {
+      tenantId: access.tenantId,
+      actorType: 'tenant',
+      actorEmail: access.actor.email,
+      action: 'commerce.imported_to_menu',
+      targetType: 'backoffice_catalog',
+      metadata: { inserted, updated, totalSelected: selected.length },
+      ipAddress: getClientIp(req),
+    });
+    broadcastLiveEvent('saas:commerce_updated', { tenantId: access.tenantId, action: 'imported_to_menu', inserted, updated });
+    res.json({ ok: true, inserted, updated, total: existingList.length, lastSyncedAt: ts });
   });
 }

@@ -24,7 +24,15 @@ import {
   requestLegacyAccountLink,
   type ServerMemberProfile,
 } from '../../services/memberService';
-import { describeAuthFailure, isPopupDismissal, shouldFallbackToRedirect } from '../../utils/authFailure';
+import {
+  describeAuthFailure,
+  getCurrentAuthDomain,
+  isPopupDismissal,
+  isUnauthorizedDomainError,
+  shouldFallbackToRedirect,
+  validateFirebaseRuntimeConfig,
+} from '../../utils/authFailure';
+import firebaseConfig from '../../firebase-applet-config.json';
 import { BotanicalLeavesAccent, KojiLogoMark, QrCodeMatrix } from '../shared/KojiBrand';
 
 type OnboardingStep = 'benefits' | 'legal' | 'form' | 'welcome_card';
@@ -53,6 +61,8 @@ export function MemberOnboardingModal() {
   const [googleIdToken, setGoogleIdToken] = useState<string | null>(null);
   const [googleConnected, setGoogleConnected] = useState(false);
   const [googleNotice, setGoogleNotice] = useState<string | null>(null);
+  const [unauthorizedHost, setUnauthorizedHost] = useState<string | null>(null);
+  const [domainCopied, setDomainCopied] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
@@ -131,11 +141,18 @@ export function MemberOnboardingModal() {
   ];
 
   const handleConnectGoogle = async () => {
-    setGoogleBusy(true);
     setGoogleNotice(null);
+    setUnauthorizedHost(null);
+    setDomainCopied(false);
     setFormError(null);
     setLegacyMemberCode(null);
     setLinkSubmitted(false);
+    const cfgCheck = validateFirebaseRuntimeConfig(firebaseConfig);
+    if (!cfgCheck.ok) {
+      setGoogleNotice(`Konfigurasi Firebase belum lengkap (${cfgCheck.missing.join(', ')}). Hubungi admin platform.`);
+      return;
+    }
+    setGoogleBusy(true);
     try {
       const cred = await signInWithPopup(auth, googleProvider);
       const user = cred.user;
@@ -150,11 +167,20 @@ export function MemberOnboardingModal() {
         setGoogleBusy(false);
         return;
       }
+      if (isUnauthorizedDomainError(err)) {
+        setUnauthorizedHost(getCurrentAuthDomain() || 'localhost');
+        setGoogleNotice(describeAuthFailure(err));
+        setGoogleBusy(false);
+        return;
+      }
       if (shouldFallbackToRedirect(err)) {
         try {
           await signInWithRedirect(auth, googleProvider);
           return;
         } catch (redirectErr) {
+          if (isUnauthorizedDomainError(redirectErr)) {
+            setUnauthorizedHost(getCurrentAuthDomain() || 'localhost');
+          }
           setGoogleNotice(describeAuthFailure(redirectErr));
           setGoogleBusy(false);
           return;
@@ -527,9 +553,30 @@ export function MemberOnboardingModal() {
                 )}
 
                 {googleNotice && (
-                  <p className="text-xs text-[#9A3412] bg-[#FFF4ED] border border-[#F8D4BD] rounded-xl px-3 py-2 leading-relaxed m-0">
-                    {googleNotice}
-                  </p>
+                  <div className="text-xs text-[#9A3412] bg-[#FFF4ED] border border-[#F8D4BD] rounded-xl px-3.5 py-2.5 space-y-2">
+                    <p className="leading-relaxed m-0">{googleNotice}</p>
+                    {unauthorizedHost && (
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <code className="px-2 py-1 rounded-lg bg-white border border-[#F8D4BD] font-mono text-[11px] text-[#7C2D12]">
+                          {unauthorizedHost}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(unauthorizedHost);
+                            setDomainCopied(true);
+                            setTimeout(() => setDomainCopied(false), 2000);
+                          }}
+                          className="px-3 py-1 rounded-full bg-[#1A3A24] text-white text-[11px] font-bold cursor-pointer"
+                        >
+                          {domainCopied ? 'Domain Disalin ✓' : 'Salin Domain'}
+                        </button>
+                      </div>
+                    )}
+                    <p className="text-[11px] text-[#7C2D12]/80 m-0">
+                      Anda tetap dapat menjelajahi menu sebagai tamu. Verifikasi akun Google wajib sebelum mengaktifkan poin &amp; transaksi member.
+                    </p>
+                  </div>
                 )}
               </div>
 
