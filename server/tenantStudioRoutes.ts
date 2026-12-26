@@ -1,7 +1,15 @@
 import type { Express, Request, Response } from 'express';
-import { INITIAL_KOJI_PRODUCTS } from '../src/data/kojiOpsData';
 import { nowMs, safeJsonParse, uid, type SaasDb } from './saasDb';
 import { getClientIp, logAuditEvent, type createTenantContextResolver } from './tenantContext';
+
+const FLAGSHIP_TV_FALLBACK_MENU = [
+  { id: 'orochi-iced', title: 'Orochi Iced', category: 'Coffee', priceIdr: 24000, description: 'Signature cold espresso blend', imageUrl: '' },
+  { id: 'dawn-whisper', title: 'Dawn Whisper', category: 'Coffee', priceIdr: 26000, description: 'Smooth morning latte', imageUrl: '' },
+  { id: 'matcha-miracle', title: 'Matcha Miracle', category: 'Non-Coffee', priceIdr: 28000, description: 'Ceremonial grade matcha latte', imageUrl: '' },
+  { id: 'choco-berry', title: 'Choco Berry', category: 'Non-Coffee', priceIdr: 27000, description: 'Rich dark chocolate with berry notes', imageUrl: '' },
+  { id: 'koji-katsu-don', title: 'Chicken Katsu Don', category: 'Main Course', priceIdr: 35000, description: 'Crispy katsu served over warm rice', imageUrl: '' },
+  { id: 'truffle-pasta', title: 'Creamy Truffle Pasta', category: 'Main Course', priceIdr: 42000, description: 'Creamy pasta with truffle aroma', imageUrl: '' },
+];
 
 type TenantContextResolver = ReturnType<typeof createTenantContextResolver>;
 
@@ -442,16 +450,7 @@ export function registerTenantStudioRoutes(
       }
     }
     if (menuItems.length === 0 && slug === 'koji-space') {
-      menuItems = INITIAL_KOJI_PRODUCTS.filter((p) => p.available !== false)
-        .slice(0, 24)
-        .map((p) => ({
-          id: p.id,
-          title: p.name,
-          category: p.category,
-          priceIdr: p.price,
-          description: p.description || '',
-          imageUrl: p.image || '',
-        }));
+      menuItems = FLAGSHIP_TV_FALLBACK_MENU;
     }
 
     res.json({
