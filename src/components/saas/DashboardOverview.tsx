@@ -1,20 +1,39 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
+  ArrowDownRight,
   ArrowRight,
+  ArrowUpRight,
   Calendar,
   CheckCircle2,
+  ChefHat,
   CircleAlert,
-  Cpu,
+  Clock,
+  Coffee,
+  CreditCard,
+  Flame,
   Globe,
+  Loader2,
+  MessageSquare,
+  Moon,
   Package,
+  Plus,
+  RefreshCw,
   ShoppingBag,
+  Sparkles,
+  Sun,
   TrendingUp,
+  Tv,
   Users,
+  Utensils,
+  Wallet,
 } from 'lucide-react';
 import {
   Area,
-  AreaChart,
+  Bar,
+  BarChart,
   CartesianGrid,
+  ComposedChart,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -33,21 +52,34 @@ interface DashboardOverviewProps {
   onNavigateModule: (moduleId: string) => void;
 }
 
+type ChannelFilter = 'all' | 'dine_in' | 'web' | 'takeaway';
+
 function getGreeting(): string {
   const h = new Date().getHours();
-  if (h < 12) return 'Good Morning';
-  if (h < 18) return 'Good Afternoon';
-  return 'Good Evening';
+  if (h < 12) return 'Selamat Pagi';
+  if (h < 18) return 'Selamat Siang';
+  return 'Selamat Malam';
 }
 
 function timeAgo(ts?: number): string {
-  if (!ts) return 'just now';
+  if (!ts) return 'baru saja';
   const diffMin = Math.max(0, Math.floor((Date.now() - ts) / 60_000));
-  if (diffMin < 1) return 'just now';
-  if (diffMin < 60) return `${diffMin}m ago`;
+  if (diffMin < 1) return 'baru saja';
+  if (diffMin < 60) return `${diffMin}m lalu`;
   const diffH = Math.floor(diffMin / 60);
-  if (diffH < 24) return `${diffH}h ago`;
-  return `${Math.floor(diffH / 24)}d ago`;
+  if (diffH < 24) return `${diffH}j lalu`;
+  return `${Math.floor(diffH / 24)}h lalu`;
+}
+
+function matchChannel(ord: any, filter: ChannelFilter): boolean {
+  if (filter === 'all') return true;
+  const ch = String(ord.channel || '').toLowerCase();
+  const ft = String(ord.fulfillment_type || '').toLowerCase();
+  const notes = String(ord.notes || '').toUpperCase();
+  if (filter === 'dine_in') return ft === 'dine_in' || notes.includes('[DINE-IN') || ch === 'pos';
+  if (filter === 'web') return ch === 'web' || ch === 'online' || ft === 'delivery';
+  if (filter === 'takeaway') return ft === 'pickup' || ft === 'takeaway';
+  return true;
 }
 
 export function DashboardOverview({
@@ -64,8 +96,30 @@ export function DashboardOverview({
   const [products, setProducts] = useState<any[]>([]);
   const [readyInfo, setReadyInfo] = useState<any>(null);
   const [rangeMode, setRangeMode] = useState<'daily' | 'weekly' | 'monthly'>('daily');
+  const [channelFilter, setChannelFilter] = useState<ChannelFilter>('all');
+  const [darkTheme, setDarkTheme] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('koji_dash_theme') === 'dark';
+    } catch {
+      return false;
+    }
+  });
   const [loading, setLoading] = useState(true);
+  const [syncingMenu, setSyncingMenu] = useState(false);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const toggleDark = () => {
+    setDarkTheme((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('koji_dash_theme', next ? 'dark' : 'light');
+      } catch {
+        // ignore storage error
+      }
+      return next;
+    });
+  };
 
   const load = async () => {
     setLoading(true);
@@ -93,22 +147,73 @@ export function DashboardOverview({
     void load();
   }, [tenantSlug]);
 
+  const handleOneClickSync = async () => {
+    setSyncingMenu(true);
+    setSyncNotice(null);
+    try {
+      const res = await api.syncMenuToCommerce();
+      setSyncNotice(`Sinkronisasi selesai: ${res.synced} baru, ${res.updated} diperbarui (${res.total} total).`);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal sinkronisasi menu ke Commerce.');
+    } finally {
+      setSyncingMenu(false);
+    }
+  };
+
   const kpis = data?.kpis || {
     revenueIdr: 0,
+    bomCogsIdr: 0,
     ordersCount: 0,
+    aovIdr: 0,
+    salesTrendPct: 0,
+    ordersTrendPct: 0,
     productsCount: 0,
     customersCount: 0,
+    newCustomersCount: 0,
+    returningCustomersCount: 0,
+    repeatRatePct: 0,
     branchesCount: 0,
     openInboxCount: 0,
     pendingApprovals: 0,
   };
-  const onboarding = data?.tenant?.onboarding || {};
+  const ops = data?.operations || {
+    kdsQueued: 0,
+    kdsPreparing: 0,
+    kdsReady: 0,
+    kdsActiveTotal: 0,
+    tablesTotal: 0,
+    tablesOccupied: 0,
+  };
+  const inventoryAlerts: any[] = data?.inventoryAlerts || [];
+  const hourlyVolume: any[] = data?.hourlyVolume || [];
+  const topSellingItems: any[] = data?.topSellingItems || [];
+  const upcomingContent: any[] = data?.upcomingContent || [];
+  const readiness = data?.readiness || {
+    paymentProvider: 'none',
+    paymentConfigured: false,
+    connectedChannels: 0,
+    totalChannels: 0,
+    websitePublished: false,
+    tvConfigured: false,
+  };
 
-  // Build real time-series buckets from live orders (never fake inflated revenue)
+  // Multi-layer Revenue vs COGS series filtered by range & channel (zero hardcoded dummy data)
+  const filteredOrders = useMemo(
+    () => orders.filter((o) => o.status !== 'cancelled' && matchChannel(o, channelFilter)),
+    [orders, channelFilter]
+  );
+
+  const totalSalesCombined = Math.max(Number(kpis.revenueIdr || 0), Number(pnl?.revenueIdr || 0));
+  const totalCogs = Math.max(Number(pnl?.cogsIdr || 0), Number(kpis.bomCogsIdr || 0));
+  const netMarginIdr = Number(pnl?.netProfitIdr ?? totalSalesCombined - totalCogs);
+  const netMarginPct = totalSalesCombined > 0 ? Math.round((netMarginIdr / totalSalesCombined) * 100) : 0;
+  const cogsRatio = totalSalesCombined > 0 ? Math.min(0.95, Math.max(0, totalCogs / totalSalesCombined)) : 0;
+
   const chartSeries = useMemo(() => {
     const buckets = rangeMode === 'daily' ? 7 : rangeMode === 'weekly' ? 4 : 6;
     const now = new Date();
-    const out: Array<{ label: string; current: number; orders: number }> = [];
+    const out: Array<{ label: string; revenue: number; cogs: number; orders: number }> = [];
 
     for (let i = buckets - 1; i >= 0; i--) {
       const d = new Date(now);
@@ -121,55 +226,104 @@ export function DashboardOverview({
         d.setHours(0, 0, 0, 0);
         startMs = d.getTime();
         endMs = startMs + 86_400_000;
-        label = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        label = d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' });
       } else if (rangeMode === 'weekly') {
         d.setDate(now.getDate() - i * 7);
         d.setHours(0, 0, 0, 0);
         startMs = d.getTime() - 6 * 86_400_000;
         endMs = d.getTime() + 86_400_000;
-        label = `W-${i === 0 ? 'Now' : i}`;
+        label = i === 0 ? 'Minggu Ini' : `M-${i}`;
       } else {
         d.setMonth(now.getMonth() - i, 1);
         d.setHours(0, 0, 0, 0);
         startMs = d.getTime();
         const nextM = new Date(d.getFullYear(), d.getMonth() + 1, 1);
         endMs = nextM.getTime();
-        label = d.toLocaleDateString('en-US', { month: 'short' });
+        label = d.toLocaleDateString('id-ID', { month: 'short' });
       }
 
-      const matched = orders.filter((o) => {
+      const matched = filteredOrders.filter((o) => {
         const ts = Number(o.created_at || 0);
-        return ts >= startMs && ts < endMs && o.status !== 'cancelled';
+        return ts >= startMs && ts < endMs;
       });
-      const sum = matched.reduce((acc, o) => acc + Number(o.total_idr || 0), 0);
-      out.push({ label, current: sum, orders: matched.length });
+      const rev = matched.reduce(
+        (acc, o) => acc + Math.max(0, Number(o.total_idr || 0) - Number(o.refund_amount_idr || 0)),
+        0
+      );
+      const estCogs = Math.round(rev * cogsRatio);
+      out.push({ label, revenue: rev, cogs: estCogs, orders: matched.length });
     }
     return out;
-  }, [orders, rangeMode]);
+  }, [filteredOrders, rangeMode, cogsRatio]);
 
-  const sparkData = useMemo(() => {
-    return chartSeries.map((pt, idx) => ({
-      i: idx,
-      sales: pt.current,
-      orders: pt.orders,
-    }));
-  }, [chartSeries]);
+  const sparkData = useMemo(
+    () =>
+      chartSeries.map((pt, idx) => ({
+        i: idx,
+        sales: pt.revenue,
+        orders: pt.orders,
+      })),
+    [chartSeries]
+  );
+
+  const peakHourBucket = useMemo(() => {
+    if (!hourlyVolume.length) return null;
+    const best = [...hourlyVolume].sort((a, b) => b.orders - a.orders)[0];
+    return best && best.orders > 0 ? best : null;
+  }, [hourlyVolume]);
 
   const recentOrders = orders.slice(0, 5);
-  const topProducts = useMemo(() => {
-    return [...products]
-      .sort((a, b) => Number(b.price_idr || 0) - Number(a.price_idr || 0))
-      .slice(0, 3);
-  }, [products]);
-  const maxTopPrice = Math.max(1, ...topProducts.map((p) => Number(p.price_idr || 0)));
+  const topProducts = useMemo(
+    () => [...products].sort((a, b) => Number(b.price_idr || 0) - Number(a.price_idr || 0)).slice(0, 4),
+    [products]
+  );
 
-  // Honest Business Health checks (NEVER report unconfigured external gateways as Online!)
+  // Interactive Business Health items — EVERY row navigates directly to its setup page
   const healthChecks = [
-    { label: 'Database', ok: Boolean(readyInfo?.ok), badge: readyInfo?.ok ? 'Online' : 'Checking' },
-    { label: 'Payment Gateway', ok: Boolean(onboarding.paymentProviderVerified), badge: onboarding.paymentProviderVerified ? 'Online' : 'Not Configured' },
-    { label: 'Messaging Channels', ok: Boolean(onboarding.channelsConnected), badge: onboarding.channelsConnected ? 'Online' : 'Not Configured' },
-    { label: 'Website & CMS', ok: true, badge: 'Online' },
-    { label: 'POS & Outbox', ok: Boolean(readyInfo?.outboxWorker?.running ?? true), badge: 'Online' },
+    {
+      label: 'Database & Outbox Worker',
+      ok: Boolean(readyInfo?.ok),
+      badge: readyInfo?.ok ? 'Online' : 'Checking',
+      target: 'tx_engine',
+      hint: `Provider: ${readyInfo?.dbProvider || 'sqlite'} · Cycles: ${readyInfo?.outboxWorker?.cycles ?? 0}`,
+    },
+    {
+      label: 'Payment Gateway',
+      ok: Boolean(readiness.paymentConfigured),
+      badge: readiness.paymentConfigured ? 'Aktif' : 'Belum Aktif',
+      target: 'commerce',
+      hint: readiness.paymentConfigured
+        ? `Provider: ${readiness.paymentProvider}`
+        : 'Klik untuk setup Midtrans / Xendit / Bank Transfer',
+    },
+    {
+      label: 'Messaging Channels',
+      ok: Number(readiness.connectedChannels || 0) > 0,
+      badge:
+        Number(readiness.connectedChannels || 0) > 0
+          ? `${readiness.connectedChannels} Aktif`
+          : 'Not Configured',
+      target: 'inbox',
+      hint: 'Hubungkan WhatsApp, IG, Messenger atau Email di Inbox',
+    },
+    {
+      label: 'Katalog Menu → Commerce',
+      ok: Number(kpis.productsCount || 0) > 0,
+      badge: Number(kpis.productsCount || 0) > 0 ? `${kpis.productsCount} SKU` : 'Kosong',
+      target: 'ops_menu',
+      isSyncAction: Number(kpis.productsCount || 0) === 0,
+      hint:
+        Number(kpis.productsCount || 0) > 0
+          ? 'Menu sudah tersinkron ke Commerce & TV Display'
+          : 'Klik tombol Sync untuk menyalin Menu → Commerce',
+    },
+    {
+      label: 'Website & Smart TV',
+      ok: Boolean(readiness.websitePublished || readiness.tvConfigured),
+      badge: readiness.websitePublished ? 'Published' : 'Draft',
+      target: 'website',
+      hint: `Storefront /t/${tenantSlug} · TV /tv/${tenantSlug}`,
+    },
   ];
   const onlineCount = healthChecks.filter((h) => h.ok).length;
   const healthPct = Math.round((onlineCount / healthChecks.length) * 100);
@@ -177,399 +331,801 @@ export function DashboardOverview({
   const ringOffset = ringCircumference * (1 - healthPct / 100);
 
   const firstName = (userName || tenantName).split(/\s+/)[0];
-  const datePillText = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-  const totalSalesCombined = Math.max(Number(kpis.revenueIdr || 0), Number(pnl?.revenueIdr || 0));
-  const netRevenueLive = Number(pnl?.netProfitIdr || kpis.revenueIdr || 0);
+  const datePillText = new Date().toLocaleDateString('id-ID', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+  const occupancyPct =
+    ops.tablesTotal > 0 ? Math.min(100, Math.round((ops.tablesOccupied / ops.tablesTotal) * 100)) : 0;
+
+  // Theme tokens for seamless Light Cream/Glass & Dark Forest Executive mode
+  const cardCls = darkTheme
+    ? 'rounded-[22px] bg-[#132419]/92 border border-[#2C4A36] text-[#EEF3EE] shadow-[0_14px_34px_-14px_rgba(0,0,0,0.5)] backdrop-blur-xl'
+    : 'koji-saas-card';
+  const subText = darkTheme ? 'text-[#A6B8A9]' : 'text-[#5A6A5C]';
+  const headingText = darkTheme ? 'text-[#F3F7F3]' : 'text-[#16281B]';
+  const innerRow = darkTheme
+    ? 'bg-[#1C3324]/85 border border-[#2E4F39]'
+    : 'bg-white/60 border border-white/85';
+  const chartGrid = darkTheme ? 'rgba(166,179,146,0.16)' : 'rgba(166,179,146,0.35)';
+  const axisColor = darkTheme ? '#9FB3A2' : '#4F6152';
+
+  const renderTrendBadge = (pct: number) => {
+    const positive = pct >= 0;
+    return (
+      <span
+        className={`inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
+          positive
+            ? darkTheme
+              ? 'bg-emerald-900/70 text-emerald-300'
+              : 'bg-emerald-100 text-emerald-800'
+            : darkTheme
+            ? 'bg-rose-900/70 text-rose-300'
+            : 'bg-rose-100 text-rose-800'
+        }`}
+      >
+        {positive ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
+        {positive ? '+' : ''}
+        {pct}%
+      </span>
+    );
+  };
 
   return (
-    <div className="space-y-5 pb-6">
-      {/* Greeting Header Row (matches Liquid Glass mockup) */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pt-1">
-        <div>
-          <h1 className="text-2xl sm:text-[32px] font-extrabold tracking-tight text-[#16281B] leading-tight">
+    <div
+      className={`space-y-4 pb-8 transition-colors rounded-3xl ${
+        darkTheme ? 'p-3 sm:p-4 bg-gradient-to-br from-[#0B1710] via-[#0F1F15] to-[#162A1D] text-[#EEF3EE]' : ''
+      }`}
+    >
+      {/* Header Row: Greeting + Quick Actions Bar + Theme Switch */}
+      <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-3 pt-1">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2 mb-1">
+            <span className="koji-saas-badge bg-[#1A3A24] text-white text-[10px]">
+              EXECUTIVE COMMAND CENTER
+            </span>
+            <span className={`koji-saas-badge text-[10px] ${darkTheme ? 'bg-[#1D3525] text-[#B7C8B9] border-[#2E4F39]' : 'bg-white/75 text-[#2E3F30] border-white'}`}>
+              Live SQLite · {tenantSlug}
+            </span>
+          </div>
+          <h1 className={`text-2xl sm:text-[28px] font-extrabold tracking-tight leading-tight ${headingText}`}>
             {getGreeting()}, {firstName}!
           </h1>
-          <p className="text-xs sm:text-sm text-[#4F6152] mt-0.5">
-            Let&apos;s make today more productive and successful across <strong>{tenantName}</strong>.
+          <p className={`text-xs sm:text-sm mt-0.5 ${subText}`}>
+            Ringkasan operasional real-time lintas modul untuk <strong>{tenantName}</strong>.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="koji-glass-pill px-3.5 py-2 text-xs font-semibold text-[#1B281D] inline-flex items-center gap-2">
+        {/* Quick Actions Bar (Pill-First, wraps cleanly, zero horizontal scroll) */}
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={() => onNavigateModule('ops_pos')}
+            className="koji-saas-btn-primary px-3 py-1.5 text-[11px] sm:text-xs inline-flex items-center gap-1.5"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Order POS
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigateModule('ops_cashbook')}
+            className={`px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1.5 border transition ${
+              darkTheme
+                ? 'bg-[#1C3324] border-[#2F4F3A] text-[#EEF3EE] hover:bg-[#24412E]'
+                : 'koji-saas-btn-secondary'
+            }`}
+          >
+            <Wallet className="w-3.5 h-3.5 text-[#596B42]" />
+            Catat Pengeluaran
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigateModule('ops_menu')}
+            className={`px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1.5 border transition ${
+              darkTheme
+                ? 'bg-[#1C3324] border-[#2F4F3A] text-[#EEF3EE] hover:bg-[#24412E]'
+                : 'koji-saas-btn-secondary'
+            }`}
+          >
+            <Coffee className="w-3.5 h-3.5 text-[#596B42]" />
+            Tambah Menu
+          </button>
+          <a
+            href={`/tv/${tenantSlug}`}
+            target="_blank"
+            rel="noreferrer"
+            className={`px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1.5 border transition ${
+              darkTheme
+                ? 'bg-[#1C3324] border-[#2F4F3A] text-[#EEF3EE] hover:bg-[#24412E]'
+                : 'koji-saas-btn-secondary'
+            }`}
+          >
+            <Tv className="w-3.5 h-3.5 text-[#596B42]" />
+            TV Display
+          </a>
+          <div
+            className={`px-3 py-1.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 border ${
+              darkTheme ? 'bg-[#132419] border-[#2C4A36] text-[#DCE6DD]' : 'koji-glass-pill text-[#1B281D]'
+            }`}
+          >
             <Calendar className="w-3.5 h-3.5 text-[#596B42]" />
             <span>{datePillText}</span>
           </div>
+          <button
+            type="button"
+            onClick={() => void load()}
+            title="Refresh data live"
+            className={`w-8 h-8 rounded-full inline-flex items-center justify-center border transition ${
+              darkTheme ? 'bg-[#1C3324] border-[#2F4F3A] text-[#EEF3EE]' : 'koji-glass-pill text-[#1A3A24]'
+            }`}
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+          <button
+            type="button"
+            onClick={toggleDark}
+            title={darkTheme ? 'Mode Terang' : 'Mode Gelap'}
+            className={`w-8 h-8 rounded-full inline-flex items-center justify-center border transition ${
+              darkTheme ? 'bg-[#284833] border-[#3F6B4D] text-amber-300' : 'koji-glass-pill text-[#1A3A24]'
+            }`}
+          >
+            {darkTheme ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+          </button>
         </div>
       </div>
 
       {error && (
-        <div className="koji-saas-card p-3.5 border-red-200 bg-red-50/90 text-red-700 text-xs flex items-center gap-2">
+        <div className="p-3 rounded-2xl border border-red-200 bg-red-50 text-red-700 text-xs flex items-center gap-2">
           <CircleAlert className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
+      {syncNotice && (
+        <div className="p-3 rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{syncNotice}</span>
+        </div>
+      )}
 
-      {/* Row 1: 4 Liquid Glass KPI Cards with Circular Icon Badges + Sparklines */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      {/* ROW 1: 4 Actionable Real-Time KPI Cards with Trend %, Sparklines & Direct Module Links */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
         {[
           {
-            label: 'Total Sales',
+            label: 'Total Sales & Net (GL)',
             value: formatIdrCompact(totalSalesCombined),
-            sub: `${kpis.ordersCount} recorded orders`,
-            icon: ShoppingBag,
+            trend: kpis.salesTrendPct,
+            sub: `Net ${formatIdrCompact(netMarginIdr)} (${netMarginPct}%) · COGS ${formatIdrCompact(totalCogs)}`,
+            icon: TrendingUp,
             dataKey: 'sales',
-            target: 'commerce',
+            target: 'finance_ledger',
           },
           {
-            label: 'Total Orders',
-            value: String(kpis.ordersCount),
-            sub: `${recentOrders.length} recent activity`,
-            icon: Package,
+            label: 'Total Orders & AOV',
+            value: `${kpis.ordersCount} order`,
+            trend: kpis.ordersTrendPct,
+            sub: `Rata-rata AOV: ${formatIdrCompact(kpis.aovIdr || 0)}`,
+            icon: ShoppingBag,
             dataKey: 'orders',
-            target: 'commerce',
+            target: 'ops_pos',
           },
           {
             label: 'Active Customers',
-            value: String(kpis.customersCount),
-            sub: `${kpis.branchesCount} active outlet(s)`,
+            value: `${kpis.customersCount} org`,
+            trend: kpis.repeatRatePct,
+            sub: `Baru ${kpis.newCustomersCount} · Repeat ${kpis.returningCustomersCount} (${kpis.repeatRatePct}%)`,
             icon: Users,
             dataKey: 'orders',
             target: 'bi_automations',
           },
           {
-            label: 'Net Revenue (GL)',
-            value: formatIdrCompact(netRevenueLive),
-            sub: `COGS ${formatIdrCompact(pnl?.cogsIdr || 0)}`,
-            icon: TrendingUp,
-            dataKey: 'sales',
-            target: 'finance_ledger',
+            label: 'Live Operations Status',
+            value: `${ops.kdsActiveTotal} antrean`,
+            trend: occupancyPct,
+            sub: `Meja terisi: ${ops.tablesOccupied}${ops.tablesTotal > 0 ? `/${ops.tablesTotal}` : ''} · Siap: ${ops.kdsReady}`,
+            icon: Utensils,
+            dataKey: 'orders',
+            target: 'tx_engine',
           },
         ].map((card) => (
           <button
             key={card.label}
             type="button"
             onClick={() => onNavigateModule(card.target)}
-            className="koji-saas-card p-4 text-left flex items-center justify-between gap-3 hover:translate-y-[-1px] transition-all group"
+            className={`${cardCls} p-4 text-left flex flex-col justify-between gap-2.5 hover:-translate-y-0.5 transition-all group`}
           >
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[#2B4E35]/18 to-[#596B42]/28 border border-white/90 shadow-inner flex items-center justify-center shrink-0">
-                <card.icon className="w-5 h-5 text-[#1A3A24]" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-[11px] font-semibold text-[#5A6A5C] truncate">{card.label}</div>
-                <div className="text-lg sm:text-xl font-extrabold text-[#16281B] tracking-tight truncate">
-                  {loading ? '—' : card.value}
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div
+                  className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 border ${
+                    darkTheme
+                      ? 'bg-[#213B29] border-[#335A40] text-[#A6C9AE]'
+                      : 'bg-gradient-to-br from-[#2B4E35]/15 to-[#596B42]/25 border-white/90 text-[#1A3A24]'
+                  }`}
+                >
+                  <card.icon className="w-4.5 h-4.5" />
                 </div>
-                <div className="text-[11px] font-medium text-[#2E6A3E] truncate">{card.sub}</div>
+                <div className="min-w-0">
+                  <div className={`text-[11px] font-semibold truncate ${subText}`}>{card.label}</div>
+                  <div className={`text-lg sm:text-xl font-extrabold tracking-tight truncate ${headingText}`}>
+                    {loading ? '—' : card.value}
+                  </div>
+                </div>
               </div>
+              {renderTrendBadge(Number(card.trend || 0))}
             </div>
-            <div className="w-16 h-10 shrink-0">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={sparkData}>
-                  <Line
-                    type="monotone"
-                    dataKey={card.dataKey}
-                    stroke="#2E6A3E"
-                    strokeWidth={2}
-                    dot={false}
-                    isAnimationActive={false}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
+
+            <div className="flex items-end justify-between gap-2">
+              <div className={`text-[11px] font-medium leading-snug ${subText}`}>{card.sub}</div>
+              <div className="w-16 h-8 shrink-0">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={sparkData}>
+                    <Line
+                      type="monotone"
+                      dataKey={card.dataKey}
+                      stroke={darkTheme ? '#6EE7B7' : '#265934'}
+                      strokeWidth={2}
+                      dot={false}
+                      isAnimationActive={false}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           </button>
         ))}
       </div>
 
-      {/* Row 2: Sales Overview (8 cols) + Recent Orders (4 cols) */}
+      {/* ROW 2: Multi-Layer Revenue vs COGS Chart (8 cols) + Peak Hours Heatmap / Bar (4 cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="koji-saas-card p-5 lg:col-span-8 flex flex-col justify-between">
-          <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+        <div className={`${cardCls} p-5 lg:col-span-8 flex flex-col justify-between`}>
+          <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
             <div>
-              <h2 className="text-base font-extrabold text-[#16281B]">Sales Overview</h2>
-              <p className="text-xs text-[#5A6A5C]">Live tenant revenue performance from SQL orders</p>
+              <h2 className={`text-base font-extrabold ${headingText}`}>Sales Overview · Revenue vs COGS</h2>
+              <p className={`text-xs ${subText}`}>
+                Perbandingan pendapatan &amp; HPP aktual per channel dari database SQLite.
+              </p>
             </div>
-            <div className="koji-glass-pill p-1 inline-flex items-center gap-0.5">
-              {(['daily', 'weekly', 'monthly'] as const).map((m) => (
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Timeframe Pills */}
+              <div className={`p-0.5 rounded-full inline-flex items-center gap-0.5 border ${darkTheme ? 'bg-[#0F1F15] border-[#2C4A36]' : 'bg-white/70 border-white'}`}>
+                {([
+                  ['daily', '7 Hari'],
+                  ['weekly', '4 Minggu'],
+                  ['monthly', '6 Bulan'],
+                ] as const).map(([m, label]) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setRangeMode(m)}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition ${
+                      rangeMode === m
+                        ? 'bg-[#1A3A24] text-white shadow-xs'
+                        : darkTheme
+                        ? 'text-[#A6B8A9] hover:text-white'
+                        : 'text-[#34432D] hover:bg-white/70'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Channel Filter Pills (Anti-Scroll wrap) */}
+          <div className="koji-pill-tabs mb-3">
+            {([
+              ['all', 'Semua Channel'],
+              ['dine_in', 'Dine-In / POS'],
+              ['web', 'Commerce Online'],
+              ['takeaway', 'Takeaway'],
+            ] as const).map(([ch, label]) => (
+              <button
+                key={ch}
+                type="button"
+                onClick={() => setChannelFilter(ch)}
+                className={`koji-pill-tab text-[11px] py-1 px-3 ${channelFilter === ch ? 'is-active' : ''}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {totalSalesCombined === 0 && filteredOrders.length === 0 ? (
+            /* Interactive Quick Launch Checklist when tenant sales are still Rp 0 */
+            <div className={`p-5 rounded-2xl border ${innerRow} space-y-4`}>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className={`text-sm font-extrabold ${headingText}`}>Quick Launch Checklist</h3>
+                  <p className={`text-xs mt-0.5 ${subText}`}>
+                    Belum ada transaksi penjualan tercatat. Selesaikan 3 langkah cepat ini untuk mulai menerima order real-time:
+                  </p>
+                </div>
+                <span className="koji-saas-badge bg-amber-100 text-amber-900">Ready to Launch</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <button
-                  key={m}
                   type="button"
-                  onClick={() => setRangeMode(m)}
-                  className={`px-3 py-1 rounded-full text-[11px] font-semibold capitalize transition ${
-                    rangeMode === m ? 'bg-[#1A3A24] text-white shadow-xs' : 'text-[#34432D] hover:bg-white/60'
+                  onClick={() => onNavigateModule('ops_menu')}
+                  className={`p-3.5 rounded-2xl text-left border transition hover:-translate-y-0.5 ${
+                    darkTheme ? 'bg-[#132419] border-[#2C4A36]' : 'bg-white border-[#DCE0DC]'
                   }`}
                 >
-                  {m}
+                  <Coffee className="w-4 h-4 text-[#596B42] mb-1.5" />
+                  <div className={`text-xs font-bold ${headingText}`}>1. Atur Menu &amp; Harga</div>
+                  <div className={`text-[11px] mt-0.5 ${subText}`}>
+                    {kpis.productsCount > 0 ? `${kpis.productsCount} produk siap` : 'Tambah menu pertama Anda'} →
+                  </div>
                 </button>
-              ))}
+                <button
+                  type="button"
+                  onClick={() => onNavigateModule('ops_pos')}
+                  className={`p-3.5 rounded-2xl text-left border transition hover:-translate-y-0.5 ${
+                    darkTheme ? 'bg-[#132419] border-[#2C4A36]' : 'bg-white border-[#DCE0DC]'
+                  }`}
+                >
+                  <ShoppingBag className="w-4 h-4 text-[#596B42] mb-1.5" />
+                  <div className={`text-xs font-bold ${headingText}`}>2. Buat Order Pertama</div>
+                  <div className={`text-[11px] mt-0.5 ${subText}`}>Uji kasir POS, KDS &amp; jurnal GL →</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigateModule('commerce')}
+                  className={`p-3.5 rounded-2xl text-left border transition hover:-translate-y-0.5 ${
+                    darkTheme ? 'bg-[#132419] border-[#2C4A36]' : 'bg-white border-[#DCE0DC]'
+                  }`}
+                >
+                  <CreditCard className="w-4 h-4 text-[#596B42] mb-1.5" />
+                  <div className={`text-xs font-bold ${headingText}`}>3. Setup Payment Gateway</div>
+                  <div className={`text-[11px] mt-0.5 ${subText}`}>Midtrans / Xendit / Bank Transfer →</div>
+                </button>
+              </div>
             </div>
-          </div>
-
-          <div className="h-60 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={chartSeries} margin={{ top: 10, right: 14, left: 0, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="kojiGlassArea" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#265934" stopOpacity={0.28} />
-                    <stop offset="95%" stopColor="#A6B392" stopOpacity={0.02} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(166,179,146,0.35)" vertical={false} />
-                <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#4F6152' }} axisLine={false} tickLine={false} />
-                <YAxis
-                  tick={{ fontSize: 11, fill: '#4F6152' }}
-                  axisLine={false}
-                  tickLine={false}
-                  width={58}
-                  tickFormatter={(v) => formatIdrCompact(Number(v))}
-                />
-                <Tooltip
-                  formatter={(v: any) => [formatIdrCompact(Number(v || 0)), 'Sales']}
-                  contentStyle={{
-                    borderRadius: 16,
-                    border: '1px solid rgba(255,255,255,0.9)',
-                    background: 'rgba(255,255,255,0.92)',
-                    boxShadow: '0 8px 24px -8px rgba(24,46,28,0.2)',
-                    fontSize: 12,
-                  }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="current"
-                  stroke="#1F512E"
-                  strokeWidth={2.5}
-                  fill="url(#kojiGlassArea)"
-                  activeDot={{ r: 5, fill: '#1F512E', stroke: '#FFFFFF', strokeWidth: 2 }}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
+          ) : (
+            <div className="h-60 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={chartSeries} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="kojiExecRevArea" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor={darkTheme ? '#34D399' : '#1F512E'} stopOpacity={0.32} />
+                      <stop offset="95%" stopColor="#A6B392" stopOpacity={0.02} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke={chartGrid} vertical={false} />
+                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: axisColor }} axisLine={false} tickLine={false} />
+                  <YAxis
+                    tick={{ fontSize: 11, fill: axisColor }}
+                    axisLine={false}
+                    tickLine={false}
+                    width={60}
+                    tickFormatter={(v) => formatIdrCompact(Number(v))}
+                  />
+                  <Tooltip
+                    formatter={(v: any, name: any) => [
+                      formatIdrCompact(Number(v || 0)),
+                      name === 'revenue' ? 'Revenue' : 'COGS (HPP)',
+                    ]}
+                    contentStyle={{
+                      borderRadius: 16,
+                      border: '1px solid rgba(255,255,255,0.85)',
+                      background: darkTheme ? '#132419' : 'rgba(255,255,255,0.95)',
+                      color: darkTheme ? '#EEF3EE' : '#16281B',
+                      fontSize: 12,
+                    }}
+                  />
+                  <Bar
+                    dataKey="cogs"
+                    barSize={16}
+                    radius={[6, 6, 0, 0]}
+                    fill={darkTheme ? 'rgba(251,191,36,0.55)' : 'rgba(166,179,146,0.72)'}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="revenue"
+                    stroke={darkTheme ? '#34D399' : '#1F512E'}
+                    strokeWidth={2.5}
+                    fill="url(#kojiExecRevArea)"
+                    activeDot={{ r: 5, fill: '#1F512E', stroke: '#FFFFFF', strokeWidth: 2 }}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+          )}
         </div>
 
-        {/* Recent Orders Panel */}
-        <div className="koji-saas-card p-5 lg:col-span-4 flex flex-col justify-between">
+        {/* Peak Hours / Order Volume by Hour (HR & Shifts insight) */}
+        <div className={`${cardCls} p-5 lg:col-span-4 flex flex-col justify-between`}>
           <div>
-            <div className="flex items-center justify-between mb-3.5">
-              <h2 className="text-base font-extrabold text-[#16281B]">Recent Orders</h2>
+            <div className="flex items-start justify-between gap-2 mb-3">
+              <div>
+                <h2 className={`text-base font-extrabold ${headingText}`}>Peak Hours</h2>
+                <p className={`text-xs ${subText}`}>Volume order per jam (30 hari) untuk jadwal HR &amp; Shift.</p>
+              </div>
               <button
                 type="button"
-                onClick={() => onNavigateModule('commerce')}
-                className="text-xs font-semibold text-[#2E5537] hover:underline inline-flex items-center gap-1"
+                onClick={() => onNavigateModule('ops_attendance')}
+                className="text-[11px] font-bold text-[#2E5537] hover:underline inline-flex items-center gap-1 shrink-0"
               >
-                View All <ArrowRight className="w-3 h-3" />
+                Shifts <ArrowRight className="w-3 h-3" />
               </button>
             </div>
 
-            {recentOrders.length === 0 ? (
-              <div className="py-10 text-center space-y-2">
-                <p className="text-xs text-[#5A6A5C]">No commerce orders recorded yet.</p>
-                <button
-                  type="button"
-                  onClick={() => onNavigateModule('tx_engine')}
-                  className="koji-saas-btn-secondary px-3 py-1.5 text-[11px] inline-flex items-center gap-1"
-                >
-                  <Cpu className="w-3 h-3 text-[#596B42]" />
-                  Create Split-Tender Order
-                </button>
+            {peakHourBucket ? (
+              <div className={`mb-3 p-2.5 rounded-2xl flex items-center justify-between text-xs ${innerRow}`}>
+                <span className="inline-flex items-center gap-1.5 font-semibold">
+                  <Flame className="w-3.5 h-3.5 text-amber-500" />
+                  Jam Tersibuk: <strong>{peakHourBucket.hour}</strong>
+                </span>
+                <span className="font-bold">{peakHourBucket.orders} order</span>
               </div>
             ) : (
-              <div className="space-y-2.5">
-                {recentOrders.map((ord) => {
-                  const st = String(ord.status || 'pending').toLowerCase();
-                  const stCls =
-                    st === 'completed' || st === 'paid'
-                      ? 'bg-emerald-100/80 text-emerald-900 border-emerald-200'
-                      : st === 'preparing'
-                      ? 'bg-amber-100/80 text-amber-900 border-amber-200'
-                      : 'bg-white/80 text-[#34432D] border-[#DCE0DC]';
-                  return (
-                    <div
-                      key={ord.id}
-                      className="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-white/55 border border-white/85"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold text-[#16281B] truncate">
-                          {ord.order_number || ord.id}
-                        </div>
-                        <div className="text-[11px] text-[#5A6A5C] truncate">
-                          {ord.customer_name || 'Guest'} · {ord.fulfillment_type || 'pickup'}
-                        </div>
-                      </div>
-                      <span className={`koji-saas-badge text-[10px] capitalize ${stCls}`}>{st}</span>
-                      <div className="text-right shrink-0">
-                        <div className="text-xs font-bold text-[#16281B]">
-                          {formatIdrCompact(Number(ord.total_idr || 0))}
-                        </div>
-                        <div className="text-[10px] text-[#5A6A5C]">{timeAgo(Number(ord.created_at))}</div>
-                      </div>
-                    </div>
-                  );
-                })}
+              <div className={`mb-3 p-2.5 rounded-2xl text-[11px] flex items-center gap-1.5 ${innerRow} ${subText}`}>
+                <Clock className="w-3.5 h-3.5 text-[#596B42] shrink-0" />
+                Grafik jam ramai otomatis terisi begitu pesanan masuk.
               </div>
             )}
+          </div>
+
+          <div className="h-44 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={hourlyVolume} margin={{ top: 4, right: 4, left: -24, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={chartGrid} vertical={false} />
+                <XAxis
+                  dataKey="hour"
+                  tickFormatter={(h) => String(h).slice(0, 2)}
+                  tick={{ fontSize: 10, fill: axisColor }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: axisColor }} axisLine={false} tickLine={false} />
+                <Tooltip
+                  formatter={(v: any) => [`${v} order`, 'Volume']}
+                  contentStyle={{
+                    borderRadius: 12,
+                    background: darkTheme ? '#132419' : '#fff',
+                    fontSize: 11,
+                  }}
+                />
+                <Bar dataKey="orders" radius={[4, 4, 0, 0]} fill={darkTheme ? '#4ADE80' : '#265934'} />
+              </BarChart>
+            </ResponsiveContainer>
           </div>
         </div>
       </div>
 
-      {/* Row 3: 3-Column Bento (Storefront Showcase + Top Products + Business Health Ring) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Storefront Showcase Hero Card */}
-        <div className="lg:col-span-4 rounded-[22px] overflow-hidden relative min-h-[220px] p-5 flex flex-col justify-between text-white border border-white/70 shadow-[0_14px_34px_-12px_rgba(24,46,28,0.35)] bg-gradient-to-br from-[#162D1D] via-[#26422D] to-[#4A6144]">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_85%_15%,rgba(166,179,146,0.35),transparent_55%)]" />
-          <div className="relative z-10 flex items-center gap-2">
-            <span className="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center font-black text-xs">K</span>
-            <span className="text-xs font-bold uppercase tracking-wider text-white/90">{tenantName}</span>
-          </div>
-          <div className="relative z-10 space-y-2 my-3">
-            <h3 className="text-2xl font-extrabold leading-tight">
-              {websiteType === 'flagship_3d' ? 'Flagship 3D Experience' : 'Your Live Digital Storefront'}
-            </h3>
-            <p className="text-xs text-white/80 leading-relaxed">
-              {websiteType === 'flagship_3d'
-                ? 'Immersive 3D KOJI SPACE presentation connected directly to your tenant CMS & Commerce.'
-                : 'Customize sections, branding, menu & online ordering from Website Studio.'}
-            </p>
-          </div>
-          <div className="relative z-10 flex flex-wrap items-center gap-2">
-            <a
-              href={`/t/${tenantSlug}`}
-              target="_blank"
-              rel="noreferrer"
-              className="px-4 py-2 rounded-full bg-white text-[#1A3A24] text-xs font-bold inline-flex items-center gap-1.5 shadow-sm hover:bg-[#F3F5F0] transition"
-            >
-              <span>Explore Storefront</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </a>
+      {/* ROW 3: Cross-Module Operational Panels (3-Column Grid) */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* 1. Live Kitchen & Floor Pulse */}
+        <div className={`${cardCls} p-5 space-y-3.5`}>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <ChefHat className="w-4 h-4 text-[#596B42]" />
+              <h2 className={`text-sm font-extrabold ${headingText}`}>Live Kitchen &amp; Floor Pulse</h2>
+            </div>
             <button
               type="button"
-              onClick={() => onNavigateModule('website')}
-              className="px-3.5 py-2 rounded-full bg-white/15 border border-white/30 text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-white/25 transition"
+              onClick={() => onNavigateModule('ops_floor')}
+              className="text-[11px] font-bold text-[#2E5537] hover:underline"
             >
-              <Globe className="w-3.5 h-3.5" />
-              <span>Edit Site</span>
+              Denah →
+            </button>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className={`p-2.5 rounded-2xl ${innerRow}`}>
+              <div className={`text-[10px] font-bold uppercase ${subText}`}>Antre</div>
+              <div className={`text-xl font-extrabold ${headingText}`}>{ops.kdsQueued}</div>
+            </div>
+            <div className={`p-2.5 rounded-2xl ${innerRow}`}>
+              <div className="text-[10px] font-bold uppercase text-amber-600">Dimasak</div>
+              <div className="text-xl font-extrabold text-amber-600">{ops.kdsPreparing}</div>
+            </div>
+            <div className={`p-2.5 rounded-2xl ${innerRow}`}>
+              <div className="text-[10px] font-bold uppercase text-emerald-600">Siap</div>
+              <div className="text-xl font-extrabold text-emerald-600">{ops.kdsReady}</div>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className={subText}>Okupansi Meja</span>
+              <span className={`font-bold ${headingText}`}>
+                {ops.tablesOccupied}
+                {ops.tablesTotal > 0 ? ` / ${ops.tablesTotal} meja (${occupancyPct}%)` : ' meja aktif'}
+              </span>
+            </div>
+            <div className="h-2 rounded-full bg-[#DCE0DC]/70 overflow-hidden">
+              <div className="h-full rounded-full bg-[#265934] transition-all" style={{ width: `${occupancyPct}%` }} />
+            </div>
+          </div>
+
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => onNavigateModule('tx_engine')}
+              className="koji-saas-btn-secondary flex-1 py-1.5 text-[11px]"
+            >
+              Buka KDS
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigateModule('ops_pos')}
+              className="koji-saas-btn-primary flex-1 py-1.5 text-[11px]"
+            >
+              + Order Kasir
             </button>
           </div>
         </div>
 
-        {/* Top Products Card */}
-        <div className="koji-saas-card p-5 lg:col-span-4 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-3.5">
-              <h2 className="text-base font-extrabold text-[#16281B]">Top Products</h2>
-              <button
-                type="button"
-                onClick={() => onNavigateModule('commerce')}
-                className="text-xs font-semibold text-[#2E5537] hover:underline inline-flex items-center gap-1"
-              >
-                View All <ArrowRight className="w-3 h-3" />
-              </button>
+        {/* 2. Critical Inventory Alerts -> Quick Action "Buat PO" */}
+        <div className={`${cardCls} p-5 space-y-3 flex flex-col justify-between`}>
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-500" />
+                <h2 className={`text-sm font-extrabold ${headingText}`}>Critical Inventory Alerts</h2>
+              </div>
+              <span className="koji-saas-badge bg-amber-100 text-amber-900">
+                {inventoryAlerts.length} item
+              </span>
             </div>
 
-            {topProducts.length === 0 ? (
-              <div className="py-8 text-center space-y-2">
-                <p className="text-xs text-[#5A6A5C]">No products in Commerce catalog yet.</p>
-                <button
-                  type="button"
-                  onClick={() => onNavigateModule('commerce')}
-                  className="koji-saas-btn-secondary px-3 py-1.5 text-[11px]"
-                >
-                  Sync Menu → Commerce
-                </button>
+            {inventoryAlerts.length === 0 ? (
+              <div className={`p-4 rounded-2xl text-center text-xs ${innerRow} ${subText}`}>
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 mx-auto mb-1" />
+                Seluruh stok bahan baku &amp; produk di atas batas minimum.
               </div>
             ) : (
-              <div className="space-y-3.5">
-                {topProducts.map((p, idx) => {
-                  const pct = Math.max(15, Math.round((Number(p.price_idr || 0) / maxTopPrice) * 100));
-                  return (
-                    <div key={p.id} className="flex items-center gap-3">
-                      <span className="text-xs font-bold text-[#5A6A5C] w-4">{idx + 1}.</span>
-                      <div className="w-9 h-9 rounded-full bg-[#596B42]/15 border border-white flex items-center justify-center text-xs font-bold text-[#1A3A24] shrink-0">
-                        {String(p.title || 'P').slice(0, 2).toUpperCase()}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-[#16281B] truncate">{p.title}</span>
-                          <span className="text-xs font-bold text-[#16281B] shrink-0">
-                            {formatIdrCompact(Number(p.price_idr || 0))}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2 mt-1">
-                          <div className="flex-1 h-1.5 rounded-full bg-[#DCE0DC]/80 overflow-hidden">
-                            <div className="h-full rounded-full bg-[#3D6A47]" style={{ width: `${pct}%` }} />
-                          </div>
-                          <span className="text-[10px] text-[#5A6A5C] shrink-0">Stock {p.stock_qty ?? 0}</span>
-                        </div>
+              <div className="space-y-2">
+                {inventoryAlerts.slice(0, 4).map((item) => (
+                  <div
+                    key={item.id}
+                    className={`px-3 py-2 rounded-2xl flex items-center justify-between gap-2 text-xs ${innerRow}`}
+                  >
+                    <div className="min-w-0">
+                      <div className={`font-bold truncate ${headingText}`}>{item.name}</div>
+                      <div className={`text-[10px] ${subText}`}>
+                        SKU: {item.sku || '—'} · Min {item.threshold} {item.unit}
                       </div>
                     </div>
-                  );
-                })}
+                    <span className="koji-saas-badge bg-rose-100 text-rose-800 shrink-0">
+                      {item.stockQty} {item.unit}
+                    </span>
+                  </div>
+                ))}
               </div>
             )}
           </div>
+
+          <div className="flex gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => onNavigateModule('ops_warehouse')}
+              className="koji-saas-btn-secondary flex-1 py-1.5 text-[11px]"
+            >
+              Cek Gudang
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigateModule('ops_procurement')}
+              className="koji-saas-btn-primary flex-1 py-1.5 text-[11px]"
+            >
+              Buat PO →
+            </button>
+          </div>
         </div>
 
-        {/* Business Health Ring Card (Honest Live Telemetry) */}
-        <div className="koji-saas-card p-5 lg:col-span-4 flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-base font-extrabold text-[#16281B]">Business Health</h2>
-            <span className="text-[10px] font-mono text-[#5A6A5C] uppercase">
-              {readyInfo?.dbProvider || 'live'}
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex-1 space-y-2">
-              <div className="flex items-center gap-2 mb-2.5">
-                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-                <div>
-                  <div className="text-xs font-bold text-[#16281B]">
-                    {readyInfo?.ok ? 'Core Systems Operational' : 'Checking Runtime'}
-                  </div>
-                  <div className="text-[10px] text-[#5A6A5C]">
-                    Outbox cycles: {readyInfo?.outboxWorker?.cycles ?? 0}
-                  </div>
-                </div>
+        {/* 3. AI Insights & Automations Card */}
+        <div className={`${cardCls} p-5 space-y-3 flex flex-col justify-between`}>
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-[#596B42]" />
+                <h2 className={`text-sm font-extrabold ${headingText}`}>AI Insights &amp; Automations</h2>
               </div>
-
-              {healthChecks.map((hc) => (
-                <div key={hc.label} className="flex items-center justify-between text-[11px] gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[#2E3F30] truncate">
-                    <span className={`w-1.5 h-1.5 rounded-full ${hc.ok ? 'bg-emerald-500' : 'bg-amber-400'}`} />
-                    <span className="truncate">{hc.label}</span>
-                  </span>
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                      hc.ok ? 'bg-emerald-100/80 text-emerald-800' : 'bg-amber-100/80 text-amber-800'
-                    }`}
-                  >
-                    {hc.badge}
-                  </span>
-                </div>
-              ))}
+              {Number(kpis.pendingApprovals || 0) > 0 && (
+                <span className="koji-saas-badge bg-[#1A3A24] text-white">
+                  {kpis.pendingApprovals} pending
+                </span>
+              )}
             </div>
 
-            {/* Liquid Glass Circular Readiness Gauge */}
-            <div className="relative w-24 h-24 shrink-0 flex items-center justify-center">
-              <svg className="w-24 h-24 -rotate-90" viewBox="0 0 88 88">
-                <circle cx="44" cy="44" r="36" stroke="rgba(166,179,146,0.35)" strokeWidth="8" fill="none" />
+            <div className={`p-3 rounded-2xl text-xs space-y-1 ${innerRow}`}>
+              <div className={`font-bold ${headingText}`}>Top Menu Berkontribusi</div>
+              <div className={subText}>
+                {topSellingItems[0]
+                  ? `${topSellingItems[0].name} — terjual ${topSellingItems[0].qty}x (${formatIdrCompact(topSellingItems[0].revenueIdr)})`
+                  : 'Belum ada data penjualan untuk dihitung — buat order pertama.'}
+              </div>
+            </div>
+
+            <div className={`p-3 rounded-2xl text-xs space-y-1 ${innerRow}`}>
+              <div className={`font-bold ${headingText}`}>Pengingat Shift &amp; Content Calendar</div>
+              <div className={subText}>
+                {peakHourBucket
+                  ? `Tambah fokus barista di sekitar ${peakHourBucket.hour} (jam paling ramai). `
+                  : 'Pantau jadwal tim di modul Roster & Absensi. '}
+                {upcomingContent.length > 0
+                  ? `${upcomingContent.length} draft/jadwal konten siap tayang.`
+                  : 'Belum ada jadwal konten minggu ini.'}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => onNavigateModule('content_calendar')}
+              className="koji-saas-btn-secondary flex-1 py-1.5 text-[11px]"
+            >
+              Content Calendar
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigateModule('ai')}
+              className="koji-saas-btn-primary flex-1 py-1.5 text-[11px]"
+            >
+              Tanya KOJI AI
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* ROW 4: Interactive Business Health (Readiness) + Recent Orders + Top Products */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Interactive System Readiness Card */}
+        <div className={`${cardCls} p-5 lg:col-span-5 space-y-3`}>
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className={`text-base font-extrabold ${headingText}`}>Kesiapan Sistem (Business Health)</h2>
+              <p className={`text-[11px] ${subText}`}>Klik baris mana pun untuk langsung membuka pengaturannya.</p>
+            </div>
+            <div className="relative w-16 h-16 shrink-0 flex items-center justify-center">
+              <svg className="w-16 h-16 -rotate-90" viewBox="0 0 88 88">
+                <circle cx="44" cy="44" r="36" stroke="rgba(166,179,146,0.3)" strokeWidth="9" fill="none" />
                 <circle
                   cx="44"
                   cy="44"
                   r="36"
-                  stroke="#2B5937"
-                  strokeWidth="8"
+                  stroke={darkTheme ? '#4ADE80' : '#265934'}
+                  strokeWidth="9"
                   strokeLinecap="round"
                   fill="none"
                   strokeDasharray={ringCircumference}
                   strokeDashoffset={ringOffset}
                 />
               </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span className="text-base font-extrabold text-[#16281B] leading-none">{healthPct}%</span>
-                <span className="text-[9px] font-semibold text-[#5A6A5C] mt-0.5">Ready</span>
-              </div>
+              <span className={`absolute text-xs font-extrabold ${headingText}`}>{healthPct}%</span>
             </div>
           </div>
+
+          <div className="space-y-2">
+            {healthChecks.map((hc) => (
+              <div
+                key={hc.label}
+                className={`p-2.5 rounded-2xl flex items-center justify-between gap-2 transition ${innerRow}`}
+              >
+                <button
+                  type="button"
+                  onClick={() => onNavigateModule(hc.target)}
+                  className="text-left min-w-0 flex-1 group"
+                >
+                  <div className={`text-xs font-bold flex items-center gap-1.5 ${headingText} group-hover:underline`}>
+                    <span className={`w-2 h-2 rounded-full shrink-0 ${hc.ok ? 'bg-emerald-500' : 'bg-amber-400'}`} />
+                    <span className="truncate">{hc.label}</span>
+                  </div>
+                  <div className={`text-[10px] truncate mt-0.5 ${subText}`}>{hc.hint}</div>
+                </button>
+                {hc.isSyncAction ? (
+                  <button
+                    type="button"
+                    disabled={syncingMenu}
+                    onClick={() => void handleOneClickSync()}
+                    className="koji-saas-btn-primary px-2.5 py-1 text-[10px] inline-flex items-center gap-1 shrink-0"
+                  >
+                    {syncingMenu ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+                    Sync Menu
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onNavigateModule(hc.target)}
+                    className={`koji-saas-badge text-[10px] shrink-0 ${
+                      hc.ok ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                    }`}
+                  >
+                    {hc.badge} →
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Recent Orders */}
+        <div className={`${cardCls} p-5 lg:col-span-4 space-y-3`}>
+          <div className="flex items-center justify-between">
+            <h2 className={`text-base font-extrabold ${headingText}`}>Recent Orders</h2>
+            <button
+              type="button"
+              onClick={() => onNavigateModule('commerce')}
+              className="text-xs font-semibold text-[#2E5537] hover:underline inline-flex items-center gap-1"
+            >
+              Semua <ArrowRight className="w-3 h-3" />
+            </button>
+          </div>
+
+          {recentOrders.length === 0 ? (
+            <div className={`py-8 text-center rounded-2xl ${innerRow} text-xs ${subText}`}>
+              Belum ada order masuk.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {recentOrders.map((ord) => (
+                <div key={ord.id} className={`p-2.5 rounded-2xl flex items-center justify-between gap-2 ${innerRow}`}>
+                  <div className="min-w-0">
+                    <div className={`text-xs font-bold truncate ${headingText}`}>{ord.order_number || ord.id}</div>
+                    <div className={`text-[10px] truncate ${subText}`}>
+                      {ord.customer_name || 'Guest'} · {ord.fulfillment_type || 'pickup'} · {timeAgo(Number(ord.created_at))}
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className={`text-xs font-bold ${headingText}`}>
+                      {formatIdrCompact(Number(ord.total_idr || 0))}
+                    </div>
+                    <span className="text-[10px] capitalize text-emerald-700 font-semibold">{ord.status}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Top Products / Storefront Link */}
+        <div className={`${cardCls} p-5 lg:col-span-3 flex flex-col justify-between gap-3`}>
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className={`text-base font-extrabold ${headingText}`}>Top Products</h2>
+              <button
+                type="button"
+                onClick={() => onNavigateModule('commerce')}
+                className="text-xs font-semibold text-[#2E5537] hover:underline"
+              >
+                Katalog
+              </button>
+            </div>
+
+            {topProducts.length === 0 ? (
+              <div className={`p-4 text-center rounded-2xl text-xs ${innerRow} ${subText}`}>
+                Katalog Commerce kosong.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {topProducts.map((p, idx) => (
+                  <div key={p.id} className={`p-2.5 rounded-2xl flex items-center justify-between gap-2 text-xs ${innerRow}`}>
+                    <span className={`font-bold truncate ${headingText}`}>
+                      {idx + 1}. {p.title}
+                    </span>
+                    <span className="font-bold text-[#265934] shrink-0">
+                      {formatIdrCompact(Number(p.price_idr || 0))}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <a
+            href={`/t/${tenantSlug}`}
+            target="_blank"
+            rel="noreferrer"
+            className="w-full py-2.5 px-4 rounded-full bg-gradient-to-r from-[#1A3A24] to-[#4A6345] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-sm hover:opacity-95"
+          >
+            <Globe className="w-3.5 h-3.5" />
+            <span>{websiteType === 'flagship_3d' ? 'Buka KOJI SPACE 3D' : `Buka /t/${tenantSlug}`}</span>
+          </a>
         </div>
       </div>
     </div>

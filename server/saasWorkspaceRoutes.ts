@@ -99,6 +99,9 @@ export function registerWorkspaceRoutes(
     const access = await ctx.resolveTenantAccess(req, res, { permission: 'dashboard:read' });
     if (!access) return;
     const tid = access.tenantId;
+    const now = nowMs();
+    const thirtyDaysAgo = now - 30 * 86_400_000;
+    const sixtyDaysAgo = now - 60 * 86_400_000;
 
     const tenant = db.prepare(`SELECT * FROM tenants WHERE id = ?`).get(tid) as Record<string, unknown>;
     const branchesCount = (db.prepare(`SELECT COUNT(*) AS cnt FROM branches WHERE tenant_id = ?`).get(tid) as { cnt: number }).cnt;
@@ -106,10 +109,219 @@ export function registerWorkspaceRoutes(
     const ordersAgg = db
       .prepare(`SELECT COUNT(*) AS cnt, COALESCE(SUM(total_idr - refund_amount_idr), 0) AS revenue_idr FROM commerce_orders WHERE tenant_id = ? AND status != 'cancelled'`)
       .get(tid) as { cnt: number; revenue_idr: number };
+    const curPeriodAgg = db
+      .prepare(`SELECT COUNT(*) AS cnt, COALESCE(SUM(total_idr - refund_amount_idr), 0) AS revenue_idr FROM commerce_orders WHERE tenant_id = ? AND status != 'cancelled' AND created_at >= ?`)
+      .get(tid, thirtyDaysAgo) as { cnt: number; revenue_idr: number };
+    const prevPeriodAgg = db
+      .prepare(`SELECT COUNT(*) AS cnt, COALESCE(SUM(total_idr - refund_amount_idr), 0) AS revenue_idr FROM commerce_orders WHERE tenant_id = ? AND status != 'cancelled' AND created_at >= ? AND created_at < ?`)
+      .get(tid, sixtyDaysAgo, thirtyDaysAgo) as { cnt: number; revenue_idr: number };
+
     const customersCount = (db.prepare(`SELECT COUNT(*) AS cnt FROM commerce_customers WHERE tenant_id = ?`).get(tid) as { cnt: number }).cnt;
+    const returningCustomersCount = (db.prepare(`SELECT COUNT(*) AS cnt FROM commerce_customers WHERE tenant_id = ? AND orders_count > 1`).get(tid) as { cnt: number }).cnt;
+    const newCustomersCount = Math.max(0, customersCount - returningCustomersCount);
+    const repeatRatePct = customersCount > 0 ? Math.round((returningCustomersCount / customersCount) * 100) : 0;
+
     const openInboxCount = (db.prepare(`SELECT COUNT(*) AS cnt FROM inbox_conversations WHERE tenant_id = ? AND status IN ('open','escalated')`).get(tid) as { cnt: number }).cnt;
     const pendingApprovals = (db.prepare(`SELECT COUNT(*) AS cnt FROM ai_approval_requests WHERE tenant_id = ? AND status = 'pending'`).get(tid) as { cnt: number }).cnt;
     const recentAudit = db.prepare(`SELECT * FROM audit_events WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 8`).all(tid);
+
+    // KDS live queue summary
+    let kdsQueued = 0;
+    let kdsPreparing = 0;
+    let kdsReady = 0;
+    try {
+      const kdsRows = db
+        .prepare(`SELECT status, COUNT(*) AS cnt FROM kds_tickets WHERE tenant_id = ? AND status IN ('queued','preparing','ready') GROUP BY status`)
+        .all(tid) as Array<{ status: string; cnt: number }>;
+      for (const r of kdsRows) {
+        if (r.status === 'queued') kdsQueued = Number(r.cnt || 0);
+        if (r.status === 'preparing') kdsPreparing = Number(r.cnt || 0);
+        if (r.status === 'ready') kdsReady = Number(r.cnt || 0);
+      }
+    } catch {
+      // table may not exist in older minimal test DBs
+    }
+
+    // Table occupancy (from tenant_kv_docs qrTables if present, plus active dine-in orders fallback)
+    let tablesTotal = 0;
+    let tablesOccupied = 0;
+    try {
+      const activeDineIn = (
+        db
+          .prepare(`SELECT COUNT(*) AS cnt FROM commerce_orders WHERE tenant_id = ? AND status IN ('open','preparing') AND (fulfillment_type = 'dine_in' OR notes LIKE '%[DINE-IN%')`)
+          .get(tid) as { cnt: number }
+      ).cnt;
+      const tblDoc = db
+        .prepare(`SELECT doc_json FROM tenant_kv_docs WHERE tenant_id = ? AND doc_key IN ('backoffice_tables','qr_tables') LIMIT 1`)
+        .get(tid) as { doc_json?: string } | undefined;
+      const parsedTbls = safeJsonParse<any>(tblDoc?.doc_json, []);
+      if (Array.isArray(parsedTbls) && parsedTbls.length > 0) {
+        tablesTotal = parsedTbls.length;
+        tablesOccupied = parsedTbls.filter((t: any) => t?.status && t.status !== 'available').length;
+      }
+      if (tablesOccupied === 0 && activeDineIn > 0) {
+        tablesOccupied = Number(activeDineIn);
+      }
+    } catch {
+      // ignore if kv doc missing
+    }
+
+    // Critical Inventory Alerts (ingredients + tracked products)
+    const inventoryAlerts: Array<{
+      id: string;
+      name: string;
+      sku: string;
+      stockQty: number;
+      threshold: number;
+      unit: string;
+      source: 'ingredient' | 'product';
+    }> = [];
+    try {
+      const lowIng = db
+        .prepare(`SELECT id, sku, name, stock_qty, low_stock_threshold, base_unit FROM inventory_ingredients WHERE tenant_id = ? AND stock_qty <= low_stock_threshold ORDER BY (stock_qty - low_stock_threshold) ASC LIMIT 6`)
+        .all(tid) as Array<Record<string, unknown>>;
+      for (const ing of lowIng) {
+        inventoryAlerts.push({
+          id: String(ing.id),
+          name: String(ing.name),
+          sku: String(ing.sku || ''),
+          stockQty: Number(ing.stock_qty || 0),
+          threshold: Number(ing.low_stock_threshold || 0),
+          unit: String(ing.base_unit || 'pcs'),
+          source: 'ingredient',
+        });
+      }
+    } catch {
+      // ignore
+    }
+    if (inventoryAlerts.length < 6) {
+      const lowPrd = db
+        .prepare(`SELECT id, sku, title, stock_qty FROM commerce_products WHERE tenant_id = ? AND track_inventory = 1 AND stock_qty <= 5 ORDER BY stock_qty ASC LIMIT ?`)
+        .all(tid, 6 - inventoryAlerts.length) as Array<Record<string, unknown>>;
+      for (const p of lowPrd) {
+        inventoryAlerts.push({
+          id: String(p.id),
+          name: String(p.title),
+          sku: String(p.sku || ''),
+          stockQty: Number(p.stock_qty || 0),
+          threshold: 5,
+          unit: 'pcs',
+          source: 'product',
+        });
+      }
+    }
+
+    // Real COGS total from BOM deductions
+    let bomCogsIdr = 0;
+    try {
+      const cogsRow = db
+        .prepare(`SELECT COALESCE(SUM(CASE WHEN direction = 'deduct' THEN cogs_idr ELSE -cogs_idr END), 0) AS cogs FROM bom_deduction_records WHERE tenant_id = ?`)
+        .get(tid) as { cogs: number };
+      bomCogsIdr = Math.max(0, Number(cogsRow?.cogs || 0));
+    } catch {
+      // ignore
+    }
+
+    // Hourly order volume (07:00 - 22:00) for HR & Shift planning
+    const hourlyBuckets = Array.from({ length: 16 }, (_, idx) => {
+      const h = idx + 7;
+      return { hour: `${String(h).padStart(2, '0')}:00`, hourNum: h, orders: 0, revenueIdr: 0 };
+    });
+    const orderRowsForStats = db
+      .prepare(`SELECT created_at, total_idr, refund_amount_idr, items_json FROM commerce_orders WHERE tenant_id = ? AND status != 'cancelled' AND created_at >= ?`)
+      .all(tid, thirtyDaysAgo) as Array<{ created_at: number; total_idr: number; refund_amount_idr: number; items_json: string }>;
+    const itemSalesMap = new Map<string, { name: string; qty: number; revenueIdr: number }>();
+    for (const o of orderRowsForStats) {
+      const hr = new Date(Number(o.created_at || 0)).getHours();
+      const bucket = hourlyBuckets.find((b) => b.hourNum === hr);
+      if (bucket) {
+        bucket.orders += 1;
+        bucket.revenueIdr += Math.max(0, Number(o.total_idr || 0) - Number(o.refund_amount_idr || 0));
+      }
+      const items = safeJsonParse<any[]>(o.items_json, []);
+      if (Array.isArray(items)) {
+        for (const it of items) {
+          const name = String(it?.title || it?.name || '').trim();
+          if (!name) continue;
+          const prev = itemSalesMap.get(name) || { name, qty: 0, revenueIdr: 0 };
+          const q = Number(it?.quantity || it?.qty || 1);
+          const lineTotal = Number(it?.lineTotalIdr || it?.line_total_idr || Number(it?.unitPriceIdr || it?.price || 0) * q);
+          prev.qty += q;
+          prev.revenueIdr += lineTotal;
+          itemSalesMap.set(name, prev);
+        }
+      }
+    }
+    const topSellingItems = Array.from(itemSalesMap.values())
+      .sort((a, b) => b.revenueIdr - a.revenueIdr || b.qty - a.qty)
+      .slice(0, 5);
+
+    // Upcoming scheduled/draft Content Calendar items
+    let upcomingContent: Array<{ id: string; title: string; channel: string; scheduledDate: string; status: string }> = [];
+    try {
+      const calRows = db
+        .prepare(`SELECT id, title, channel, scheduled_date, status FROM marketing_content_calendar WHERE tenant_id = ? AND status IN ('draft','scheduled') ORDER BY scheduled_date ASC LIMIT 3`)
+        .all(tid) as Array<Record<string, unknown>>;
+      upcomingContent = calRows.map((c) => ({
+        id: String(c.id),
+        title: String(c.title),
+        channel: String(c.channel),
+        scheduledDate: String(c.scheduled_date),
+        status: String(c.status),
+      }));
+    } catch {
+      // ignore
+    }
+
+    // Real readiness state for interactive Business Health card
+    const onboarding = safeJsonParse<Record<string, unknown>>(tenant.onboarding_json, {});
+    const payCfg = db
+      .prepare(`SELECT provider FROM commerce_payment_configs WHERE tenant_id = ?`)
+      .get(tid) as { provider?: string } | undefined;
+    const paymentProvider = String(payCfg?.provider || 'none');
+    const paymentConfigured = Boolean(onboarding.paymentProviderVerified) || (paymentProvider !== 'none' && paymentProvider !== '');
+    let connectedChannels = 0;
+    let totalChannels = 0;
+    try {
+      const chRows = db
+        .prepare(`SELECT status FROM channel_connections WHERE tenant_id = ?`)
+        .all(tid) as Array<{ status: string }>;
+      totalChannels = chRows.length;
+      connectedChannels = chRows.filter((r) => r.status === 'active').length;
+    } catch {
+      // ignore
+    }
+    let websitePublished = false;
+    try {
+      const wc = db
+        .prepare(`SELECT published_json, status FROM website_configs WHERE tenant_id = ?`)
+        .get(tid) as { published_json?: string; status?: string } | undefined;
+      websitePublished = Boolean(wc?.status === 'published' || (wc?.published_json && wc.published_json.length > 5));
+    } catch {
+      // ignore
+    }
+    let tvConfigured = false;
+    try {
+      tvConfigured = Boolean(db.prepare(`SELECT tenant_id FROM tenant_tv_configs WHERE tenant_id = ?`).get(tid));
+    } catch {
+      // ignore
+    }
+
+    const totalRevenue = Number(ordersAgg.revenue_idr || 0);
+    const totalOrders = Number(ordersAgg.cnt || 0);
+    const aovIdr = totalOrders > 0 ? Math.round(totalRevenue / totalOrders) : 0;
+    const salesTrendPct =
+      prevPeriodAgg.revenue_idr > 0
+        ? Math.round(((curPeriodAgg.revenue_idr - prevPeriodAgg.revenue_idr) / prevPeriodAgg.revenue_idr) * 100)
+        : curPeriodAgg.revenue_idr > 0
+        ? 100
+        : 0;
+    const ordersTrendPct =
+      prevPeriodAgg.cnt > 0
+        ? Math.round(((curPeriodAgg.cnt - prevPeriodAgg.cnt) / prevPeriodAgg.cnt) * 100)
+        : curPeriodAgg.cnt > 0
+        ? 100
+        : 0;
 
     res.json({
       tenant: {
@@ -119,16 +331,43 @@ export function registerWorkspaceRoutes(
         status: tenant.status,
         websiteType: tenant.website_type,
         isFlagship: Boolean(tenant.is_flagship),
-        onboarding: safeJsonParse(tenant.onboarding_json, {}),
+        onboarding,
       },
       kpis: {
-        revenueIdr: Number(ordersAgg.revenue_idr || 0),
-        ordersCount: Number(ordersAgg.cnt || 0),
+        revenueIdr: totalRevenue,
+        bomCogsIdr,
+        ordersCount: totalOrders,
+        aovIdr,
+        salesTrendPct,
+        ordersTrendPct,
         productsCount: Number(productsCount),
         customersCount: Number(customersCount),
+        newCustomersCount,
+        returningCustomersCount,
+        repeatRatePct,
         branchesCount: Number(branchesCount),
         openInboxCount: Number(openInboxCount),
         pendingApprovals: Number(pendingApprovals),
+      },
+      operations: {
+        kdsQueued,
+        kdsPreparing,
+        kdsReady,
+        kdsActiveTotal: kdsQueued + kdsPreparing + kdsReady,
+        tablesTotal,
+        tablesOccupied,
+      },
+      inventoryAlerts,
+      hourlyVolume: hourlyBuckets,
+      topSellingItems,
+      upcomingContent,
+      readiness: {
+        paymentProvider,
+        paymentConfigured,
+        connectedChannels,
+        totalChannels,
+        websitePublished,
+        tvConfigured,
       },
       recentAudit,
     });
