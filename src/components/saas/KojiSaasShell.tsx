@@ -165,6 +165,7 @@ export function KojiSaasShell({
   const [activeBranchId, setActiveBranchId] = useState<string | null>(null);
   const [unreadBadge, setUnreadBadge] = useState(0);
   const [musicState, setMusicState] = useState<PlayerState>(storeMusicEngine.getState());
+  const [musicDrawerOpen, setMusicDrawerOpen] = useState(false);
 
   useEffect(() => storeMusicEngine.subscribe(setMusicState), []);
 
@@ -302,7 +303,7 @@ export function KojiSaasShell({
           { id: 'tv_display', label: 'Smart TV Display', icon: Tv, group: 'COMMERCE, MEMBER & MEDIA' },
           {
             id: 'music_player',
-            label: 'RAW SONIC',
+            label: 'RAW MUSIK',
             icon: Music,
             badge: musicState.playing ? 'ON' : undefined,
             group: 'COMMERCE, MEMBER & MEDIA',
@@ -397,14 +398,18 @@ export function KojiSaasShell({
               </div>
             )}
             {items.map((item) => {
-              const active = moduleId === item.id;
+              const active = item.id === 'music_player' ? musicDrawerOpen || moduleId === 'music_player' : moduleId === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
                   title={collapsed ? item.label : undefined}
                   onClick={() => {
-                    setModuleId(item.id);
+                    if (item.id === 'music_player') {
+                      setMusicDrawerOpen(true);
+                    } else {
+                      setModuleId(item.id);
+                    }
                     setMobileNavOpen(false);
                   }}
                   className={`w-full flex items-center ${collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 px-3 py-1.5'} rounded-full text-[12px] lg:text-[12.5px] font-medium transition-all ${
@@ -730,12 +735,12 @@ export function KojiSaasShell({
             <div className="koji-glass-pill pl-3 pr-2 py-1.5 flex items-center gap-2.5 shadow-lg max-w-[260px]">
               <button
                 type="button"
-                onClick={() => setModuleId('music_player')}
+                onClick={() => setMusicDrawerOpen(true)}
                 className="flex items-center gap-2 min-w-0 text-left"
               >
                 <Music className={`w-3.5 h-3.5 text-[#1A3A24] shrink-0 ${musicState.playing ? 'animate-pulse' : ''}`} />
                 <div className="min-w-0">
-                  <div className="text-[9px] font-extrabold uppercase tracking-wider text-[#596B42] leading-none">RAW SONIC</div>
+                  <div className="text-[9px] font-extrabold uppercase tracking-wider text-[#596B42] leading-none">RAW MUSIK</div>
                   <div className="text-[11px] font-bold text-[#16281B] truncate leading-tight">{musicState.track.title}</div>
                 </div>
               </button>
@@ -757,6 +762,56 @@ export function KojiSaasShell({
           >
             <MessageSquare className="w-5 h-5" />
           </button>
+        </div>
+      )}
+
+      {/* Slide-Over RAW MUSIK Player Drawer (Overlay — never interrupts POS/KDS/Dashboard!) */}
+      {musicDrawerOpen && hasTenantWorkspace && (
+        <div
+          className="fixed inset-0 z-50 bg-[#0E1E14]/45 backdrop-blur-xs flex justify-end"
+          onClick={() => setMusicDrawerOpen(false)}
+        >
+          <div
+            className="w-full max-w-3xl h-full bg-[#EEF2EC]/95 backdrop-blur-2xl border-l border-white/80 shadow-2xl flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-3.5 border-b border-white/80 bg-white/60 flex items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-[#1A3A24] text-white flex items-center justify-center shrink-0">
+                  <Music className={`w-4 h-4 ${musicState.playing ? 'animate-pulse' : ''}`} />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-extrabold text-[#16281B] truncate">RAW MUSIK — Pemutar Musik RAW OS</div>
+                  <div className="text-[11px] text-[#5A6A5C] truncate">
+                    Musik tetap menyala di latar belakang saat panel ditutup.
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMusicDrawerOpen(false);
+                    setModuleId('music_player');
+                  }}
+                  className="koji-saas-btn-secondary px-3 py-1.5 text-[11px]"
+                >
+                  Layar Penuh
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMusicDrawerOpen(false)}
+                  className="w-8 h-8 rounded-full bg-white/80 border border-white flex items-center justify-center text-[#16281B] hover:bg-white"
+                  aria-label="Tutup RAW MUSIK"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+              <StoreMusicPlayerStudio api={api} tenantSlug={activeTenant.slug} />
+            </div>
+          </div>
         </div>
       )}
 
