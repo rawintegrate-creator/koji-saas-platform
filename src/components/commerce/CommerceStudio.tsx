@@ -35,6 +35,7 @@ export function CommerceStudio({ api, tenantSlug }: CommerceStudioProps) {
   const [discounts, setDiscounts] = useState<any[]>([]);
   const [payCfg, setPayCfg] = useState<any>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [channelFilter, setChannelFilter] = useState<'all' | 'web' | 'pos' | 'delivery' | 'tv'>('all');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -301,24 +302,74 @@ export function CommerceStudio({ api, tenantSlug }: CommerceStudioProps) {
             )}
           </div>
 
+          {/* Saleor-inspired Multi-Channel Filter Pills (Anti-Scroll Wrap) */}
+          <div className="koji-pill-tabs">
+            {([
+              ['all', 'Semua Channel'],
+              ['web', 'Web Store'],
+              ['pos', 'POS Kasir'],
+              ['delivery', 'Delivery'],
+              ['tv', 'Smart TV'],
+            ] as const).map(([ch, label]) => (
+              <button
+                key={ch}
+                type="button"
+                onClick={() => setChannelFilter(ch)}
+                className={`koji-pill-tab text-[11px] py-1 px-3 ${channelFilter === ch ? 'is-active' : ''}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
           <div className="koji-saas-card koji-table-wrap">
             <table className="koji-saas-table">
               <thead>
                 <tr>
                   <th className="w-8"><input type="checkbox" checked={products.length > 0 && selectedIds.length === products.length} onChange={(e) => setSelectedIds(e.target.checked ? products.map((p) => p.id) : [])} /></th>
                   <th>Product</th>
+                  <th>Channels (Saleor)</th>
                   <th>Status</th>
-                  <th>Inventory</th>
+                  <th>Stock Allocation</th>
                   <th>Price / Margin</th>
                   <th>Category</th>
                   <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {products.length === 0 ? (
-                  <tr><td colSpan={7} className="text-center py-8 text-zinc-400">No products yet. Click “Add Product” to start building your catalog.</td></tr>
-                ) : products.map((p) => {
+                {products.filter((p) => {
+                  if (channelFilter === 'all') return true;
+                  const chs: string[] = Array.isArray(p.channels) ? p.channels : ['web', 'pos'];
+                  return chs.includes(channelFilter);
+                }).length === 0 ? (
+                  <tr><td colSpan={8} className="text-center py-8 text-zinc-400">No products match. Click “Sync Menu → Commerce” or “Add Product”.</td></tr>
+                ) : products.filter((p) => {
+                  if (channelFilter === 'all') return true;
+                  const chs: string[] = Array.isArray(p.channels) ? p.channels : ['web', 'pos'];
+                  return chs.includes(channelFilter);
+                }).map((p) => {
                   const margin = p.cost_idr && p.price_idr > 0 ? Math.round(((p.price_idr - p.cost_idr) / p.price_idr) * 100) : null;
+                  const activeChannels: string[] = Array.isArray(p.channels) ? p.channels : ['web', 'pos'];
+                  const toggleChannel = async (ch: string) => {
+                    const next = activeChannels.includes(ch)
+                      ? activeChannels.filter((x) => x !== ch)
+                      : [...activeChannels, ch];
+                    try {
+                      await api.updateProductChannels(p.id, next);
+                      setNotice(`Channel "${ch.toUpperCase()}" diperbarui untuk ${p.title}.`);
+                      await load('products');
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : 'Gagal update channel.');
+                    }
+                  };
+                  const adjustStock = async (delta: number) => {
+                    try {
+                      await api.adjustProductStock(p.id, delta);
+                      await load('products');
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : 'Gagal adjust stok.');
+                    }
+                  };
                   return (
                     <tr key={p.id}>
                       <td><input type="checkbox" checked={selectedIds.includes(p.id)} onChange={(e) => setSelectedIds(e.target.checked ? [...selectedIds, p.id] : selectedIds.filter((i) => i !== p.id))} /></td>
@@ -327,11 +378,38 @@ export function CommerceStudio({ api, tenantSlug }: CommerceStudioProps) {
                         <div className="text-[11px] text-zinc-500">SKU: {p.sku || '—'} · {(p.variants || []).length} variants</div>
                       </td>
                       <td>
+                        <div className="flex flex-wrap gap-1">
+                          {(['web', 'pos', 'delivery', 'tv'] as const).map((ch) => {
+                            const on = activeChannels.includes(ch);
+                            return (
+                              <button
+                                key={ch}
+                                type="button"
+                                onClick={() => void toggleChannel(ch)}
+                                className={`px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase border transition cursor-pointer ${
+                                  on
+                                    ? 'bg-[#1A3A24] text-white border-[#1A3A24]'
+                                    : 'bg-white text-zinc-400 border-zinc-200 hover:text-zinc-700'
+                                }`}
+                              >
+                                {ch}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </td>
+                      <td>
                         <span className={`koji-saas-badge ${p.status === 'active' ? 'bg-emerald-50 text-emerald-700' : p.status === 'draft' ? 'bg-amber-50 text-amber-700' : 'bg-zinc-100 text-zinc-500'}`}>
                           {p.status}
                         </span>
                       </td>
-                      <td className="text-xs">{p.track_inventory ? `${p.stock_qty} in stock` : 'Untracked'}</td>
+                      <td className="text-xs">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button type="button" onClick={() => void adjustStock(-5)} className="w-5 h-5 rounded-full bg-zinc-100 hover:bg-zinc-200 font-bold text-[11px]">-</button>
+                          <span className="font-semibold min-w-[2.5rem] text-center">{p.track_inventory ? `${p.stock_qty}` : '∞'}</span>
+                          <button type="button" onClick={() => void adjustStock(5)} className="w-5 h-5 rounded-full bg-zinc-100 hover:bg-zinc-200 font-bold text-[11px]">+</button>
+                        </div>
+                      </td>
                       <td className="text-xs">
                         <div className="font-semibold text-zinc-900">{formatIdrCompact(p.price_idr)}</div>
                         {margin !== null && <div className="text-[11px] text-emerald-700">{margin}% margin</div>}

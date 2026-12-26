@@ -1270,4 +1270,87 @@ export function registerCommerceRoutes(
     broadcastLiveEvent('saas:commerce_updated', { tenantId: access.tenantId, action: 'imported_to_menu', inserted, updated });
     res.json({ ok: true, inserted, updated, total: existingList.length, lastSyncedAt: ts });
   });
+
+  // Saleor-inspired Multi-Channel Publishing toggle per product (web, pos, delivery, tv)
+  app.patch('/api/commerce/products/:id/channels', async (req: Request, res: Response) => {
+    const access = await ctx.resolveTenantAccess(req, res, { permission: 'commerce:write', csrf: true });
+    if (!access) return;
+
+    const id = String(req.params.id);
+    const allowed = new Set(['web', 'pos', 'delivery', 'tv']);
+    const channels = Array.isArray(req.body?.channels)
+      ? Array.from(new Set(req.body.channels.map((c: unknown) => String(c).toLowerCase()).filter((c: string) => allowed.has(c))))
+      : [];
+
+    const existing = db
+      .prepare(`SELECT id FROM commerce_products WHERE id = ? AND tenant_id = ?`)
+      .get(id, access.tenantId);
+    if (!existing) {
+      res.status(404).json({ error: 'Product not found.' });
+      return;
+    }
+
+    const ts = nowMs();
+    db.prepare(`UPDATE commerce_products SET channels_json = ?, updated_at = ? WHERE id = ? AND tenant_id = ?`).run(
+      JSON.stringify(channels),
+      ts,
+      id,
+      access.tenantId
+    );
+    logAuditEvent(db, {
+      tenantId: access.tenantId,
+      actorType: 'tenant',
+      actorEmail: access.actor.email,
+      action: 'commerce.product_channels_updated',
+      targetType: 'commerce_product',
+      targetId: id,
+      metadata: { channels },
+      ipAddress: getClientIp(req),
+    });
+    broadcastLiveEvent('saas:commerce_updated', { tenantId: access.tenantId, action: 'channels_updated', productId: id });
+    res.json({ ok: true, id, channels, updatedAt: ts });
+  });
+
+  // Vendure-inspired Quick Stock Allocation / Adjustment with Audit Trail
+  app.post('/api/commerce/products/:id/adjust-stock', async (req: Request, res: Response) => {
+    const access = await ctx.resolveTenantAccess(req, res, { permission: 'commerce:write', csrf: true });
+    if (!access) return;
+
+    const id = String(req.params.id);
+    const delta = Math.round(Number(req.body?.delta || 0));
+    const reason = String(req.body?.reason || 'Manual adjustment').trim().slice(0, 120);
+    if (!Number.isFinite(delta) || delta === 0) {
+      res.status(400).json({ error: 'Non-zero stock delta is required.' });
+      return;
+    }
+
+    const prod = db
+      .prepare(`SELECT id, stock_qty, title FROM commerce_products WHERE id = ? AND tenant_id = ?`)
+      .get(id, access.tenantId) as { id: string; stock_qty: number; title: string } | undefined;
+    if (!prod) {
+      res.status(404).json({ error: 'Product not found.' });
+      return;
+    }
+
+    const nextQty = Math.max(0, Number(prod.stock_qty || 0) + delta);
+    const ts = nowMs();
+    db.prepare(`UPDATE commerce_products SET stock_qty = ?, track_inventory = 1, updated_at = ? WHERE id = ? AND tenant_id = ?`).run(
+      nextQty,
+      ts,
+      id,
+      access.tenantId
+    );
+    logAuditEvent(db, {
+      tenantId: access.tenantId,
+      actorType: 'tenant',
+      actorEmail: access.actor.email,
+      action: 'commerce.stock_adjusted',
+      targetType: 'commerce_product',
+      targetId: id,
+      metadata: { title: prod.title, prevQty: prod.stock_qty, delta, nextQty, reason },
+      ipAddress: getClientIp(req),
+    });
+    broadcastLiveEvent('saas:commerce_updated', { tenantId: access.tenantId, action: 'stock_adjusted', productId: id });
+    res.json({ ok: true, id, stockQty: nextQty, delta });
+  });
 }

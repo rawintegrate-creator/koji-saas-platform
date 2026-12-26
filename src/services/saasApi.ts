@@ -167,6 +167,19 @@ export function createSaasApiClient(opts: {
     createProduct: (body: any) => request<any>('/api/commerce/products', { method: 'POST', body: JSON.stringify(body) }),
     updateProduct: (id: string, body: any) => request<any>(`/api/commerce/products/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
     deleteProduct: (id: string) => request<any>(`/api/commerce/products/${id}`, { method: 'DELETE' }),
+    updateProductChannels: (id: string, channels: string[]) =>
+      request<{ ok: boolean; id: string; channels: string[] }>(`/api/commerce/products/${encodeURIComponent(id)}/channels`, {
+        method: 'PATCH',
+        body: JSON.stringify({ channels }),
+      }),
+    adjustProductStock: (id: string, delta: number, reason?: string) =>
+      request<{ ok: boolean; id: string; stockQty: number; delta: number }>(
+        `/api/commerce/products/${encodeURIComponent(id)}/adjust-stock`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ delta, reason: reason || 'Quick adjustment from Commerce Studio' }),
+        }
+      ),
     bulkUpdateProducts: (ids: string[], status?: string, category?: string) => request<any>('/api/commerce/products/bulk-update', { method: 'POST', body: JSON.stringify({ ids, status, category }) }),
     importProducts: (products: any[]) => request<any>('/api/commerce/products/import', { method: 'POST', body: JSON.stringify({ products }) }),
     commerceCollections: () => request<{ collections: any[] }>('/api/commerce/collections'),
