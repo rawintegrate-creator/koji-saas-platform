@@ -45,14 +45,14 @@ export function StoreMusicPlayerStudio({ api, tenantSlug }: { api: SaasApiClient
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Online Music & Live Radio Search (iTunes Previews + Radio Browser — Zero API Key)
+  // Online Music & Live Radio Search (YouTube Music InnerTube Full Track + Radio Browser + iTunes — Zero API Key)
   const [onlineQuery, setOnlineQuery] = useState('');
-  const [onlineKind, setOnlineKind] = useState<'all' | 'song' | 'radio'>('all');
+  const [onlineKind, setOnlineKind] = useState<'all' | 'ytmusic' | 'song' | 'radio'>('ytmusic');
   const [onlineLoading, setOnlineLoading] = useState(false);
   const [onlineResults, setOnlineResults] = useState<any[]>([]);
   const [onlineSearched, setOnlineSearched] = useState(false);
 
-  const runOnlineSearch = async (queryOverride?: string, kindOverride?: 'all' | 'song' | 'radio') => {
+  const runOnlineSearch = async (queryOverride?: string, kindOverride?: 'all' | 'ytmusic' | 'song' | 'radio') => {
     const q = (queryOverride ?? onlineQuery).trim();
     const k = kindOverride ?? onlineKind;
     if (q.length < 2) {
@@ -213,16 +213,16 @@ export function StoreMusicPlayerStudio({ api, tenantSlug }: { api: SaasApiClient
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="koji-saas-badge bg-[#1A3A24] text-white">RAW SONIC</span>
+            <span className="koji-saas-badge bg-[#1A3A24] text-white">RAW OS MUSIC</span>
             <span className="koji-saas-badge bg-white/75 text-[#2E3F30] border-white">
-              In-Store Music Player · Zero External Subscription
+              YouTube Music Engine · Full Track &amp; Live Radio
             </span>
           </div>
           <h1 className="text-2xl sm:text-[28px] font-extrabold text-[#16281B] mt-1.5 tracking-tight">
-            RAW SONIC — Store Audio &amp; Ambience
+            RAW OS Music — Audio &amp; Ambience
           </h1>
           <p className="text-xs sm:text-sm text-[#5A6A5C] mt-0.5">
-            Pemutar musik outlet bawaan RAW DIGITAL TECH. Putar soundscape kafe bebas royalti atau URL stream MP3/radio Anda — tetap menyala otomatis saat pindah ke POS, KDS, atau laporan.
+            Pemutar musik outlet terintegrasi RAW DIGITAL TECH. Cari &amp; putar lagu penuh dari YouTube Music, radio live 24/7, atau soundscape kafe bebas royalti — tetap menyala saat berpindah ke POS, KDS, dan Dashboard.
           </p>
         </div>
 
@@ -254,18 +254,26 @@ export function StoreMusicPlayerStudio({ api, tenantSlug }: { api: SaasApiClient
       {/* Now Playing Liquid Glass Deck */}
       <div className="rounded-[26px] p-6 bg-gradient-to-br from-[#13291A] via-[#213F2B] to-[#4A6345] text-white shadow-[0_22px_50px_-18px_rgba(20,45,28,0.65)] border border-white/25 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
         <div className="flex items-center gap-4 min-w-0">
-          <div
-            className={`w-16 h-16 rounded-2xl bg-gradient-to-br from-[#596B42] to-[#1A3A24] border border-white/30 shadow-lg flex items-center justify-center shrink-0 ${
-              player.playing ? 'animate-spin' : ''
-            }`}
-            style={{ animationDuration: '10s' }}
-          >
-            <Disc3 className="w-8 h-8 text-[#E5ECE3]" />
-          </div>
+          {player.track?.artwork_url ? (
+            <img
+              src={player.track.artwork_url}
+              alt={player.track.title}
+              className="w-16 h-16 rounded-2xl object-cover border border-white/30 shadow-lg shrink-0"
+            />
+          ) : (
+            <div
+              className={`w-16 h-16 rounded-2xl bg-gradient-to-br from-[#596B42] to-[#1A3A24] border border-white/30 shadow-lg flex items-center justify-center shrink-0 ${
+                player.playing ? 'animate-spin' : ''
+              }`}
+              style={{ animationDuration: '10s' }}
+            >
+              <Disc3 className="w-8 h-8 text-[#E5ECE3]" />
+            </div>
+          )}
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="text-[10px] uppercase tracking-[0.18em] text-[#A6B392] font-extrabold">
-                RAW SONIC DECK · {player.playing ? 'LIVE ON AIR' : 'STANDBY'}
+                RAW OS MUSIC · {player.ytVideoId ? 'YOUTUBE FULL' : 'DECK'} · {player.playing ? 'ON AIR' : 'STANDBY'}
               </span>
               {player.playing && <Waves className="w-3.5 h-3.5 text-[#A6B392] animate-pulse" />}
             </div>
@@ -273,7 +281,7 @@ export function StoreMusicPlayerStudio({ api, tenantSlug }: { api: SaasApiClient
               {player.track?.title || 'Pilih track di bawah untuk memutar musik outlet'}
             </div>
             <div className="text-xs text-white/75 truncate">
-              {player.track?.artist || 'RAW SONIC Studio · Royalty-Free Ambience & Custom Stream URLs'}
+              {player.track?.artist || 'RAW OS Music · YouTube Music, Radio Live 24/7 & Royalty-Free Ambience'}
             </div>
           </div>
         </div>
@@ -382,9 +390,10 @@ export function StoreMusicPlayerStudio({ api, tenantSlug }: { api: SaasApiClient
 
         <div className="flex flex-wrap items-center gap-1.5">
           {([
-            ['all', 'Semua'],
-            ['song', 'Lagu Online'],
+            ['ytmusic', 'YouTube Music (Full)'],
+            ['all', 'Semua Sumber'],
             ['radio', 'Radio Live 24/7'],
+            ['song', 'Preview iTunes'],
           ] as const).map(([k, label]) => (
             <button
               key={k}
@@ -399,7 +408,7 @@ export function StoreMusicPlayerStudio({ api, tenantSlug }: { api: SaasApiClient
             </button>
           ))}
           <span className="text-[10px] text-[#5A6A5C] mx-1">Mood cepat:</span>
-          {['lofi cafe', 'jazz', 'bossa nova', 'acoustic', 'indie chill'].map((preset) => (
+          {['lofi cafe', 'jazz instrumental', 'bossa nova', 'indo chill', 'pop akustik', 'k-indie'].map((preset) => (
             <button
               key={preset}
               type="button"
@@ -432,6 +441,7 @@ export function StoreMusicPlayerStudio({ api, tenantSlug }: { api: SaasApiClient
                   source_type: 'stream_url',
                   audio_url: item.audioUrl,
                   synth_preset: 'lofi_cafe',
+                  artwork_url: item.artworkUrl || '',
                 };
                 const isPlayingThis = player.track?.id === item.id && player.playing;
                 return (
@@ -450,15 +460,21 @@ export function StoreMusicPlayerStudio({ api, tenantSlug }: { api: SaasApiClient
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-[#16281B] truncate">{item.title}</div>
                         <div className="text-[11px] text-[#5A6A5C] truncate flex items-center gap-1.5">
-                          <span className="truncate">{item.artist}</span>
+                          <span className="truncate">{item.artist}{item.durationLabel ? ` · ${item.durationLabel}` : ''}</span>
                           <span
                             className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold shrink-0 ${
-                              item.kind === 'live_radio'
+                              item.kind === 'youtube_music'
+                                ? 'bg-red-100 text-red-700'
+                                : item.kind === 'live_radio'
                                 ? 'bg-emerald-100 text-emerald-800'
                                 : 'bg-[#EEF2EC] text-[#34432D]'
                             }`}
                           >
-                            {item.kind === 'live_radio' ? 'LIVE RADIO' : 'LAGU ONLINE'}
+                            {item.kind === 'youtube_music'
+                              ? 'FULL · YT'
+                              : item.kind === 'live_radio'
+                              ? 'LIVE RADIO'
+                              : 'PREVIEW'}
                           </span>
                         </div>
                       </div>

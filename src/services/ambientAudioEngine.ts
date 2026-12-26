@@ -8,6 +8,17 @@
  * Persists across module navigation inside KojiSaasShell.
  */
 
+export function extractYouTubeVideoId(audioUrl?: string | null): string | null {
+  if (!audioUrl) return null;
+  const trimmed = audioUrl.trim();
+  if (trimmed.startsWith('ytmusic:')) {
+    const id = trimmed.slice('ytmusic:'.length).trim();
+    return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
+  }
+  const m = trimmed.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/);
+  return m ? m[1] : null;
+}
+
 export interface StoreTrack {
   id: string;
   playlist_id: string;
@@ -16,6 +27,7 @@ export interface StoreTrack {
   source_type: 'stream_url' | 'ambient_synth';
   audio_url: string;
   synth_preset: string;
+  artwork_url?: string;
 }
 
 export interface PlayerState {
@@ -23,6 +35,7 @@ export interface PlayerState {
   track: StoreTrack | null;
   volume: number;
   error: string | null;
+  ytVideoId: string | null;
 }
 
 type Listener = (state: PlayerState) => void;
@@ -66,6 +79,7 @@ class StoreMusicEngine {
     track: null,
     volume: 0.55,
     error: null,
+    ytVideoId: null,
   };
 
   subscribe(fn: Listener): () => void {
@@ -185,6 +199,16 @@ class StoreMusicEngine {
     this.state.track = track;
     this.state.error = null;
 
+    const ytId = extractYouTubeVideoId(track.audio_url);
+    if (ytId) {
+      this.state.ytVideoId = ytId;
+      this.state.playing = true;
+      this.emit();
+      return;
+    }
+
+    this.state.ytVideoId = null;
+
     if (track.source_type === 'ambient_synth' || !track.audio_url) {
       this.state.playing = true;
       this.startSynth(track.synth_preset || 'lofi_cafe');
@@ -217,6 +241,9 @@ class StoreMusicEngine {
     if (!this.state.track) return;
     if (this.state.playing) {
       this.pause();
+    } else if (this.state.ytVideoId) {
+      this.state.playing = true;
+      this.emit();
     } else {
       this.play(this.state.track);
     }
@@ -236,6 +263,7 @@ class StoreMusicEngine {
       this.audio.currentTime = 0;
     }
     this.state.playing = false;
+    this.state.ytVideoId = null;
     this.emit();
   }
 

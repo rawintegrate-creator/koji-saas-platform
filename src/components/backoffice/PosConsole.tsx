@@ -10,6 +10,7 @@ import {
   Info,
   MessageCircle,
   Minus,
+  PauseCircle,
   Plus,
   Printer,
   QrCode,
@@ -18,10 +19,13 @@ import {
   ShieldAlert,
   ShieldCheck,
   ShoppingBag,
+  SlidersHorizontal,
   Sparkles,
   Tag,
   Trash2,
   UserCheck,
+  Users,
+  Wallet,
   X,
 } from 'lucide-react';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
@@ -86,6 +90,18 @@ import {
   saveThermalPaperWidth,
   type ThermalPaperWidth,
 } from '../../utils/thermalPrint';
+import {
+  PosHeldOrdersModal,
+  PosModifierModal,
+  PosShiftDrawerModal,
+  PosSplitBillModal,
+  loadCashShift,
+  loadHeldOrders,
+  saveCashShift,
+  saveHeldOrders,
+  type CashShiftState,
+  type HeldOrder,
+} from './PosProTools';
 
 /**
  * Value written into `orders.tableOrAddress` for a QR-table sale. It must start
@@ -166,6 +182,15 @@ export function PosConsole({
   const [discountInput, setDiscountInput] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('QRIS');
   const [cashTendered, setCashTendered] = useState<number>(0);
+  const [splitPayEnabled, setSplitPayEnabled] = useState(false);
+  const [splitSecondMethod, setSplitSecondMethod] = useState<PaymentMethod>('QRIS');
+  const [splitFirstAmount, setSplitFirstAmount] = useState<number>(0);
+  const [heldOrders, setHeldOrders] = useState<HeldOrder[]>(() => loadHeldOrders());
+  const [heldModalOpen, setHeldModalOpen] = useState(false);
+  const [modifierTarget, setModifierTarget] = useState<OrderItem | null>(null);
+  const [splitBillOpen, setSplitBillOpen] = useState(false);
+  const [shiftModalOpen, setShiftModalOpen] = useState(false);
+  const [cashShift, setCashShift] = useState<CashShiftState>(() => loadCashShift(staffName));
   const [submitting, setSubmitting] = useState(false);
 
   // "Tambah Order" on the Floor Mapper opens this console with the table already
@@ -662,6 +687,12 @@ export function PosConsole({
             : finalTotal
           : 0;
 
+      const effectiveNotes = splitPayEnabled && !isPartnerChannel
+        ? `${notes.trim() ? `${notes.trim()} · ` : ''}[Split: ${paymentMethod} ${formatIDR(
+            Math.min(finalTotal, Math.max(0, splitFirstAmount))
+          )} + ${splitSecondMethod} ${formatIDR(Math.max(0, finalTotal - Math.max(0, splitFirstAmount)))}]`
+        : notes.trim();
+
       if (useServerOps) {
         const orderId = `POS-${Date.now().toString(36).toUpperCase()}`;
         const orderType: KojiOrder['orderType'] =
@@ -680,7 +711,7 @@ export function PosConsole({
             orderType,
             orderChannel: channel,
             tableOrAddress: tableOrAddress.trim() || 'Kasir Bar',
-            notes: notes.trim(),
+            notes: effectiveNotes,
             items: posCart,
             subtotal,
             discount: combinedDiscount,
@@ -876,8 +907,123 @@ export function PosConsole({
     }
   };
 
+  const handleHoldCurrentCart = () => {
+    if (posCart.length === 0) {
+      onToast('Keranjang masih kosong — tidak ada item untuk ditahan.');
+      return;
+    }
+    const label = `${customerName.trim() || 'Guest'} · ${tableOrAddress.trim() || channel}`;
+    const entry: HeldOrder = {
+      id: `HOLD-${Date.now().toString(36).toUpperCase()}`,
+      label,
+      createdAt: Date.now(),
+      channel,
+      tableOrAddress,
+      customerName,
+      customerPhone,
+      notes,
+      cart: posCart,
+      discountInput,
+      paymentMethod,
+    };
+    const next = [entry, ...heldOrders];
+    setHeldOrders(next);
+    saveHeldOrders(next);
+    setPosCart([]);
+    setNotes('');
+    setDiscountInput(0);
+    setTicketDrawerOpen(false);
+    onToast(`Bill "${label}" disimpan ke Open Bills (${next.length} antrean).`);
+  };
+
+  const handleRecallHeldOrder = (entry: HeldOrder) => {
+    setChannel(entry.channel);
+    setTableOrAddress(entry.tableOrAddress);
+    setCustomerName(entry.customerName);
+    setCustomerPhone(entry.customerPhone);
+    setNotes(entry.notes);
+    setPosCart(entry.cart);
+    setDiscountInput(entry.discountInput);
+    setPaymentMethod(entry.paymentMethod);
+    const next = heldOrders.filter((h) => h.id !== entry.id);
+    setHeldOrders(next);
+    saveHeldOrders(next);
+    setHeldModalOpen(false);
+    setTicketDrawerOpen(true);
+    onToast(`Bill "${entry.label}" dikembalikan ke kasir.`);
+  };
+
+  const handleDeleteHeldOrder = (id: string) => {
+    const next = heldOrders.filter((h) => h.id !== id);
+    setHeldOrders(next);
+    saveHeldOrders(next);
+  };
+
+  const handleUpdateShift = (next: CashShiftState) => {
+    setCashShift(next);
+    saveCashShift(next);
+  };
+
+  const cashSalesToday = useMemo(() => {
+    const todayStr = new Date().toDateString();
+    return orders
+      .filter((o) => o.paymentMethod === 'Tunai' && o.paymentStatus === 'paid')
+      .filter((o) => {
+        const ts = typeof o.createdAt === 'number' ? o.createdAt : Date.parse(String(o.createdAt || ''));
+        return Number.isFinite(ts) && new Date(ts).toDateString() === todayStr;
+      })
+      .reduce((s, o) => s + (o.total || 0), 0);
+  }, [orders]);
+
   return (
     <div className="space-y-4 pb-24">
+      {/* POS PRO QUICK TOOLBAR (Open Bills · Shift Drawer · Split Bill) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-white/85 backdrop-blur-md border border-[#14261C]/10 shadow-xs">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleHoldCurrentCart}
+            disabled={posCart.length === 0}
+            className="px-3 py-1.5 rounded-full bg-[#EEF2EC] hover:bg-[#E1E8DD] disabled:opacity-40 text-[#16281B] text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <PauseCircle className="w-3.5 h-3.5 text-[#596B42]" />
+            Tahan Bill
+          </button>
+          <button
+            type="button"
+            onClick={() => setHeldModalOpen(true)}
+            className="px-3 py-1.5 rounded-full bg-[#14261C] text-white text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <ShoppingBag className="w-3.5 h-3.5 text-[#A6B392]" />
+            Open Bills ({heldOrders.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setShiftModalOpen(true)}
+            className={`px-3 py-1.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1.5 border cursor-pointer ${
+              cashShift.openedAt && !cashShift.closedAt
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                : 'bg-amber-50 border-amber-200 text-amber-800'
+            }`}
+          >
+            <Wallet className="w-3.5 h-3.5" />
+            {cashShift.openedAt && !cashShift.closedAt ? 'Shift Aktif (X/Z)' : 'Buka Shift Kasir'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSplitBillOpen(true)}
+            disabled={posCart.length === 0}
+            className="px-3 py-1.5 rounded-full bg-white border border-[#14261C]/15 hover:bg-neutral-50 disabled:opacity-40 text-[#16281B] text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Users className="w-3.5 h-3.5 text-[#596B42]" />
+            Split Bill
+          </button>
+        </div>
+        <span className="text-[10px] font-mono text-[#5A6A5C] hidden md:inline">
+          F2 cari · F8 bayar · Tahan bill cepat
+        </span>
+      </div>
+
       {/* 1. NON-BLOCKING WEB-TO-POS QUEUE STRIP (keeps menu grid above the fold) */}
       {webQueuePending.length > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#14261C] text-[#F7F6F2] border border-[#14261C]">
@@ -1325,6 +1471,15 @@ export function PosConsole({
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
+                      onClick={() => setModifierTarget(it)}
+                      className="p-1 text-[#596B42] hover:bg-[#EEF2EC] rounded cursor-pointer"
+                      title="Modifier / Catatan Item"
+                      aria-label="Modifier item"
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => updatePosQty(it.productId, -1)}
                       className="w-6 h-6 rounded border border-neutral-200 flex items-center justify-center hover:bg-neutral-100 cursor-pointer"
                     >
@@ -1530,11 +1685,32 @@ export function PosConsole({
             </div>
           </div>
 
-          {/* Payment Method: QRIS or Tunai */}
+          {/* Payment Method: QRIS, Tunai, or Split Payment (Multi-Tender) */}
           <div className="space-y-2 pt-1">
-            <label className="block text-[11px] font-semibold text-neutral-600">
-              Metode Pembayaran Kasir
-            </label>
+            <div className="flex items-center justify-between">
+              <label className="block text-[11px] font-semibold text-neutral-600">
+                Metode Pembayaran Kasir
+              </label>
+              {!isPartnerChannel && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !splitPayEnabled;
+                    setSplitPayEnabled(next);
+                    if (next && splitFirstAmount === 0) {
+                      setSplitFirstAmount(Math.round(finalTotal / 2));
+                    }
+                  }}
+                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border cursor-pointer ${
+                    splitPayEnabled
+                      ? 'bg-[#EA580C] text-white border-[#EA580C]'
+                      : 'bg-white text-[#14261C] border-neutral-300'
+                  }`}
+                >
+                  {splitPayEnabled ? 'Split Pay ON' : '+ Split Payment'}
+                </button>
+              )}
+            </div>
             <div className="grid grid-cols-3 gap-2">
               {(isPartnerChannel ? (['Partner App'] as PaymentMethod[]) : POS_PAYMENT_METHODS).map(
                 (pm) => (
@@ -1560,6 +1736,52 @@ export function PosConsole({
                 )
               )}
             </div>
+
+            {/* Split Payment (Multi-Tender) Panel */}
+            {!isPartnerChannel && splitPayEnabled && (
+              <div className="rounded-xl bg-amber-50/70 border border-amber-200 p-3 space-y-2">
+                <div className="text-[11px] font-extrabold text-amber-900">
+                  Split Payment (2 Metode Pembayaran)
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] font-semibold text-amber-900/70 mb-0.5">
+                      Nominal {paymentMethod}
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={finalTotal}
+                      value={splitFirstAmount || ''}
+                      onChange={(e) => setSplitFirstAmount(Math.min(finalTotal, Number(e.target.value) || 0))}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 text-xs font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-amber-900/70 mb-0.5">
+                      Metode ke-2
+                    </label>
+                    <select
+                      value={splitSecondMethod}
+                      onChange={(e) => setSplitSecondMethod(e.target.value as PaymentMethod)}
+                      className="w-full px-2 py-1.5 rounded-lg bg-white border border-amber-300 text-xs font-bold"
+                    >
+                      {POS_PAYMENT_METHODS.map((pm) => (
+                        <option key={pm} value={pm}>
+                          {pm}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between text-[11px] pt-1 border-t border-amber-200">
+                  <span className="font-semibold text-amber-900">Sisa ({splitSecondMethod})</span>
+                  <span className="font-mono font-black text-amber-950">
+                    {formatIDR(Math.max(0, finalTotal - Math.max(0, splitFirstAmount)))}
+                  </span>
+                </div>
+              </div>
+            )}
 
             {/* Live Cash & Change Calculator */}
             {!isPartnerChannel && paymentMethod === 'Tunai' && (
@@ -2388,6 +2610,48 @@ export function PosConsole({
           </span>
         </button>
       </div>
+
+      {/* POS PRO MODALS */}
+      {heldModalOpen && (
+        <PosHeldOrdersModal
+          heldOrders={heldOrders}
+          onRecall={handleRecallHeldOrder}
+          onDelete={handleDeleteHeldOrder}
+          onClose={() => setHeldModalOpen(false)}
+        />
+      )}
+      {modifierTarget && (
+        <PosModifierModal
+          item={modifierTarget}
+          onSave={(nextName, nextPrice) => {
+            setPosCart((prev) =>
+              prev.map((it) =>
+                it.productId === modifierTarget.productId
+                  ? { ...it, name: nextName, price: nextPrice }
+                  : it
+              )
+            );
+            setModifierTarget(null);
+            onToast('Modifier item diterapkan.');
+          }}
+          onClose={() => setModifierTarget(null)}
+        />
+      )}
+      {splitBillOpen && (
+        <PosSplitBillModal
+          total={finalTotal}
+          onClose={() => setSplitBillOpen(false)}
+        />
+      )}
+      {shiftModalOpen && (
+        <PosShiftDrawerModal
+          shift={cashShift}
+          staffName={staffName}
+          cashSalesToday={cashSalesToday}
+          onUpdateShift={handleUpdateShift}
+          onClose={() => setShiftModalOpen(false)}
+        />
+      )}
     </div>
   );
 }

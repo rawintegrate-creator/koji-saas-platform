@@ -728,19 +728,42 @@ export function KojiSaasShell({
         </main>
       </div>
 
+      {/* Persistent YouTube Music Engine (RAW OS Music — keeps full tracks playing across POS/KDS/Dashboard!) */}
+      {hasTenantWorkspace && musicState.ytVideoId && musicState.playing && (
+        <iframe
+          key={musicState.ytVideoId}
+          title="RAW OS Music Stream"
+          src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(
+            musicState.ytVideoId
+          )}?autoplay=1&loop=1&playlist=${encodeURIComponent(musicState.ytVideoId)}&controls=0&playsinline=1`}
+          allow="autoplay; encrypted-media"
+          className="fixed -left-[9999px] -top-[9999px] w-[1px] h-[1px] opacity-0 pointer-events-none"
+        />
+      )}
+
       {/* Persistent Floating In-Store Music Mini-Player + AI Bubble */}
       {hasTenantWorkspace && (
         <div className="fixed bottom-5 right-5 z-30 flex items-center gap-2.5">
           {musicState.track && (
-            <div className="koji-glass-pill pl-3 pr-2 py-1.5 flex items-center gap-2.5 shadow-lg max-w-[260px]">
+            <div className="koji-glass-pill pl-2.5 pr-2 py-1.5 flex items-center gap-2.5 shadow-lg max-w-[270px]">
               <button
                 type="button"
                 onClick={() => setMusicDrawerOpen(true)}
                 className="flex items-center gap-2 min-w-0 text-left"
               >
-                <Music className={`w-3.5 h-3.5 text-[#1A3A24] shrink-0 ${musicState.playing ? 'animate-pulse' : ''}`} />
+                {musicState.track.artwork_url ? (
+                  <img
+                    src={musicState.track.artwork_url}
+                    alt={musicState.track.title}
+                    className="w-7 h-7 rounded-full object-cover shrink-0 border border-white/80"
+                  />
+                ) : (
+                  <Music className={`w-3.5 h-3.5 text-[#1A3A24] shrink-0 ${musicState.playing ? 'animate-pulse' : ''}`} />
+                )}
                 <div className="min-w-0">
-                  <div className="text-[9px] font-extrabold uppercase tracking-wider text-[#596B42] leading-none">RAW MUSIK</div>
+                  <div className="text-[9px] font-extrabold uppercase tracking-wider text-[#596B42] leading-none">
+                    RAW OS MUSIC{musicState.ytVideoId ? ' · YT' : ''}
+                  </div>
                   <div className="text-[11px] font-bold text-[#16281B] truncate leading-tight">{musicState.track.title}</div>
                 </div>
               </button>

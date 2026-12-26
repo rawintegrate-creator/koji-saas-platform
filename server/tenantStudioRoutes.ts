@@ -491,22 +491,105 @@ export function registerTenantStudioRoutes(
   // ============================================================================
   // C. IN-STORE MUSIC & AMBIENCE PLAYER (RAW MUSIK / RAW SONIC FOR EVERY TENANT)
   // ============================================================================
-  // Online Music & Live Radio Search proxy (zero API key: iTunes Song Previews + Radio Browser Live Streams)
+  // Online Music & Live Radio Search proxy (zero API key: YouTube Music InnerTube + iTunes Previews + Radio Browser Live Streams)
   app.get('/api/music/search', async (req: Request, res: Response) => {
     const access = await ctx.resolveTenantAccess(req, res, { permission: 'dashboard:read' });
     if (!access) return;
 
     const q = String(req.query.q || '').trim().slice(0, 100);
-    const kind = String(req.query.kind || 'all').toLowerCase(); // 'all' | 'song' | 'radio'
+    const kind = String(req.query.kind || 'all').toLowerCase(); // 'all' | 'ytmusic' | 'song' | 'radio'
     if (q.length < 2) {
       res.status(400).json({ error: 'Kata kunci pencarian minimal 2 karakter.' });
       return;
     }
 
+    const ytTracks: Array<Record<string, unknown>> = [];
     const songs: Array<Record<string, unknown>> = [];
     const radios: Array<Record<string, unknown>> = [];
 
     const tasks: Array<Promise<void>> = [];
+
+    if (kind === 'all' || kind === 'ytmusic') {
+      tasks.push(
+        (async () => {
+          try {
+            const r = await fetch('https://music.youtube.com/youtubei/v1/search?prettyPrint=false', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'User-Agent':
+                  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+                Origin: 'https://music.youtube.com',
+                Referer: 'https://music.youtube.com/',
+              },
+              body: JSON.stringify({
+                context: {
+                  client: {
+                    clientName: 'WEB_REMIX',
+                    clientVersion: '1.20240724.01.00',
+                    hl: 'id',
+                    gl: 'ID',
+                  },
+                },
+                query: q,
+                params: 'EgWKAQIIAWoMEAMQBBAJEAoQBRAREBA%3D',
+              }),
+              signal: AbortSignal.timeout(7000),
+            });
+            if (!r.ok) return;
+            const data = (await r.json()) as any;
+            const sections: any[] =
+              data?.contents?.tabbedSearchResultsRenderer?.tabs?.[0]?.tabRenderer?.content?.sectionListRenderer
+                ?.contents || [];
+            for (const s of sections) {
+              const shelf: any[] = s?.musicShelfRenderer?.contents || [];
+              for (const c of shelf) {
+                if (ytTracks.length >= 16) break;
+                const rr = c?.musicResponsiveListItemRenderer;
+                if (!rr) continue;
+                const videoId: string =
+                  rr?.playlistItemData?.videoId ||
+                  rr?.overlay?.musicItemThumbnailOverlayRenderer?.content?.musicPlayButtonRenderer
+                    ?.playNavigationEndpoint?.watchEndpoint?.videoId ||
+                  '';
+                if (!videoId || !/^[a-zA-Z0-9_-]{11}$/.test(videoId)) continue;
+                const cols: any[] = rr?.flexColumns || [];
+                const title = (cols[0]?.musicResponsiveListItemFlexColumnRenderer?.text?.runs || [])
+                  .map((x: any) => String(x?.text || ''))
+                  .join('')
+                  .trim();
+                if (!title) continue;
+                const metaText = (cols[1]?.musicResponsiveListItemFlexColumnRenderer?.text?.runs || [])
+                  .map((x: any) => String(x?.text || ''))
+                  .join('')
+                  .trim();
+                const parts = metaText.split('•').map((p: string) => p.trim()).filter(Boolean);
+                const artist = parts[0] || 'YouTube Music';
+                const album = parts.length >= 3 ? parts[1] : '';
+                const durationLabel = parts.length >= 2 ? parts[parts.length - 1] : '';
+                const thumbs: any[] = rr?.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails || [];
+                const artworkUrl = String(thumbs[thumbs.length - 1]?.url || '').trim();
+                ytTracks.push({
+                  id: `yt_${videoId}`,
+                  videoId,
+                  title,
+                  artist,
+                  album,
+                  durationLabel,
+                  artworkUrl,
+                  sourceType: 'stream_url',
+                  audioUrl: `ytmusic:${videoId}`,
+                  durationSec: 0,
+                  kind: 'youtube_music',
+                });
+              }
+            }
+          } catch {
+            // graceful fallback if YouTube Music endpoint unreachable
+          }
+        })()
+      );
+    }
 
     if (kind === 'all' || kind === 'song') {
       tasks.push(
@@ -572,7 +655,13 @@ export function registerTenantStudioRoutes(
     }
 
     await Promise.all(tasks);
-    res.json({ query: q, results: [...songs, ...radios], songsCount: songs.length, radiosCount: radios.length });
+    res.json({
+      query: q,
+      results: [...ytTracks, ...songs, ...radios],
+      ytCount: ytTracks.length,
+      songsCount: songs.length,
+      radiosCount: radios.length,
+    });
   });
 
   app.get('/api/music/library', async (req: Request, res: Response) => {
