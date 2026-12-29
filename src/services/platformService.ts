@@ -259,3 +259,36 @@ export async function saveFormSchema(
   });
   return parseJsonOrThrow(res, 'Failed to save form schema');
 }
+
+export interface MarketingLeadPayload {
+  fullName: string;
+  workEmail: string;
+  businessName: string;
+  industry: string;
+  outlets: number;
+  brands: number;
+  requiredModules: string[];
+  operationalChallenges: string;
+  consultationMethod: 'video_call' | 'email_proposal' | 'guided_sandbox' | 'on_site_briefing';
+  recommendedTrack: 'STARTER' | 'GROWTH' | 'SCALE' | 'ENTERPRISE';
+  privacyConsent: boolean;
+  source?: string;
+}
+
+export interface MarketingLeadResponse {
+  ok: boolean;
+  leadId: string;
+  receivedAt: string;
+  storageMode: string;
+}
+
+export async function submitMarketingLead(
+  payload: MarketingLeadPayload
+): Promise<MarketingLeadResponse> {
+  const res = await fetch('/api/platform/leads', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return parseJsonOrThrow(res, 'Unable to submit consultation request');
+}

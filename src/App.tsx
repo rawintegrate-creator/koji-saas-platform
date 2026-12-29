@@ -42,6 +42,20 @@ import { OfflineIndicator } from './components/shared/PWAInstallPrompt';
 import { QrScannerModal } from './components/shared/QrScannerModal';
 import { LandingKnowledgeWidget } from './components/shared/LandingKnowledgeWidget';
 import { KojiFrontLanding } from './components/public/KojiFrontLanding';
+import { KojiOfficialMarketingSite } from './components/marketing/KojiOfficialMarketingSite';
+
+/**
+ * Host-aware boundary separating the official tenant-neutral KOJI SaaS
+ * acquisition portal (usekoji.rawdigital.tech) from tenant-specific storefronts
+ * (e.g. kojispace.rawdigital.tech).
+ */
+function isTenantStorefrontHost(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname.toLowerCase();
+  if (host.includes('kojispace')) return true;
+  const params = new URLSearchParams(window.location.search);
+  return params.get('tenant_storefront') === '1';
+}
 
 function GuestGateModal() {
   const { guestGateFeature, closeGuestGate, openOnboarding, logout } = useKoji();
@@ -120,13 +134,19 @@ function KojiRouter() {
   // Dedicated 100% full-page Internal Staff & Back Office Portal (strictly RBAC-gated inside BackOfficeView)
   if (route === 'back_office') {
     return (
-      <div className="min-h-[100dvh] w-full max-w-full overflow-x-clip bg-[#F7F6F2] text-[#14261C] flex flex-col">
+      <div className="min-h-[100dvh] w-full max-w-full overflow-x-clip bg-[#F7F6F2] text-[#181B1D] flex flex-col">
         <main className="flex-1 w-full">
           <BackOfficeView />
         </main>
         <ToastOverlay />
       </div>
     );
+  }
+
+  // Official KOJI SaaS Marketing Website (usekoji.rawdigital.tech & default host):
+  // 100% English, strictly tenant-neutral, zero tenant storefront branding or widgets.
+  if (!isTenantStorefrontHost() && isGuestRestricted) {
+    return <KojiOfficialMarketingSite onEnterBackOffice={() => navigate('back_office')} />;
   }
 
   // Non-destructive Front Entry Page shown ONLY when user has not signed in yet and hasn't clicked EXPLORE KOJI
@@ -254,12 +274,35 @@ function KojiRouter() {
 
 export default function App() {
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
+  const [enterWorkspace, setEnterWorkspace] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const p = window.location.pathname.toLowerCase();
+    return p.startsWith('/backoffice') || p.startsWith('/back-office') || p.startsWith('/staff') || p.startsWith('/admin');
+  });
 
   useEffect(() => {
     const handleQuota = () => setMapsQuotaExceeded(true);
     window.addEventListener('gmp-quota-exceeded', handleQuota);
     return () => window.removeEventListener('gmp-quota-exceeded', handleQuota);
   }, []);
+
+  // Official KOJI SaaS Marketing Website (usekoji.rawdigital.tech & default host):
+  // Rendered cleanly outside tenant KojiProvider so zero tenant theme/title overrides
+  // or member-session probes leak onto the public acquisition portal.
+  if (!isTenantStorefrontHost() && !enterWorkspace) {
+    return (
+      <KojiOfficialMarketingSite
+        onEnterBackOffice={() => {
+          try {
+            window.history.pushState({}, '', '/backoffice');
+          } catch {
+            // ignore history error
+          }
+          setEnterWorkspace(true);
+        }}
+      />
+    );
+  }
 
   return (
     <KojiProvider>

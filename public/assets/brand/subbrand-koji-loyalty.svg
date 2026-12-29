@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" fill="none" role="img" aria-label="KOJI LOYALTY">
+  <title>KOJI LOYALTY</title>
+  <desc>KOJI LOYALTY ecosystem sub-brand badge.</desc>
+  <rect x="1" y="1" width="238" height="238" rx="28" fill="#FFFFFF" stroke="#E3E5E8" stroke-width="2"/>
+  <rect x="86" y="42" width="68" height="68" rx="18" fill="#FFF1E8"/>
+  <g transform="translate(102, 58) scale(1.5)" stroke="#E85B19" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M12 4l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4-3.9-3.8 5.4-.8L12 4Z"/>
+  </g>
+  <g transform="translate(-85, 118) scale(0.145)" fill="#17181B" stroke="#17181B" stroke-width="6" stroke-linejoin="round">
+  <path d="M753 140H818V426H753Z"/>
+  <path d="M821 265L986 140H1083L821 338Z"/>
+  <path d="M872 321L911 285L1088 426H991L872 328Z"/>
+  <path fill-rule="evenodd" d="M1215 140H1460Q1517 140 1517 197V369Q1517 426 1460 426H1215Q1158 426 1158 369V197Q1158 140 1215 140ZM1247 195Q1222 195 1222 220V347Q1222 372 1247 372H1428Q1453 372 1453 347V220Q1453 195 1428 195Z"/>
+  <path d="M1823 140H1887V360Q1887 426 1821 426H1582L1612 373H1795Q1823 373 1823 345Z"/>
+  <path d="M1998 178H2064V426H1998Z"/>
+  </g>
+  <g transform="translate(-85, 118) scale(0.145)" fill="#E85B19" stroke="#E85B19" stroke-width="4" stroke-linejoin="round"><path d="M2036 135L2086 81H2130L2079 135Z"/>
+  </g>
+  <text x="120" y="206" text-anchor="middle" font-family="'Inter', -apple-system, sans-serif" font-size="14" font-weight="700" letter-spacing="3.2" fill="#E85B19">LOYALTY</text>
+</svg>

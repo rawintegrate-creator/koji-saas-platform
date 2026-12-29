@@ -13,9 +13,100 @@ export function registerPlatformRoutes(
   verifyCsrfForCookieMutation: VerifyCsrfFn
 ): PlatformStore {
   const store = new PlatformStore(rootDir);
+  const leadRateWindow = new Map<string, number[]>();
 
   app.get('/api/platform/health', async (_req: Request, res: Response) => {
     res.json(await store.getHealth());
+  });
+
+  app.post('/api/platform/leads', async (req: Request, res: Response) => {
+    const clientIp = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
+    const now = Date.now();
+    const recent = (leadRateWindow.get(clientIp) || []).filter((ts) => now - ts < 60_000);
+    if (recent.length >= 6) {
+      res.status(429).json({ error: 'Too many requests. Please wait a minute before submitting again.' });
+      return;
+    }
+
+    const fullName = String(req.body?.fullName || '').trim();
+    const workEmail = String(req.body?.workEmail || '').trim().toLowerCase();
+    const businessName = String(req.body?.businessName || '').trim();
+    const industry = String(req.body?.industry || '').trim();
+    const outlets = Math.max(1, Math.min(10_000, Math.floor(Number(req.body?.outlets || 1))));
+    const brands = Math.max(1, Math.min(500, Math.floor(Number(req.body?.brands || 1))));
+    const requiredModules = Array.isArray(req.body?.requiredModules)
+      ? req.body.requiredModules.map((m: unknown) => String(m).trim()).filter(Boolean).slice(0, 40)
+      : [];
+    const operationalChallenges = String(req.body?.operationalChallenges || '').trim().slice(0, 2000);
+    const consultationMethod = ['video_call', 'email_proposal', 'guided_sandbox', 'on_site_briefing'].includes(
+      req.body?.consultationMethod
+    )
+      ? req.body.consultationMethod
+      : 'video_call';
+    const recommendedTrack = ['STARTER', 'GROWTH', 'SCALE', 'ENTERPRISE'].includes(req.body?.recommendedTrack)
+      ? req.body.recommendedTrack
+      : 'GROWTH';
+    const privacyConsent = Boolean(req.body?.privacyConsent);
+    const source = String(req.body?.source || 'usekoji-marketing').trim().slice(0, 80);
+
+    if (fullName.length < 2) {
+      res.status(400).json({ error: 'Please provide your full name.' });
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(workEmail)) {
+      res.status(400).json({ error: 'Please provide a valid work email address.' });
+      return;
+    }
+    if (businessName.length < 2) {
+      res.status(400).json({ error: 'Please provide your business or organization name.' });
+      return;
+    }
+    if (!industry) {
+      res.status(400).json({ error: 'Please select your business industry.' });
+      return;
+    }
+    if (!privacyConsent) {
+      res.status(400).json({ error: 'Privacy consent is required to submit a consultation request.' });
+      return;
+    }
+
+    try {
+      recent.push(now);
+      leadRateWindow.set(clientIp, recent);
+      const lead = await store.createLead({
+        fullName,
+        workEmail,
+        businessName,
+        industry,
+        outlets,
+        brands,
+        requiredModules,
+        operationalChallenges,
+        consultationMethod,
+        recommendedTrack,
+        privacyConsent,
+        source,
+      });
+      res.status(201).json({
+        ok: true,
+        leadId: lead.id,
+        receivedAt: lead.createdAt,
+        storageMode: store.storageMode,
+      });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Unable to persist consultation request.',
+      });
+    }
+  });
+
+  app.get('/api/platform/leads', async (req: Request, res: Response) => {
+    const caller = await resolveAuthenticatedCaller(req);
+    if (!caller || caller.role !== 'owner') {
+      res.status(403).json({ error: 'Platform Owner access required.' });
+      return;
+    }
+    res.json({ leads: await store.listLeads() });
   });
 
   app.get('/api/platform/catalog', (_req: Request, res: Response) => {

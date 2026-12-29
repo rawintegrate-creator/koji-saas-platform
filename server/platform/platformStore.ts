@@ -46,12 +46,30 @@ export interface FormFieldSchema {
   required: boolean;
 }
 
+export interface MarketingLeadRecord {
+  id: string;
+  fullName: string;
+  workEmail: string;
+  businessName: string;
+  industry: string;
+  outlets: number;
+  brands: number;
+  requiredModules: string[];
+  operationalChallenges: string;
+  consultationMethod: 'video_call' | 'email_proposal' | 'guided_sandbox' | 'on_site_briefing';
+  recommendedTrack: 'STARTER' | 'GROWTH' | 'SCALE' | 'ENTERPRISE';
+  privacyConsent: boolean;
+  source: string;
+  createdAt: string;
+}
+
 export interface PlatformState {
   tenants: PlatformTenant[];
   entitlements: TenantEntitlement[];
   rndProjects: RndProjectRecord[];
   navigationConfigs: Record<string, NavBuilderItem[]>;
   formSchemas: Record<string, FormFieldSchema[]>;
+  leads: MarketingLeadRecord[];
   audit: AuditEventRecord[];
 }
 
@@ -136,6 +154,7 @@ const DEFAULT_STATE = (): PlatformState => {
     formSchemas: {
       'tenant-koji-space': DEFAULT_FORM_SCHEMA,
     },
+    leads: [],
     audit: [],
   };
 };
@@ -181,6 +200,7 @@ export class PlatformStore {
         ...parsed,
         navigationConfigs: parsed.navigationConfigs || { 'tenant-koji-space': DEFAULT_NAV_CONFIG },
         formSchemas: parsed.formSchemas || { 'tenant-koji-space': DEFAULT_FORM_SCHEMA },
+        leads: Array.isArray(parsed.leads) ? parsed.leads : [],
       };
     } catch {
       this.state = DEFAULT_STATE();
@@ -204,6 +224,7 @@ export class PlatformStore {
       tenantCount: s.tenants.length,
       entitlementCount: s.entitlements.length,
       rndProjectCount: s.rndProjects.length,
+      leadCount: s.leads.length,
     };
   }
 
@@ -449,5 +470,35 @@ export class PlatformStore {
     );
     await this.save(s);
     return input.fields;
+  }
+
+  async createLead(
+    input: Omit<MarketingLeadRecord, 'id' | 'createdAt'>
+  ): Promise<MarketingLeadRecord> {
+    const s = await this.load();
+    const randomSuffix = Math.random().toString(36).slice(2, 8).toUpperCase();
+    const lead: MarketingLeadRecord = {
+      ...input,
+      id: `KOJI-LEAD-${randomSuffix}`,
+      createdAt: new Date().toISOString(),
+    };
+    s.leads.unshift(lead);
+    s.audit.push(
+      recordAuditEvent({
+        actorUserId: input.workEmail,
+        actorRole: 'public_prospect',
+        tenantId: null,
+        action: 'marketing.lead_submitted',
+        targetType: 'marketing_lead',
+        targetId: lead.id,
+        reason: `Demo/Proposal inquiry from ${input.businessName} (${input.outlets} outlets, ${input.recommendedTrack})`,
+      })
+    );
+    await this.save(s);
+    return lead;
+  }
+
+  async listLeads(): Promise<MarketingLeadRecord[]> {
+    return (await this.load()).leads;
   }
 }

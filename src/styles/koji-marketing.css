@@ -1,0 +1,174 @@
+/* ==========================================================================
+   KOJI Official Enterprise Marketing Design System
+   Signature Orange (#E85B19) + Apple-Inspired Modern Glass + Light/Dark Enterprise
+   ========================================================================== */
+
+.koji-mkt-root {
+  --km-brand: #E85B19;
+  --km-brand-hover: #CE480F;
+  --km-brand-pressed: #A9360C;
+  --km-brand-soft: #FFF1E8;
+  --km-brand-soft-border: rgba(232, 91, 25, 0.22);
+
+  --km-canvas: #F7F6F2;
+  --km-surface: #FFFFFF;
+  --km-surface-subtle: #ECEDE9;
+  --km-surface-raised: #FFFFFF;
+  --km-ink: #181B1D;
+  --km-ink-secondary: #52585D;
+  --km-ink-muted: #767D83;
+  --km-border: #DFE3DB;
+  --km-border-strong: #C9CECA;
+
+  --km-glass-bg: rgba(255, 255, 255, 0.80);
+  --km-glass-bg-scrolled: rgba(255, 255, 255, 0.94);
+  --km-glass-border: rgba(255, 255, 255, 0.82);
+  --km-glass-shadow: 0 10px 36px -8px rgba(24, 27, 29, 0.08), 0 1px 0 rgba(255, 255, 255, 0.7) inset;
+  --km-card-shadow: 0 1px 2px rgba(24, 27, 29, 0.04), 0 12px 32px -12px rgba(24, 27, 29, 0.07);
+  --km-card-shadow-hover: 0 20px 44px -16px rgba(24, 27, 29, 0.13);
+
+  --km-success: #16834A;
+  --km-warning: #A96500;
+  --km-danger: #C73535;
+  --km-info: #1769AA;
+
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: var(--km-canvas);
+  color: var(--km-ink);
+  transition: background-color 220ms ease, color 220ms ease;
+}
+
+.koji-mkt-root[data-theme='dark'] {
+  --km-brand: #F2763A;
+  --km-brand-hover: #E85B19;
+  --km-brand-pressed: #CE480F;
+  --km-brand-soft: rgba(232, 91, 25, 0.14);
+  --km-brand-soft-border: rgba(242, 118, 58, 0.34);
+
+  --km-canvas: #101214;
+  --km-surface: #181B1D;
+  --km-surface-subtle: #1F2326;
+  --km-surface-raised: #25292B;
+  --km-ink: #FAFAF7;
+  --km-ink-secondary: #B8BFBC;
+  --km-ink-muted: #858D90;
+  --km-border: #2C3135;
+  --km-border-strong: #3B4247;
+
+  --km-glass-bg: rgba(24, 27, 29, 0.80);
+  --km-glass-bg-scrolled: rgba(20, 23, 26, 0.94);
+  --km-glass-border: rgba(255, 255, 255, 0.11);
+  --km-glass-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+  --km-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 14px 36px -14px rgba(0, 0, 0, 0.5);
+  --km-card-shadow-hover: 0 24px 52px -16px rgba(0, 0, 0, 0.68);
+
+  --km-success: #4BC784;
+  --km-warning: #F3B94F;
+  --km-danger: #FF7777;
+  --km-info: #74B9F2;
+}
+
+.km-display {
+  font-family: 'Manrope', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  letter-spacing: -0.028em;
+}
+
+.km-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Selective Apple-Inspired Modern Glass */
+.km-glass-header {
+  background: var(--km-glass-bg);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border: 1px solid var(--km-glass-border);
+  box-shadow: var(--km-glass-shadow);
+}
+
+.km-glass-header-scrolled {
+  background: var(--km-glass-bg-scrolled);
+  backdrop-filter: saturate(190%) blur(24px);
+  -webkit-backdrop-filter: saturate(190%) blur(24px);
+  border: 1px solid var(--km-border);
+  box-shadow: var(--km-glass-shadow);
+}
+
+.km-glass-panel {
+  background: var(--km-glass-bg-scrolled);
+  backdrop-filter: saturate(180%) blur(22px);
+  -webkit-backdrop-filter: saturate(180%) blur(22px);
+  border: 1px solid var(--km-border);
+  box-shadow: var(--km-glass-shadow);
+}
+
+.km-surface {
+  background-color: var(--km-surface);
+  border: 1px solid var(--km-border);
+  box-shadow: var(--km-card-shadow);
+}
+
+.km-surface-subtle {
+  background-color: var(--km-surface-subtle);
+  border: 1px solid var(--km-border);
+}
+
+.km-btn-primary {
+  background-color: #E85B19;
+  color: #FFFFFF;
+  transition: background-color 140ms ease, transform 110ms ease, box-shadow 140ms ease;
+}
+
+.km-btn-primary:hover {
+  background-color: #CE480F;
+  box-shadow: 0 8px 22px -6px rgba(232, 91, 25, 0.45);
+}
+
+.km-btn-primary:active {
+  background-color: #A9360C;
+  transform: scale(0.985);
+}
+
+.km-btn-secondary {
+  background-color: var(--km-surface);
+  color: var(--km-ink);
+  border: 1px solid var(--km-border-strong);
+  transition: background-color 140ms ease, border-color 140ms ease, transform 110ms ease;
+}
+
+.km-btn-secondary:hover {
+  background-color: var(--km-surface-subtle);
+  border-color: var(--km-brand);
+}
+
+/* Focus ring WCAG 2.2 AA */
+.koji-mkt-root :focus-visible {
+  outline: 2px solid #E85B19;
+  outline-offset: 2px;
+}
+
+/* Subtle architectural grid background for architecture / hero accents */
+.km-dot-grid {
+  background-image: radial-gradient(circle, var(--km-border-strong) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .koji-mkt-root,
+  .koji-mkt-root * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .km-glass-header,
+  .km-glass-header-scrolled,
+  .km-glass-panel {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--km-surface);
+  }
+}
