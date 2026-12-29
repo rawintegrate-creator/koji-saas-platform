@@ -168,7 +168,7 @@ CREATE TABLE IF NOT EXISTS rnd_projects (
   UNIQUE (tenant_id, code)
 );
 
--- Enable Row-Level Security (RLS) on tenant-owned tables
+-- Enable Row-Level Security (RLS) on tenant-owned tables (idempotent)
 ALTER TABLE brands ENABLE ROW LEVEL SECURITY;
 ALTER TABLE branches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE tenant_memberships ENABLE ROW LEVEL SECURITY;
@@ -177,20 +177,42 @@ ALTER TABLE products ENABLE ROW LEVEL SECURITY;
 ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE rnd_projects ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY tenant_isolation_brands ON brands
-  USING (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::uuid);
-CREATE POLICY tenant_isolation_branches ON branches
-  USING (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::uuid);
-CREATE POLICY tenant_isolation_memberships ON tenant_memberships
-  USING (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::uuid);
-CREATE POLICY tenant_isolation_entitlements ON tenant_entitlements
-  USING (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::uuid);
-CREATE POLICY tenant_isolation_products ON products
-  USING (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::uuid);
-CREATE POLICY tenant_isolation_orders ON orders
-  USING (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::uuid);
-CREATE POLICY tenant_isolation_rnd_projects ON rnd_projects
-  USING (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::uuid);
+DO $$
+DECLARE
+  rec RECORD;
+BEGIN
+  FOR rec IN
+    SELECT * FROM (VALUES
+      ('brands', 'tenant_isolation_brands'),
+      ('branches', 'tenant_isolation_branches'),
+      ('tenant_memberships', 'tenant_isolation_memberships'),
+      ('tenant_entitlements', 'tenant_isolation_entitlements'),
+      ('products', 'tenant_isolation_products'),
+      ('orders', 'tenant_isolation_orders'),
+      ('rnd_projects', 'tenant_isolation_rnd_projects')
+    ) AS t(tbl, pol)
+  LOOP
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_policies WHERE schemaname = current_schema() AND tablename = rec.tbl AND policyname = rec.pol
+    ) THEN
+      EXECUTE format(
+        'CREATE POLICY %I ON %I USING (tenant_id = NULLIF(current_setting(''app.current_tenant_id'', true), '''')::uuid) WITH CHECK (tenant_id = NULLIF(current_setting(''app.current_tenant_id'', true), '''')::uuid)',
+        rec.pol,
+        rec.tbl
+      );
+    END IF;
+  END LOOP;
+END $$;
+
+-- Helpful tenant-scoped indexes
+CREATE INDEX IF NOT EXISTS idx_brands_tenant ON brands (tenant_id);
+CREATE INDEX IF NOT EXISTS idx_branches_tenant ON branches (tenant_id);
+CREATE INDEX IF NOT EXISTS idx_memberships_tenant_user ON tenant_memberships (tenant_id, user_id);
+CREATE INDEX IF NOT EXISTS idx_entitlements_tenant_feature ON tenant_entitlements (tenant_id, feature_key);
+CREATE INDEX IF NOT EXISTS idx_audit_events_tenant_created ON audit_events (tenant_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_products_tenant_status ON products (tenant_id, status);
+CREATE INDEX IF NOT EXISTS idx_orders_tenant_created ON orders (tenant_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_rnd_projects_tenant_stage ON rnd_projects (tenant_id, stage);
 
 -- Seed flagship tenant KOJI SPACE (idempotent)
 INSERT INTO tenants (slug, name, status)

@@ -33,6 +33,12 @@ export function registerEcosystemRoutes(
 ): EcosystemStore {
   const eco = new EcosystemStore(rootDir);
 
+  // Wire R&D approval gate into PlatformStore.releaseRndProject
+  platformStore.setRndApprovalChecker(async (tenantId, projectId) => {
+    const approvals = await eco.listApprovals(tenantId, projectId);
+    return approvals.some((a) => a.decision === 'approved');
+  });
+
   async function requireTenantScope(
     caller: ResolvedStaffCaller,
     req: Request,
@@ -361,8 +367,9 @@ export function registerEcosystemRoutes(
     const caller = await resolveAuthenticatedCaller(req);
     if (!caller) { res.status(401).json({ error: 'Authentication required.' }); return; }
     try {
-      const parsed = SupportTicketCreateSchema.parse(req.body);
-      const ticket = await eco.createSupportTicket({ ...parsed, createdBy: caller.email });
+      const authorizedTenantId = await requireTenantScope(caller, req);
+      const parsed = SupportTicketCreateSchema.parse({ ...req.body, tenantId: authorizedTenantId });
+      const ticket = await eco.createSupportTicket({ ...parsed, tenantId: authorizedTenantId, createdBy: caller.email });
       res.status(201).json({ ticket });
     } catch (err) { handleError(res, err); }
   });
@@ -491,6 +498,20 @@ export function registerEcosystemRoutes(
   // Dual-Screen Customer Display sync (POS -> Customer Display via tenant-scoped SSE)
   app.get('/api/enterprise/customer-display', async (req, res) => {
     const tenantId = String(req.headers['x-koji-tenant-id'] || req.query.tenantId || 'tenant-koji-space').trim();
+    const tenant = await platformStore.getTenantById(tenantId);
+    if (!tenant) {
+      res.status(404).json({ error: `Tenant not found: ${tenantId}` });
+      return;
+    }
+    if (tenant.status === 'suspended' || tenant.status === 'cancelled') {
+      res.status(403).json({ error: `Tenant workspace is ${tenant.status}.` });
+      return;
+    }
+    const sfConfig = await eco.getStorefrontConfig(tenantId);
+    if (!sfConfig.customerDisplayEnabled) {
+      res.status(403).json({ error: 'Customer display is disabled for this tenant.' });
+      return;
+    }
     res.json({ display: await eco.getCustomerDisplay(tenantId) });
   });
 
@@ -514,7 +535,7 @@ export function registerEcosystemRoutes(
         totalIdr,
         status,
       });
-      broadcastLiveEvent('customer_display_updated', { tenantId, display });
+      broadcastLiveEvent('customer_display_updated', { tenantId, display }, { tenantId });
       res.json({ display });
     } catch (err) { handleError(res, err); }
   });

@@ -34,13 +34,36 @@ export async function runPlatformMigrations(
     return { applied: true, mode: 'postgres' };
   }
   try {
+    await pgPool.query(`
+      CREATE TABLE IF NOT EXISTS schema_migrations (
+        filename TEXT PRIMARY KEY,
+        applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      )
+    `);
+    const appliedRes = await pgPool.query<{ filename: string }>(
+      'SELECT filename FROM schema_migrations'
+    );
+    const alreadyApplied = new Set(appliedRes.rows.map((r) => r.filename));
+
     const migrationsDir = path.resolve(rootDir, 'server', 'db', 'migrations');
     const files = (await fs.readdir(migrationsDir))
       .filter((f) => f.endsWith('.sql'))
       .sort();
     for (const file of files) {
+      if (alreadyApplied.has(file)) continue;
       const sql = await fs.readFile(path.join(migrationsDir, file), 'utf8');
-      await pgPool.query(sql);
+      const client = await pgPool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(sql);
+        await client.query('INSERT INTO schema_migrations (filename) VALUES ($1) ON CONFLICT DO NOTHING', [file]);
+        await client.query('COMMIT');
+      } catch (migErr) {
+        await client.query('ROLLBACK');
+        throw migErr;
+      } finally {
+        client.release();
+      }
     }
     migrationApplied = true;
     return { applied: true, mode: 'postgres' };

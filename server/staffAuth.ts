@@ -263,6 +263,25 @@ function clearStaffSessionCookie(req: Request, res: Response): void {
 export function createStaffAuthModule(rootDir: string) {
   const STAFF_FILE = path.resolve(rootDir, 'data', 'staff-accounts.json');
   const REVOKED_FILE = path.resolve(rootDir, 'data', 'staff-revoked-tokens.json');
+  const loginRateWindow = new Map<string, number[]>();
+  const registerRateWindow = new Map<string, number[]>();
+
+  function checkRateLimit(
+    bucket: Map<string, number[]>,
+    key: string,
+    maxRequests: number,
+    windowMs: number
+  ): boolean {
+    const now = Date.now();
+    const recent = (bucket.get(key) || []).filter((ts) => now - ts < windowMs);
+    if (recent.length >= maxRequests) {
+      bucket.set(key, recent);
+      return false;
+    }
+    recent.push(now);
+    bucket.set(key, recent);
+    return true;
+  }
   async function readRevoked(): Promise<Record<string, number>> {
     try {
       const m = JSON.parse(await fs.readFile(REVOKED_FILE, 'utf8')) as Record<string, number>;
@@ -535,6 +554,13 @@ export function createStaffAuthModule(rootDir: string) {
 
   // New Team Member Registration -> Pending Approval
   app.post('/api/staff-auth/register', async (req: Request, res: Response) => {
+    const clientIp = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown')
+      .split(',')[0]
+      .trim();
+    if (!checkRateLimit(registerRateWindow, clientIp, 15, 10 * 60_000)) {
+      res.status(429).json({ error: 'Terlalu banyak permintaan registrasi. Coba lagi beberapa menit lagi.' });
+      return;
+    }
     const name = String(req.body?.name || '').trim().slice(0, 80);
     const phone = String(req.body?.phone || '').trim().slice(0, 25);
     const email = normalizeEmail(req.body?.email);
@@ -621,6 +647,14 @@ export function createStaffAuthModule(rootDir: string) {
   app.post('/api/staff-auth/login', async (req: Request, res: Response) => {
     const email = normalizeEmail(req.body?.email);
     const password = String(req.body?.password || '');
+
+    const clientIp = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown')
+      .split(',')[0]
+      .trim();
+    if (!checkRateLimit(loginRateWindow, `${clientIp}:${email || 'anon'}`, 20, 5 * 60_000)) {
+      res.status(429).json({ error: 'Terlalu banyak percobaan login. Silakan tunggu 5 menit.' });
+      return;
+    }
 
     if (!isValidEmail(email) || !password) {
       res.status(400).json({ error: 'Masukkan email dan password dengan benar.' });

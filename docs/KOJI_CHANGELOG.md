@@ -4,6 +4,18 @@ All notable verified changes on `feat/koji-platform-foundation` (branched from `
 
 ---
 
+## [2026-12-30] — Phase 2 Production Readiness, Security & End-to-End Audit
+- **Security & Architecture Fixes:**
+  - Hardened `001_multi_tenant_foundation.sql` (idempotent `pg_policies` guards + `WITH CHECK` + 8 indexes), `003_rnd_builders_staff_enterprise.sql` (added 8 missing tables, 12 indexes, and idempotent RLS on all 14 tenant tables), and `server/db/postgresPool.ts` (`schema_migrations` tracking table + per-migration transactions).
+  - Fixed cross-tenant support ticket injection IDOR on `POST /api/platform/tickets` (`requireTenantScope`).
+  - Fixed cross-tenant Customer Display SSE leak on `PUT /api/enterprise/customer-display` (scoped `broadcastLiveEvent` by `{ tenantId }`) and validated tenant/display status on `GET /api/enterprise/customer-display`.
+  - Enforced R&D approval gate (`409 APPROVAL_REQUIRED`) before `POST /api/rnd/projects/:id/release` can transition unapproved projects.
+  - Added sliding-window rate limiting on `/api/staff-auth/login` and `/api/staff-auth/register`.
+  - Fixed broken `/display` EventSource URL (`/api/live/stream` → `/api/live/events?tenantId=...`) and wired Self-Ordering Kiosk `/kiosk` to real `POST /api/ops/orders` persistence in `src/portals/KioskDisplayPortal.tsx`.
+  - Added `X-Requested-With: XMLHttpRequest` CSRF defense-in-depth and consistent `X-Koji-Tenant-Id` headers across `platformService.ts` and `ecosystemService.ts`.
+- **Automated 12-Journey E2E Suite:** Added `server/platform/phase2E2e.test.ts` covering all 12 critical user journeys, negative security assertions, and full server restart persistence (`39/39` total assertions passing across 4 suites).
+- **Phase 2 Audit Reports:** Authored `docs/KOJI_PHASE_2_PRODUCTION_READINESS_AUDIT.md`, `docs/KOJI_API_AND_DATABASE_COVERAGE.md`, `docs/KOJI_SECURITY_AUDIT.md`, `docs/KOJI_E2E_TEST_EVIDENCE.md`, and `docs/KOJI_REMAINING_GAPS_AND_BLOCKERS.md`.
+
 ## [2026-12-30] — Reference-Driven Full Ecosystem Implementation
 - **Adopted & Installed Verified MIT Libraries:** `@xyflow/react`, `zod`, `react-hook-form`, `@hookform/resolvers`, `@tanstack/react-query`, `@radix-ui/react-dialog`, `@radix-ui/react-tabs`, `@radix-ui/react-dropdown-menu`, `@fullcalendar/core@6.1.15`, `@fullcalendar/react@6.1.15`, `@fullcalendar/daygrid@6.1.15`, `@fullcalendar/timegrid@6.1.15`, `@fullcalendar/interaction@6.1.15`, `@formkit/auto-animate`.
 - **KOJI Motion System & Adopted UI Components:** Created centralized `src/design-system/motion/` calibrated to `KOJI_MASTER_FINAL.md` §28.8 (`80–350ms` + `<MotionConfig reducedMotion="user">`), `src/components/ui/KojiPrimitives.tsx` (Radix UI / shadcn pattern), `src/components/ui/adopted/` (3 React Bits + 3 Magic UI adapted components), and `src/context/QueryProvider.tsx` (`@tanstack/react-query`).

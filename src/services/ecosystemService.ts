@@ -45,7 +45,10 @@ export type {
 };
 
 async function req<T>(url: string, init?: RequestInit, tenantId?: string): Promise<T> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'X-Requested-With': 'XMLHttpRequest',
+  };
   if (tenantId) headers['X-Koji-Tenant-Id'] = tenantId;
   const res = await fetch(url, {
     credentials: 'include',

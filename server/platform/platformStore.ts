@@ -187,10 +187,15 @@ export class PlatformStore {
   private storageModeState: 'postgres-connected' | 'postgres-error-fallback' | 'local-json-fallback' =
     'local-json-fallback';
   private migrationChecked = false;
+  private rndApprovalChecker: ((tenantId: string, projectId: string) => Promise<boolean>) | null = null;
 
   constructor(rootDir: string) {
     this.rootDir = rootDir;
     this.filePath = path.resolve(rootDir, 'data', 'platform-state.json');
+  }
+
+  setRndApprovalChecker(fn: (tenantId: string, projectId: string) => Promise<boolean>): void {
+    this.rndApprovalChecker = fn;
   }
 
   get storageMode() {
@@ -405,6 +410,17 @@ export class PlatformStore {
     const proj = s.rndProjects.find((p) => p.id === input.projectId && p.tenantId === input.tenantId);
     if (!proj) {
       throw Object.assign(new Error('R&D project not found for this tenant'), { statusCode: 404 });
+    }
+    const hasApprovalRecord = this.rndApprovalChecker
+      ? await this.rndApprovalChecker(input.tenantId, input.projectId)
+      : false;
+    if (!hasApprovalRecord && proj.stage !== 'approval') {
+      throw Object.assign(
+        new Error(
+          `Controlled release blocked: project "${proj.code}" is in stage "${proj.stage}" and requires an approved formula sign-off before production release.`
+        ),
+        { statusCode: 409, code: 'APPROVAL_REQUIRED' }
+      );
     }
     proj.stage = 'released';
     proj.releasedSnapshot = {

@@ -149,8 +149,15 @@ export interface RndProjectDto {
   createdAt: string;
 }
 
-async function authHeaders(resolveBearer?: () => Promise<string | null>): Promise<HeadersInit> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+async function authHeaders(
+  resolveBearer?: () => Promise<string | null>,
+  tenantId?: string
+): Promise<HeadersInit> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'X-Requested-With': 'XMLHttpRequest',
+  };
+  if (tenantId) headers['X-Koji-Tenant-Id'] = tenantId;
   if (resolveBearer) {
     const token = await resolveBearer();
     if (token) headers.Authorization = `Bearer ${token}`;
@@ -311,11 +318,12 @@ export async function createRndProject(
   },
   resolveBearer?: () => Promise<string | null>
 ): Promise<{ project: RndProjectDto }> {
+  const effectiveTenantId = payload.tenantId || 'tenant-koji-space';
   const res = await fetch('/api/rnd/projects', {
     method: 'POST',
     credentials: 'include',
-    headers: await authHeaders(resolveBearer),
-    body: JSON.stringify({ tenantId: 'tenant-koji-space', ...payload }),
+    headers: await authHeaders(resolveBearer, effectiveTenantId),
+    body: JSON.stringify({ ...payload, tenantId: effectiveTenantId }),
   });
   return parseJsonOrThrow(res, 'Failed to create R&D project');
 }
@@ -328,7 +336,7 @@ export async function releaseRndProject(
   const res = await fetch(`/api/rnd/projects/${encodeURIComponent(projectId)}/release`, {
     method: 'POST',
     credentials: 'include',
-    headers: await authHeaders(resolveBearer),
+    headers: await authHeaders(resolveBearer, tenantId),
     body: JSON.stringify({ tenantId }),
   });
   return parseJsonOrThrow(res, 'Failed to release R&D project');
