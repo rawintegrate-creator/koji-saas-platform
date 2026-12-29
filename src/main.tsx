@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
+import { I18nProvider } from './context/I18nContext';
 import './index.css';
 
 if (typeof window !== 'undefined' && import.meta.env.PROD && 'serviceWorker' in navigator) {
@@ -33,4 +34,8 @@ console.error = (...args: unknown[]) => {
   }
 };
 
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(
+  <I18nProvider>
+    <App />
+  </I18nProvider>
+);

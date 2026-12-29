@@ -1,206 +1,196 @@
 @import "tailwindcss";
-@import "./styles/command-center.css";
-@import "./styles/backoffice-clean.css";
 
+/* ==========================================================================
+   KOJI MODERN GLASS DESIGN SYSTEM — CLEAN ORANGE EDITION
+   Official Brand & UI Tokens (RAW DIGITAL TECH)
+   ========================================================================== */
 :root {
-  --koji-primary: #132217;
-  --koji-accent: #E8751A;
-  --koji-deep-forest: #132217;
-  --koji-forest-deep: #0B281D;
-  --koji-green: #153B2C;
-  --koji-bottle-green: #1C4B2C;
-  --koji-obsidian: #060907;
-  --koji-dark-surface: #0B0F0D;
-  --koji-black-tile: #0B0C0B;
-  --koji-amber: #E8751A;
-  --koji-amber-soft: #F5D388;
-  --koji-gold: #F59E0B;
-  --koji-cta: #F15A0A;
-  --koji-cta-hover: #D94D05;
-  --koji-cta-deep: #9E3702;
-  --koji-vermilion: #DC2610;
-  --koji-warm-white: #FAF9F5;
-  --koji-oat-cream: #F3ECDC;
-  --koji-cream-border: #E5DEC8;
-  --koji-tan: #D5B895;
+  /* Primary Brand — Signature Orange */
+  --koji-orange-50: #FFF1E8;
+  --koji-orange-100: #FFDCC8;
+  --koji-orange-200: #FFBD96;
+  --koji-orange-300: #F99560;
+  --koji-orange-400: #F2763A;
+  --koji-orange-500: #E85B19;
+  --koji-orange-600: #CE480F;
+  --koji-orange-700: #A9360C;
+  --koji-orange-800: #81290D;
+  --koji-orange-900: #5C210F;
+  --koji-orange-950: #351A13;
+
+  /* Neutrals */
+  --koji-charcoal: #25292B;
+  --koji-deep-charcoal: #181B1D;
+  --koji-midnight: #101214;
+  --koji-warm-ivory: #F7F6F2;
+  --koji-white: #FFFFFF;
+  --koji-silver: #C9CECA;
+
+  /* Interface Tokens — Light Enterprise (Default) */
+  --koji-canvas: #F5F6F8;
+  --koji-surface: #FFFFFF;
+  --koji-surface-subtle: #F0F1F3;
+  --koji-surface-raised: #FFFFFF;
+  --koji-text-primary: #17181B;
+  --koji-text-secondary: #64676D;
+  --koji-text-muted: #858992;
+  --koji-border: #E3E5E8;
+  --koji-border-subtle: #EDF0F4;
+  --koji-border-strong: #C9CECA;
+
+  /* Semantic Status Tokens */
+  --koji-success: #16834A;
+  --koji-warning: #A96500;
+  --koji-danger: #C73535;
+  --koji-info: #1769AA;
+  --koji-status-neutral: #858992;
+
+  /* Apple-Inspired Modern Glass Tokens (Layers 4-5 Only) */
+  --koji-glass-bg: rgba(255, 255, 255, 0.78);
+  --koji-glass-bg-strong: rgba(255, 255, 255, 0.86);
+  --koji-glass-border: rgba(255, 255, 255, 0.75);
+  --koji-glass-blur: 20px;
+  --koji-glass-shadow: 0 12px 32px -8px rgba(24, 27, 29, 0.09), 0 2px 6px rgba(24, 27, 29, 0.04);
+
+  /* Typography */
+  --koji-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --koji-font-display: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --koji-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Compatibility Aliases (Clean Orange Mapped) */
+  --koji-primary: #E85B19;
+  --koji-accent: #E85B19;
+  --koji-deep-forest: #181B1D;
+  --koji-forest-deep: #101214;
+  --koji-green: #181B1D;
+  --koji-bottle-green: #25292B;
+  --koji-amber: #E85B19;
+  --koji-cta: #E85B19;
+  --koji-cta-hover: #CE480F;
+  --koji-cta-deep: #A9360C;
+  --koji-warm-white: #F5F6F8;
+  --koji-oat-cream: #FFF1E8;
   --koji-card-bg: #FFFFFF;
-  --koji-text: #20231F;
-  --koji-text-strong: #141514;
-  --koji-border: #ECEAE2;
-  --koji-border-strong: #E5E3DC;
-  --koji-border-muted: #D6D3C9;
-  --koji-border-subtle: #EAE8E1;
-  --koji-surface-warm: #F3F2ED;
-  --koji-surface-muted: #F1F2EF;
-  --koji-sage: #E8EEE6;
-  --koji-sage-border: #DCE4D8;
-  --koji-sage-light: #F6F9F4;
-  --koji-blush: #F3C5BA;
-  --koji-success: #2E9D57;
-  --koji-success-soft: #A7F3D0;
-  --koji-pill-top: #132217;
-  --koji-pill-bottom: #E8751A;
+  --koji-text: #17181B;
+  --koji-text-strong: #17181B;
+  --koji-border-muted: #C9CECA;
+  --koji-surface-warm: #F7F6F2;
+  --koji-surface-muted: #F0F1F3;
+  --koji-sage: #FFF1E8;
+  --koji-sage-border: #FFDCC8;
+  --koji-sage-light: #FFF8F4;
+  --koji-vermilion: #C73535;
+  --koji-radius-card: 14px;
+  --koji-radius-btn: 10px;
+}
 
-  --koji-radius-card: 20px;
-  --koji-radius-btn: 9999px;
-  --koji-font-scale: 1;
-  --koji-hero-scale: 1;
-  --koji-heading-weight: 700;
-  --koji-glass-blur: 16px;
-  --koji-scrim-opacity: 0.72;
-
-  --koji-font-display: "Plus Jakarta Sans", "Helvetica Neue", Helvetica, system-ui, sans-serif;
-  --koji-font-sans: "DM Sans", "Helvetica Neue", Helvetica, system-ui, sans-serif;
-  --koji-font-serif: "Playfair Display", Georgia, serif;
-  --koji-font-condensed: "Bebas Neue", "Oswald", Impact, sans-serif;
+[data-theme="dark"] {
+  --koji-canvas: #101214;
+  --koji-surface: #181B1D;
+  --koji-surface-subtle: #202427;
+  --koji-surface-raised: #25292B;
+  --koji-text-primary: #FAFAF7;
+  --koji-text-secondary: #B8BFBC;
+  --koji-text-muted: #858D90;
+  --koji-border: #343A3D;
+  --koji-border-subtle: #282D30;
+  --koji-border-strong: #464D52;
+  --koji-glass-bg: rgba(24, 27, 29, 0.78);
+  --koji-glass-bg-strong: rgba(37, 41, 43, 0.86);
+  --koji-glass-border: rgba(255, 255, 255, 0.14);
 }
 
 @theme {
   --font-display: var(--koji-font-display);
   --font-sans: var(--koji-font-sans);
-  --font-serif: var(--koji-font-serif);
-  --font-condensed: var(--koji-font-condensed);
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-mono: var(--koji-font-mono);
 
-  --color-koji-primary: var(--koji-primary);
-  --color-koji-accent: var(--koji-accent);
-  --color-koji-forest: var(--koji-deep-forest);
-  --color-koji-forest-deep: var(--koji-forest-deep);
-  --color-koji-green: var(--koji-green);
-  --color-koji-leaf: var(--koji-bottle-green);
-  --color-koji-obsidian: var(--koji-obsidian);
-  --color-koji-dark-surface: var(--koji-dark-surface);
-  --color-koji-black-tile: var(--koji-black-tile);
-  --color-koji-amber: var(--koji-amber);
-  --color-koji-amber-soft: var(--koji-amber-soft);
-  --color-koji-gold: var(--koji-gold);
-  --color-koji-cta: var(--koji-cta);
-  --color-koji-cta-hover: var(--koji-cta-hover);
-  --color-koji-cta-deep: var(--koji-cta-deep);
-  --color-koji-vermilion: var(--koji-vermilion);
-  --color-koji-canvas: var(--koji-warm-white);
-  --color-koji-cream: var(--koji-oat-cream);
-  --color-koji-cream-border: var(--koji-cream-border);
-  --color-koji-tan: var(--koji-tan);
-  --color-koji-card: var(--koji-card-bg);
-  --color-koji-ink: var(--koji-text);
-  --color-koji-ink-strong: var(--koji-text-strong);
+  --color-koji-orange: #E85B19;
+  --color-koji-orange-deep: #CE480F;
+  --color-koji-orange-soft: #FFF1E8;
+  --color-koji-charcoal: #25292B;
+  --color-koji-deep-charcoal: #181B1D;
+  --color-koji-ivory: #F7F6F2;
+  --color-koji-canvas: var(--koji-canvas);
+  --color-koji-surface: var(--koji-surface);
+  --color-koji-card: var(--koji-surface);
+  --color-koji-ink: var(--koji-text-primary);
+  --color-koji-ink-strong: var(--koji-text-primary);
   --color-koji-border: var(--koji-border);
-  --color-koji-border-strong: var(--koji-border-strong);
-  --color-koji-border-muted: var(--koji-border-muted);
-  --color-koji-border-subtle: var(--koji-border-subtle);
-  --color-koji-surface-warm: var(--koji-surface-warm);
-  --color-koji-muted: var(--koji-surface-muted);
-  --color-koji-sage: var(--koji-sage);
-  --color-koji-sage-border: var(--koji-sage-border);
-  --color-koji-sage-light: var(--koji-sage-light);
-  --color-koji-blush: var(--koji-blush);
-  --color-koji-success: var(--koji-success);
-  --color-koji-success-soft: var(--koji-success-soft);
-
-  /* Legacy @theme aliases mapped cleanly to CSS vars */
-  --color-warm-white: var(--koji-warm-white);
-  --color-oat-cream: var(--koji-oat-cream);
-  --color-bottle-green: var(--koji-bottle-green);
-  --color-deep-forest: var(--koji-deep-forest);
-  --color-koji-orange: var(--koji-cta);
-  --color-soft-blush: var(--koji-blush);
-  --color-soft-sage: var(--koji-sage);
-  --color-light-gray: var(--koji-surface-muted);
-  --color-charcoal: var(--koji-text);
+  --color-koji-cta: var(--koji-orange-500);
+  --color-koji-cta-hover: var(--koji-orange-600);
+  --color-koji-primary: var(--koji-orange-500);
+  --color-koji-accent: var(--koji-orange-500);
+  --color-koji-forest: #181B1D;
+  --color-koji-forest-deep: #101214;
+  --color-koji-green: #181B1D;
+  --color-koji-cream: #FFF1E8;
+  --color-koji-success: #16834A;
+  --color-koji-warning: #A96500;
+  --color-koji-danger: #C73535;
+  --color-koji-info: #1769AA;
 }
 
 @layer base {
   html {
-    font-size: calc(16px * var(--koji-font-scale, 1));
     overflow-x: clip;
   }
 
   html,
   body {
     font-family: var(--koji-font-sans);
-    background-color: var(--koji-warm-white);
-    color: var(--koji-text);
+    background-color: var(--koji-canvas);
+    color: var(--koji-text-primary);
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+    font-feature-settings: "cv05" 1;
     overflow-x: clip;
     -webkit-tap-highlight-color: transparent;
   }
 
-  h1,
-  h2,
-  h3,
-  h4,
-  .font-display {
+  h1, h2, h3, h4, .font-display {
     font-family: var(--koji-font-display);
     text-wrap: balance;
   }
 }
 
 @layer components {
-  .koji-card {
-    background-color: var(--koji-card-bg);
-    border-radius: var(--koji-radius-card);
+  /* Layer 3: Crisp Solid Surface */
+  .koji-surface {
+    background-color: var(--koji-surface);
     border: 1px solid var(--koji-border);
-    box-shadow: 0 2px 14px color-mix(in srgb, var(--koji-deep-forest) 4%, transparent);
+    border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(24, 27, 29, 0.04), 0 2px 6px rgba(24, 27, 29, 0.025);
   }
 
-  .glassmorphism {
-    @apply backdrop-blur-2xl bg-white/15 border border-white/20;
-  }
-
-  .ios-glass-chrome {
-    background: linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.84) 0%,
-      rgba(241, 244, 247, 0.76) 55%,
-      rgba(227, 232, 238, 0.72) 100%
-    );
+  /* Layer 4-5: Selective Apple-Inspired Modern Glass */
+  .koji-glass {
+    background: var(--koji-glass-bg);
     backdrop-filter: blur(20px) saturate(165%);
     -webkit-backdrop-filter: blur(20px) saturate(165%);
-    border: 1px solid rgba(255, 255, 255, 0.45);
+    border: 1px solid var(--koji-glass-border);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.9),
-      inset 0 -1px 0 rgba(255, 255, 255, 0.45),
-      0 10px 28px rgba(19, 34, 23, 0.08);
+      inset 0 1px 0 rgba(255, 255, 255, 0.88),
+      var(--koji-glass-shadow),
+      0 0 0 1px rgba(23, 24, 27, 0.05);
   }
 
-  .ios-glass-btn {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.85) 0%, rgba(235, 239, 244, 0.65) 100%);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border: 1px solid rgba(255, 255, 255, 0.75);
+  .koji-glass-strong {
+    background: var(--koji-glass-bg-strong);
+    backdrop-filter: blur(24px) saturate(170%);
+    -webkit-backdrop-filter: blur(24px) saturate(170%);
+    border: 1px solid var(--koji-glass-border);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.95),
-      0 2px 8px rgba(19, 34, 23, 0.07);
+      inset 0 1px 0 rgba(255, 255, 255, 0.92),
+      0 20px 48px -12px rgba(24, 27, 29, 0.16);
   }
-
-  .ios-glass-search {
-    background: rgba(255, 255, 255, 0.65);
-    border: 1px solid rgba(255, 255, 255, 0.72);
-    box-shadow:
-      inset 0 1px 3px rgba(19, 34, 23, 0.07),
-      0 1px 0 rgba(255, 255, 255, 0.7);
-  }
-}
-
-.font-serif {
-  font-family: var(--koji-font-serif);
-}
-
-.font-condensed {
-  font-family: var(--koji-font-condensed);
-}
-
-.koji-hero-title {
-  font-weight: var(--koji-heading-weight, 700);
-  transform-origin: left center;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -211,35 +201,17 @@
   scrollbar-width: none;
 }
 
-.koji-cond {
-  font-family: var(--koji-font-condensed);
-  letter-spacing: 0.03em;
-}
-
-.koji-laurel {
-  width: 28px;
-  height: 48px;
-  color: currentColor;
-  flex-shrink: 0;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 @media print {
   .no-print {
     display: none !important;
-  }
-  body * {
-    visibility: hidden;
-  }
-  #koji-print-root,
-  #koji-print-root * {
-    visibility: visible;
-  }
-  #koji-print-root {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    padding: 0;
-    margin: 0;
   }
 }
