@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KOJI — Complete Brand Identity &amp; Design System | RAW DIGITAL TECH</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --orange: #E85B19;
+      --orange-deep: #CE480F;
+      --orange-700: #A9360C;
+      --orange-soft: #FFF1E8;
+      --orange-100: #FFDCC8;
+      --charcoal: #25292B;
+      --deep-charcoal: #181B1D;
+      --midnight: #101214;
+      --ivory: #F7F6F2;
+      --white: #FFFFFF;
+      --silver: #C9CECA;
+      --canvas: #F5F6F8;
+      --surface: #FFFFFF;
+      --surface-subtle: #F0F1F3;
+      --text: #17181B;
+      --text-2: #64676D;
+      --text-3: #858992;
+      --border: #E3E5E8;
+      --success: #16834A;
+      --warning: #A96500;
+      --danger: #C73535;
+      --info: #1769AA;
+      --glass-bg: rgba(255, 255, 255, 0.78);
+      --glass-border: rgba(255, 255, 255, 0.75);
+      --glass-shadow: 0 12px 32px -8px rgba(24, 27, 29, 0.09), 0 2px 6px rgba(24, 27, 29, 0.04);
+    }
+    [data-theme="dark"] {
+      --canvas: #101214;
+      --surface: #181B1D;
+      --surface-subtle: #202427;
+      --text: #FAFAF7;
+      --text-2: #B8BFBC;
+      --text-3: #858D90;
+      --border: #343A3D;
+      --glass-bg: rgba(24, 27, 29, 0.78);
+      --glass-border: rgba(255, 255, 255, 0.14);
+      --glass-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.55);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--canvas);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      font-feature-settings: "cv05" 1;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+    .container { max-width: 1320px; margin: 0 auto; padding: 0 28px; }
+
+    /* Apple-Inspired Modern Glass Header */
+    .glass-nav {
+      position: sticky; top: 12px; z-index: 100;
+      max-width: 1320px; margin: 12px auto 0; padding: 0 28px;
+    }
+    .glass-nav-inner {
+      background: var(--glass-bg);
+      backdrop-filter: blur(20px) saturate(165%);
+      -webkit-backdrop-filter: blur(20px) saturate(165%);
+      border: 1px solid var(--glass-border);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.8), var(--glass-shadow), 0 0 0 1px rgba(23,24,27,0.05);
+      border-radius: 16px;
+      padding: 12px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    }
+    [data-theme="dark"] .glass-nav-inner {
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), var(--glass-shadow);
+    }
+    .nav-links { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .nav-links a {
+      text-decoration: none; color: var(--text-2); font-size: 13px; font-weight: 500;
+      padding: 6px 11px; border-radius: 8px; transition: all 160ms ease;
+    }
+    .nav-links a:hover { color: var(--orange-deep); background: var(--orange-soft); }
+    .theme-btn {
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      padding: 7px 14px; border-radius: 10px; font: 600 12px/1 "Inter", sans-serif;
+      cursor: pointer; transition: all 160ms ease; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .theme-btn:hover { border-color: var(--orange); color: var(--orange-deep); }
+
+    /* Sections */
+    section { padding: 72px 0; }
+    .sec-alt { background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+    .sec-dark { background: var(--deep-charcoal); color: #FAFAF7; }
+    .sec-ivory { background: var(--ivory); color: #17181B; border-top: 1px solid #E5E3DC; border-bottom: 1px solid #E5E3DC; }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+      color: var(--orange-deep); background: var(--orange-soft); padding: 5px 12px; border-radius: 999px;
+      margin-bottom: 14px;
+    }
+    .sec-dark .eyebrow { background: rgba(232,91,25,0.18); color: #F99560; }
+    h2.sec-title { font-size: 32px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.18; margin-bottom: 10px; }
+    p.sec-lead { font-size: 15px; color: var(--text-2); max-width: 760px; margin-bottom: 36px; }
+    .sec-dark p.sec-lead { color: #B8BFBC; }
+
+    /* Cards & Grids */
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 22px; box-shadow: 0 1px 3px rgba(24,27,29,0.04);
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 20px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
+
+    /* Hero */
+    .hero-wrap {
+      background: radial-gradient(1200px 500px at 50% -80px, rgba(232,91,25,0.11), transparent 70%), var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 84px 0 76px;
+      text-align: center;
+    }
+    [data-theme="dark"] .hero-wrap {
+      background: radial-gradient(1200px 500px at 50% -80px, rgba(232,91,25,0.20), transparent 70%), var(--deep-charcoal);
+    }
+    .hero-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: var(--glass-bg); backdrop-filter: blur(16px); border: 1px solid var(--border);
+      color: var(--text-2); margin-bottom: 36px;
+    }
+    .dot-orange { width: 8px; height: 8px; border-radius: 999px; background: var(--orange); }
+    .hero-descriptor {
+      font-size: clamp(16px, 2.2vw, 26px); font-weight: 600; letter-spacing: 0.16em;
+      color: var(--orange); margin-top: 28px;
+    }
+    .hero-bar { width: 56px; height: 4px; border-radius: 4px; background: var(--orange); margin: 22px auto; }
+    .hero-tagline {
+      font-size: clamp(13px, 1.4vw, 17px); font-weight: 500; letter-spacing: 0.2em; color: var(--text-2);
+    }
+
+    /* Swatches */
+    .swatch {
+      border-radius: 14px; border: 1px solid var(--border); overflow: hidden; cursor: pointer;
+      transition: transform 150ms ease, box-shadow 150ms ease; background: var(--surface);
+    }
+    .swatch:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(24,27,29,0.08); }
+    .swatch-color { height: 92px; padding: 12px; display: flex; align-items: flex-end; justify-content: space-between; font-size: 11px; font-weight: 600; }
+    .swatch-meta { padding: 12px 14px; font-size: 12px; }
+    .swatch-meta strong { display: block; font-size: 13px; margin-bottom: 2px; }
+
+    /* Logo Lockup Box */
+    .logo-tile { border: 1px solid var(--border); border-radius: 16px; overflow: hidden; background: var(--surface); }
+    .logo-stage {
+      height: 185px; display: flex; align-items: center; justify-content: center; padding: 24px;
+    }
+    .logo-caption {
+      padding: 12px 16px; border-top: 1px solid var(--border); display: flex; justify-content: space-between;
+      align-items: center; font-size: 12px; color: var(--text-2); background: var(--surface-subtle);
+    }
+
+    /* Glass Layers Demo */
+    .glass-demo-stage {
+      position: relative; border-radius: 18px; padding: 36px; overflow: hidden;
+      background: linear-gradient(135deg, #FFF1E8 0%, #F5F6F8 45%, #E8EEF5 100%);
+      border: 1px solid #E3E5E8; color: #17181B;
+    }
+    .glass-panel-sample {
+      background: rgba(255,255,255,0.78);
+      backdrop-filter: blur(20px) saturate(165%);
+      -webkit-backdrop-filter: blur(20px) saturate(165%);
+      border: 1px solid rgba(255,255,255,0.85);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.95), 0 14px 34px rgba(24,27,29,0.10);
+      border-radius: 16px; padding: 20px;
+    }
+
+    /* 35 Icons Grid */
+    .mod-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 12px; }
+    .mod-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px; display: flex; align-items: center; gap: 12px; transition: border-color 150ms ease;
+    }
+    .mod-card:hover { border-color: var(--orange); }
+    .mod-icon-well {
+      width: 40px; height: 40px; flex: none; border-radius: 10px;
+      background: var(--orange-soft); color: var(--orange-deep);
+      display: flex; align-items: center; justify-content: center;
+    }
+    [data-theme="dark"] .mod-icon-well { background: rgba(232,91,25,0.16); color: #F99560; }
+
+    /* Toast */
+    #copy-toast {
+      position: fixed; bottom: 24px; right: 24px; z-index: 999;
+      background: rgba(24,27,29,0.9); color: #fff; backdrop-filter: blur(16px);
+      padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 500;
+      opacity: 0; pointer-events: none; transform: translateY(8px); transition: all 180ms ease;
+    }
+    #copy-toast.show { opacity: 1; transform: translateY(0); }
+
+    .badge { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; }
+    .b-ok { background: #ECFDF3; color: #16834A; }
+    .b-warn { background: #FFF8EB; color: #A96500; }
+    .b-err { background: #FEF2F2; color: #C73535; }
+    .b-info { background: #EFF7FF; color: #1769AA; }
+    .b-neu { background: #F0F1F3; color: #64676D; }
+
+    table.spec-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+    table.spec-tbl th {
+      text-align: left; padding: 10px 14px; font-size: 11px; text-transform: uppercase;
+      letter-spacing: 0.06em; color: var(--text-2); background: var(--surface-subtle);
+      border-bottom: 1px solid var(--border);
+    }
+    table.spec-tbl td { padding: 11px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  </style>
+</head>
+<body>
+
+<!-- Master Inline SVG Symbols -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="mk" stroke="currentColor" stroke-width="6" stroke-linejoin="round" fill="currentColor">
+      <path d="M48 179L191 39H289V94L116 272L289 441V499H191L48 361Z"/>
+      <path d="M275 221L451 39H598L414 235H275Z"/>
+      <path d="M275 310H414L594 499H451L275 324Z"/>
+    </g>
+    <g id="wd" stroke="currentColor" stroke-width="6" stroke-linejoin="round" fill="currentColor">
+      <path d="M753 140H818V426H753Z"/>
+      <path d="M821 265L986 140H1083L821 338Z"/>
+      <path d="M872 321L911 285L1088 426H991L872 328Z"/>
+      <path fill-rule="evenodd" d="M1215 140H1460Q1517 140 1517 197V369Q1517 426 1460 426H1215Q1158 426 1158 369V197Q1158 140 1215 140ZM1247 195Q1222 195 1222 220V347Q1222 372 1247 372H1428Q1453 372 1453 347V220Q1453 195 1428 195Z"/>
+      <path d="M1823 140H1887V360Q1887 426 1821 426H1582L1612 373H1795Q1823 373 1823 345Z"/>
+      <path d="M1998 178H2064V426H1998Z"/>
+    </g>
+    <path id="ac" stroke="currentColor" stroke-width="4" stroke-linejoin="round" fill="currentColor" d="M2036 135L2086 81H2130L2079 135Z"/>
+    <g id="sym3d" stroke="currentColor" stroke-width="12" stroke-linejoin="round" fill="currentColor">
+      <path d="M109 333L431 85V413L207 618L444 784V1072L109 838Z"/>
+      <path d="M481 328L657 194L814 265L488 576L458 569V458L481 438Z"/>
+      <path d="M481 668L565 626L816 778V915L754 958L481 792Z"/>
+    </g>
+  </defs>
+</svg>
+
+<!-- Floating Modern Glass Header -->
+<header class="glass-nav">
+  <div class="glass-nav-inner">
+    <div style="display:flex;align-items:center;gap:14px">
+      <svg viewBox="40 30 2104 480" width="124" height="28" role="img" aria-label="KOJI">
+        <use href="#mk" style="color:#E85B19"/><use href="#wd" style="color:var(--text)"/><use href="#ac" style="color:#E85B19"/>
+      </svg>
+      <span class="mono" style="font-size:11px;color:var(--text-3);border-left:1px solid var(--border);padding-left:12px">BRAND BOOK v3.0</span>
+    </div>
+    <nav class="nav-links">
+      <a href="#strategy">Strategy</a>
+      <a href="#logo">Logo System</a>
+      <a href="#color">Color &amp; Glass</a>
+      <a href="#typography">Typography</a>
+      <a href="#icons">35 Modules</a>
+      <a href="#art">Art Direction</a>
+      <a href="#applications">Applications</a>
+      <a href="#ecosystem">5 Experiences + R&amp;D</a>
+    </nav>
+    <button class="theme-btn" id="themeToggle" type="button">Toggle Dark Mode</button>
+  </div>
+</header>
+
+<!-- Hero Cover -->
+<div class="hero-wrap">
+  <div class="container">
+    <div class="hero-pill">
+      <span class="dot-orange"></span>
+      <span>RAW DIGITAL TECH &nbsp;·&nbsp; KOJI MODERN GLASS DESIGN SYSTEM — CLEAN ORANGE EDITION</span>
+    </div>
+    <div style="max-width:740px;margin:0 auto">
+      <svg viewBox="40 30 2104 480" style="width:100%;height:auto" role="img" aria-label="KOJI Primary Logo">
+        <use href="#mk" style="color:#E85B19"/><use href="#wd" style="color:var(--text)"/><use href="#ac" style="color:#E85B19"/>
+      </svg>
+    </div>
+    <div class="hero-descriptor">F&amp;B &amp; HOSPITALITY OPERATING SYSTEM</div>
+    <div class="hero-bar"></div>
+    <p class="hero-tagline">ONE PLATFORM. EVERY OPERATION. COMPLETE BUSINESS CONTROL.</p>
+    <p style="margin-top:24px;font-size:13px;color:var(--text-3)">
+      ORANGE IS THE SIGNATURE &nbsp;·&nbsp; WHITE IS THE FOUNDATION &nbsp;·&nbsp; GLASS CREATES THE DEPTH &nbsp;·&nbsp; CLARITY DEFINES THE EXPERIENCE
+    </p>
+  </div>
+</div>
+
+<!-- 1. Brand Strategy & Architecture -->
+<section id="strategy">
+  <div class="container">
+    <span class="eyebrow">01 · Brand Foundation &amp; Strategy</span>
+    <h2 class="sec-title">Enterprise Positioning &amp; Architecture</h2>
+    <p class="sec-lead">
+      KOJI is an integrated enterprise F&amp;B &amp; Hospitality Operating System engineered by <strong>RAW DIGITAL TECH</strong>. It unifies 35 modular operational domains across 5 primary experiences and a dedicated R&amp;D Product Development Studio.
+    </p>
+    <div class="grid-3">
+      <div class="card">
+        <div style="font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--orange-deep);margin-bottom:8px">CORPORATE HIERARCHY</div>
+        <pre class="mono" style="font-size:12px;line-height:1.65;color:var(--text-2);background:var(--surface-subtle);padding:14px;border-radius:10px;overflow-x:auto">RAW DIGITAL TECH (Parent)
+└── KOJI (F&amp;B &amp; Hospitality OS)
+    ├── 1. Platform Superadmin
+    ├── 2. Tenant Back Office
+    │   └── KOJI R&amp;D Studio
+    ├── 3. Staff Experience
+    ├── 4. Customer Experience
+    └── 5. Public Storefront
+
+Flagship Tenant Example:
+└── KOJI SPACE (Independent Business)</pre>
+      </div>
+      <div class="card">
+        <div style="font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--orange-deep);margin-bottom:8px">8 BRAND PERSONALITY TRAITS</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
+          <span class="badge b-neu">INTELLIGENT</span>
+          <span class="badge b-neu">CONNECTED</span>
+          <span class="badge b-neu">PRECISE</span>
+          <span class="badge b-neu">TRUSTWORTHY</span>
+          <span class="badge b-neu">SCALABLE</span>
+          <span class="badge b-neu">INNOVATIVE</span>
+          <span class="badge b-neu">PREMIUM</span>
+          <span class="badge b-neu">PROFESSIONAL</span>
+        </div>
+        <p style="font-size:13px;color:var(--text-2);margin-top:16px">
+          <strong>Target Operators:</strong> Independent restaurants, cafes &amp; coffee shops, bakeries, cloud kitchens, multi-outlet groups, franchise networks, and enterprise hospitality groups.
+        </p>
+      </div>
+      <div class="card">
+        <div style="font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--orange-deep);margin-bottom:8px">BRAND PROMISE &amp; BOUNDARY</div>
+        <p style="font-size:14px;font-weight:600;margin-bottom:8px">RUN SMARTER. OPERATE BETTER. GROW BIGGER.</p>
+        <p style="font-size:13px;color:var(--text-2);margin-bottom:12px">
+          Tenants customize their Public Storefront and Customer Experience with their own identity (such as <strong>KOJI SPACE</strong>). KOJI never replaces a tenant’s consumer brand identity.
+        </p>
+        <div style="font-size:12px;color:var(--text-3)">HQ: Blk. K Jl. Griyashanta No.360, Mojolangu, Lowokwaru, Malang, Jawa Timur 65142</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2. Symbol Concept & Logo System (All 14 Variants) -->
+<section id="logo" class="sec-dark">
+  <div class="container">
+    <span class="eyebrow">02 · Geometric Symbol Concept</span>
+    <div style="display:flex;flex-wrap:wrap;gap:48px;align-items:center">
+      <div style="flex:1 1 260px;display:flex;justify-content:center">
+        <svg viewBox="90 65 745 1025" width="230" height="316" style="color:#E85B19" role="img" aria-label="KOJI Dimensional Symbol Concept">
+          <use href="#sym3d"/>
+        </svg>
+      </div>
+      <div style="flex:2 1 480px">
+        <h2 class="sec-title">One Letter. A Whole Operation.</h2>
+        <p class="sec-lead">Three interlocking geometric facets form the architectural monogram K — engineered without generic restaurant clichés (no forks, chef hats, or coffee cups).</p>
+        <div class="grid-2" style="gap:16px">
+          <div style="border-top:1px solid #343A3D;padding-top:14px"><strong style="color:#F99560;font-size:15px">01 · Letter K</strong><p style="font-size:13px;color:#B8BFBC;margin-top:4px">Core geometric monogram of KOJI, precision-cut at crisp 45° and 90° angles.</p></div>
+          <div style="border-top:1px solid #343A3D;padding-top:14px"><strong style="color:#F99560;font-size:15px">02 · Connected Modules</strong><p style="font-size:13px;color:#B8BFBC;margin-top:4px">Three modular planes locking into one system representing 35 unified modules.</p></div>
+          <div style="border-top:1px solid #343A3D;padding-top:14px"><strong style="color:#F99560;font-size:15px">03 · Operational Flow</strong><p style="font-size:13px;color:#B8BFBC;margin-top:4px">Directional forward momentum from storefront order to kitchen pass and ledger.</p></div>
+          <div style="border-top:1px solid #343A3D;padding-top:14px"><strong style="color:#F99560;font-size:15px">04 · Ecosystem &amp; Growth</strong><p style="font-size:13px;color:#B8BFBC;margin-top:4px">Scalable geometry built for single cafes up to multi-country enterprise groups.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec-alt">
+  <div class="container">
+    <span class="eyebrow">02B · Complete 14-Variant Logo System</span>
+    <h2 class="sec-title">Official Logo Lockups, App Icons &amp; Governance</h2>
+    <p class="sec-lead">All 14 approved logo variants delivered as editable SVG masters and high-resolution PNG exports, preserving exact optical alignment and the directional spark accent.</p>
+
+    <div class="grid-3" id="lockupGrid"></div>
+
+    <!-- App Icons, Favicons, Clear Space & Min Size -->
+    <div class="grid-2" style="margin-top:24px">
+      <div class="card">
+        <strong style="font-size:15px;display:block;margin-bottom:16px">12–14 · App Icons, Favicons &amp; Small-Size Symbol</strong>
+        <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end">
+          <div style="width:96px;height:96px;border-radius:22px;background:linear-gradient(135deg,#F2763A,#E85B19,#CE480F);display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 8px 20px rgba(232,91,25,0.28)">
+            <svg viewBox="40 31 568 476" width="54" height="45"><use href="#mk"/></svg>
+          </div>
+          <div style="width:96px;height:96px;border-radius:22px;background:linear-gradient(135deg,#25292B,#101214);display:flex;align-items:center;justify-content:center;color:#E85B19">
+            <svg viewBox="40 31 568 476" width="54" height="45"><use href="#mk"/></svg>
+          </div>
+          <div style="width:96px;height:96px;border-radius:22px;background:linear-gradient(135deg,#FFFFFF,#FFF1E8);border:1px solid #E3E5E8;display:flex;align-items:center;justify-content:center;color:#E85B19">
+            <svg viewBox="40 31 568 476" width="54" height="45"><use href="#mk"/></svg>
+          </div>
+          <div style="display:flex;gap:10px;align-items:flex-end;margin-left:8px">
+            <div style="text-align:center"><div style="width:48px;height:48px;border-radius:11px;background:#E85B19;color:#fff;display:flex;align-items:center;justify-content:center"><svg viewBox="40 31 568 476" width="28" height="24"><use href="#mk"/></svg></div><span class="mono" style="font-size:10px;color:var(--text-3)">64px</span></div>
+            <div style="text-align:center"><div style="width:32px;height:32px;border-radius:8px;background:#E85B19;color:#fff;display:flex;align-items:center;justify-content:center"><svg viewBox="40 31 568 476" width="18" height="16"><use href="#mk"/></svg></div><span class="mono" style="font-size:10px;color:var(--text-3)">32px</span></div>
+            <div style="text-align:center"><div style="width:18px;height:18px;border-radius:4px;background:#E85B19;color:#fff;display:flex;align-items:center;justify-content:center"><svg viewBox="40 31 568 476" width="11" height="10"><use href="#mk"/></svg></div><span class="mono" style="font-size:10px;color:var(--text-3)">16px</span></div>
+          </div>
+        </div>
+        <p style="font-size:12px;color:var(--text-2);margin-top:16px">Small-size optimized SVG (`14-koji-symbol-small-optimized.svg`) adds optical stroke reinforcement (`20` units) for razor-sharp rendering at 16px–24px.</p>
+      </div>
+
+      <div class="card">
+        <strong style="font-size:15px;display:block;margin-bottom:16px">Clear Space (1x Symbol Height) &amp; Minimum Size</strong>
+        <div style="display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:space-around">
+          <div style="border:1.5px dashed #CE480F;padding:28px;background:var(--ivory);border-radius:10px;position:relative">
+            <svg viewBox="40 30 2104 480" width="160" height="36"><use href="#mk" style="color:#E85B19"/><use href="#wd" style="color:#17181B"/><use href="#ac" style="color:#E85B19"/></svg>
+            <span class="mono" style="position:absolute;top:6px;left:10px;font-size:10px;color:#CE480F">1.0× H Margin</span>
+          </div>
+          <div style="text-align:center">
+            <svg viewBox="40 30 2104 480" width="105" height="24"><use href="#mk" style="color:#E85B19"/><use href="#wd" style="color:var(--text)"/><use href="#ac" style="color:#E85B19"/></svg>
+            <div class="mono" style="font-size:11px;color:var(--text-2);margin-top:8px">Min Digital: 105×24 px<br>Min Print: 28×6.4 mm</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ecosystem Sub-brands -->
+    <div style="margin-top:28px">
+      <strong style="font-size:14px;display:block;margin-bottom:12px">KOJI Ecosystem Sub-Brand Extensions</strong>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px" id="subbrandGrid"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. Color & Apple-Inspired Modern Glass System -->
+<section id="color">
+  <div class="container">
+    <span class="eyebrow">03 · Color &amp; Modern Glass System</span>
+    <h2 class="sec-title">Clean Orange Palette &amp; Selective Glassmorphism</h2>
+    <p class="sec-lead">Click any swatch to copy its official hex code. Signature Orange (#E85B19) defines the brand; semantic tokens preserve operational clarity; glass is applied selectively to Layers 4–5 only.</p>
+
+    <strong style="font-size:13px;color:var(--text-2);display:block;margin-bottom:12px">PRIMARY BRAND, NEUTRALS &amp; INTERFACE TOKENS</strong>
+    <div class="grid-4" id="paletteGrid"></div>
+
+    <strong style="font-size:13px;color:var(--text-2);display:block;margin:28px 0 12px">SEMANTIC STATUS TOKENS (NEVER REPLACED BY BRAND ORANGE)</strong>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px" id="semanticGrid"></div>
+
+    <!-- 5-Layer Glass Demo -->
+    <div class="glass-demo-stage" style="margin-top:32px">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px">
+        <div>
+          <span style="font-size:11px;font-weight:700;letter-spacing:.1em;color:#CE480F">APPLE-INSPIRED MODERN GLASS — 5-LAYER ARCHITECTURE</span>
+          <h3 style="font-size:20px;font-weight:700;margin-top:2px">Layered Depth Without Compromising Contrast</h3>
+        </div>
+        <div class="glass-panel-sample" style="padding:10px 16px;border-radius:999px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:10px">
+          <span class="dot-orange"></span> Floating Glass Pill (rgba 0.78 · blur 20px)
+        </div>
+      </div>
+      <div class="grid-2" style="gap:16px">
+        <div class="glass-panel-sample">
+          <strong style="font-size:14px;color:#CE480F">Layers 4–5 · Where Glass Belongs</strong>
+          <p style="font-size:12.5px;color:#4B5057;margin:6px 0 12px">Background <code>rgba(255,255,255,0.68–0.86)</code> · Blur <code>16–24px</code> · Border <code>rgba(255,255,255,0.75)</code></p>
+          <div style="display:flex;flex-wrap:wrap;gap:6px">
+            <span class="badge b-neu">Floating Top Nav</span><span class="badge b-neu">Command Palette</span>
+            <span class="badge b-neu">Notification Center</span><span class="badge b-neu">Popovers &amp; Menus</span>
+            <span class="badge b-neu">Inspectors &amp; Modals</span><span class="badge b-neu">Mobile Floating Bar</span>
+          </div>
+        </div>
+        <div style="background:#FFFFFF;border:1px solid #E3E5E8;border-radius:16px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,0.04)">
+          <strong style="font-size:14px;color:#17181B">Layer 3 · Where Solid Surfaces Remain Mandatory</strong>
+          <p style="font-size:12.5px;color:#64676D;margin:6px 0 12px">Solid <code>#FFFFFF</code> with <code>1px solid #E3E5E8</code> guarantees crisp contrast for dense workflows.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:6px">
+            <span class="badge b-info">Data Tables</span><span class="badge b-info">POS Workspace</span>
+            <span class="badge b-info">KDS Tickets</span><span class="badge b-info">Financial Reports</span>
+            <span class="badge b-info">Inventory Grids</span><span class="badge b-info">Payroll &amp; Forms</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. Typography System -->
+<section id="typography" class="sec-alt">
+  <div class="container">
+    <span class="eyebrow">04 · Typography System</span>
+    <h2 class="sec-title">Inter Enterprise Type Scale &amp; Tabular Numerals</h2>
+    <p class="sec-lead">Primary UI typeface: <strong>Inter</strong> (SIL OFL 1.1). Financial metrics, KPIs, POS carts, and dense grids enforce <code>font-variant-numeric: tabular-nums</code>.</p>
+
+    <div class="grid-2" style="margin-bottom:24px">
+      <div class="card" style="display:flex;align-items:center;gap:28px">
+        <div style="font-size:96px;font-weight:700;letter-spacing:-0.04em;line-height:1;color:var(--orange)">Aa</div>
+        <div>
+          <div style="font-size:24px;font-weight:700">Inter</div>
+          <div class="mono" style="font-size:12px;color:var(--text-2);margin:6px 0">ABCDEFGHIJKLMNOPQRSTUVWXYZ<br>abcdefghijklmnopqrstuvwxyz<br>0123456789 · Rp 48.500.000 · 72.4%</div>
+          <div style="display:flex;gap:14px;font-size:12px;margin-top:8px"><span>400 Regular</span><span style="font-weight:500">500 Medium</span><span style="font-weight:600">600 SemiBold</span><span style="font-weight:700">700 Bold</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <strong style="font-size:13px;color:var(--text-2)">TABULAR NUMERAL PRECISION (POS &amp; LEDGER ALIGNMENT)</strong>
+        <div class="tabular" style="margin-top:12px;font-size:14px;display:grid;gap:6px">
+          <div style="display:flex;justify-content:space-between;padding-bottom:6px;border-bottom:1px solid var(--border)"><span>KOJI SPACE Darmo · Net Sales</span><strong>Rp 18.500.000</strong></div>
+          <div style="display:flex;justify-content:space-between;padding-bottom:6px;border-bottom:1px solid var(--border)"><span>KOJI SPACE Gubeng · Net Sales</span><strong>Rp 15.800.000</strong></div>
+          <div style="display:flex;justify-content:space-between"><span>KOJI SPACE Tunjungan · Net Sales</span><strong>Rp 14.200.000</strong></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="padding:0;overflow-x:auto">
+      <table class="spec-tbl">
+        <thead><tr><th>Style</th><th>Size / Line</th><th>Weight</th><th>Tracking</th><th>Sample &amp; Usage</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Display</strong></td><td class="mono">32 / 40 px</td><td>600</td><td class="mono">-0.025em</td><td><span style="font-size:24px;font-weight:600;letter-spacing:-0.025em">Enterprise Overview</span></td></tr>
+          <tr><td><strong>H1 / Page</strong></td><td class="mono">28 / 36 px</td><td>600</td><td class="mono">-0.022em</td><td><span style="font-size:20px;font-weight:600;letter-spacing:-0.022em">Tenant Back Office</span></td></tr>
+          <tr><td><strong>H2 / Section</strong></td><td class="mono">22 / 30 px</td><td>600</td><td class="mono">-0.018em</td><td><span style="font-size:18px;font-weight:600">Outlet Performance</span></td></tr>
+          <tr><td><strong>H3 / Panel</strong></td><td class="mono">18 / 26 px</td><td>600</td><td class="mono">-0.014em</td><td><span style="font-size:16px;font-weight:600">R&amp;D Formula Summary</span></td></tr>
+          <tr><td><strong>Body / Strong</strong></td><td class="mono">14 / 22 px</td><td>400 / 600</td><td class="mono">-0.006em</td><td>Default operational copy &amp; emphasized row labels</td></tr>
+          <tr><td><strong>Label / Caption</strong></td><td class="mono">12/16 · 11/16</td><td>600 / 400</td><td class="mono">+0.01em</td><td><span style="font-size:12px;font-weight:600">STATUS BADGE</span> · <span style="font-size:11px;color:var(--text-3)">Updated 2m ago</span></td></tr>
+          <tr><td><strong>Numeric KPI</strong></td><td class="mono">28–36 / 1.1</td><td>600 (tnum)</td><td class="mono">-0.02em</td><td><span class="tabular" style="font-size:22px;font-weight:600;color:var(--orange-deep)">Rp 48.500.000</span></td></tr>
+          <tr><td><strong>Dense Table</strong></td><td class="mono">13 / 18 px</td><td>400 / 500</td><td class="mono">0em</td><td><span class="tabular" style="font-size:13px">SKU-ARB-01 &nbsp;|&nbsp; 14.50 kg &nbsp;|&nbsp; Rp 2.450.000</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- 5. Unified Iconography — All 35 Master Blueprint Module Groups -->
+<section id="icons">
+  <div class="container">
+    <span class="eyebrow">05 · Unified Iconography System</span>
+    <h2 class="sec-title">All 35 Master Blueprint Module Groups</h2>
+    <p class="sec-lead">Precision 24×24px optical grid, 1.75px uniform stroke, rounded geometric terminals — honoring every single module group from 6.1 through 6.35 without omission or renaming.</p>
+    <div class="mod-grid" id="modules35Grid"></div>
+  </div>
+</section>
+
+<!-- 6. Photography & Art Direction -->
+<section id="art" class="sec-ivory">
+  <div class="container">
+    <span class="eyebrow">06 · Photography &amp; Art Direction</span>
+    <h2 class="sec-title">Editorial Realism Across 9 Hospitality &amp; Tech Domains</h2>
+    <p class="sec-lead" style="color:#55585C">Natural 5000K–5600K daylight, honest culinary textures, architectural framing, and restrained 3-color geometric spot illustrations — zero generic stock poses or artificial AI glow.</p>
+    <div class="grid-3">
+      <div class="card" style="background:#fff;color:#17181B"><strong>1–3 · Food, Beverage &amp; Dining Spaces</strong><p style="font-size:13px;color:#64676D;margin-top:6px">Matte ceramic stoneware, backlit glass condensation, warm architectural wood and stone harmonizing with Warm Ivory &amp; Signature Orange.</p></div>
+      <div class="card" style="background:#fff;color:#17181B"><strong>4–6 · Hospitality, Staff &amp; Operations</strong><p style="font-size:13px;color:#64676D;margin-top:6px">Candid documentary framing of baristas, chefs, and managers operating iPad POS terminals, KDS stations, and stock opname workflows.</p></div>
+      <div class="card" style="background:#fff;color:#17181B"><strong>7–9 · Culinary R&amp;D, Lab &amp; Enterprise Tech</strong><p style="font-size:13px;color:#64676D;margin-top:6px">Precision scales, sensory cupping flights, shelf-life samples, and clean anodized hardware displays without sci-fi holograms.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 7. Corporate, Digital & Physical Brand Applications -->
+<section id="applications" class="sec-alt">
+  <div class="container">
+    <span class="eyebrow">07 · Brand Applications</span>
+    <h2 class="sec-title">Corporate, Digital, Application &amp; Physical Identity</h2>
+    <p class="sec-lead">Consistent Signature Orange + Modern Glass craft across corporate stationery, web acquisition, software shell, and physical hospitality touchpoints.</p>
+
+    <div class="grid-2">
+      <!-- Corporate Stationery (Real RAW DIGITAL TECH address) -->
+      <div class="card" style="background:#EAE8E2;color:#17181B">
+        <strong style="font-size:12px;letter-spacing:.08em;color:#64676D;display:block;margin-bottom:14px">CORPORATE STATIONERY · LETTERHEAD &amp; BUSINESS CARD</strong>
+        <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end">
+          <div style="flex:1 1 240px;background:#fff;border-radius:10px;padding:22px;box-shadow:0 12px 28px rgba(0,0,0,0.09);border-top:4px solid #E85B19">
+            <svg viewBox="40 30 2104 480" width="110" height="25"><use href="#mk" style="color:#E85B19"/><use href="#wd" style="color:#17181B"/><use href="#ac" style="color:#E85B19"/></svg>
+            <div style="margin-top:32px;font-size:10.5px;line-height:1.7;color:#64676D">
+              <strong style="color:#17181B;display:block">RAW DIGITAL TECH</strong>
+              Blk. K Jl. Griyashanta No.360, Mojolangu<br>
+              Kec. Lowokwaru, Malang kota, Jawa Timur 65142<br>
+              <span style="color:#CE480F;font-weight:600">hello@koji.id · www.koji.id</span>
+            </div>
+          </div>
+          <div style="flex:1 1 240px;border-radius:10px;overflow:hidden;box-shadow:0 14px 32px rgba(0,0,0,0.16);display:flex;min-height:150px">
+            <div style="flex:1;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px">
+              <svg viewBox="40 30 2104 480" width="108" height="25"><use href="#mk" style="color:#E85B19"/><use href="#wd" style="color:#17181B"/><use href="#ac" style="color:#E85B19"/></svg>
+              <span style="font-size:8px;letter-spacing:.12em;color:#858992;margin-top:8px">RAW DIGITAL TECH</span>
+            </div>
+            <div style="flex:1;background:linear-gradient(155deg,#E85B19,#CE480F);color:#fff;padding:16px;display:flex;flex-direction:column;justify-content:center;font-size:10px;line-height:1.6">
+              <strong style="font-size:12px">Leadership Team</strong>
+              <span style="opacity:.9">Product &amp; Brand Architecture</span>
+              <span style="margin-top:12px;opacity:.9">Malang, East Java<br>www.koji.id</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Website Hero & Pricing Preview -->
+      <div class="card">
+        <strong style="font-size:12px;letter-spacing:.08em;color:var(--text-3);display:block;margin-bottom:14px">DIGITAL IDENTITY · MARKETING HERO &amp; SYSTEM STATES</strong>
+        <div style="border:1px solid var(--border);border-radius:12px;padding:18px;background:var(--surface-subtle)">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:1px solid var(--border);font-size:11px">
+            <svg viewBox="40 30 2104 480" width="88" height="20"><use href="#mk" style="color:#E85B19"/><use href="#wd" style="color:var(--text)"/><use href="#ac" style="color:#E85B19"/></svg>
+            <span style="color:var(--text-2)">Products &nbsp; Solutions &nbsp; Pricing</span>
+            <span style="background:#E85B19;color:#fff;padding:4px 10px;border-radius:999px;font-weight:600">Get Started</span>
+          </div>
+          <div style="padding:18px 0 10px">
+            <div style="font-size:26px;font-weight:800;line-height:1.12;letter-spacing:-0.025em">Run Smarter.<br>Grow <span style="color:#E85B19">Bigger.</span></div>
+            <p style="font-size:12px;color:var(--text-2);margin:8px 0 14px">One integrated F&amp;B &amp; Hospitality Operating System for every outlet and team.</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <span style="background:#CE480F;color:#fff;padding:7px 14px;border-radius:999px;font-size:11.5px;font-weight:600">Request Demo</span>
+              <span style="border:1px solid var(--border);background:var(--surface);padding:7px 14px;border-radius:999px;font-size:11.5px;font-weight:600">Explore Platform</span>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+          <span class="badge b-ok">✓ Sync Complete</span>
+          <span class="badge b-warn">! Low Stock: Oat Milk</span>
+          <span class="badge b-err">✕ Approval Required</span>
+          <span class="badge b-info">i Draft v2.1 Saved</span>
+        </div>
+      </div>
+
+      <!-- Physical Signage & Uniform -->
+      <div class="card" style="background:#181B1D;color:#fff;border-color:#2C3135">
+        <strong style="font-size:12px;letter-spacing:.08em;color:#858D90;display:block;margin-bottom:14px">PHYSICAL · ARCHITECTURAL SIGNAGE &amp; UNIFORM</strong>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+          <div style="background:linear-gradient(145deg,#25292B,#101214);border:1px solid #343A3D;border-radius:12px;padding:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px">
+            <svg viewBox="40 30 2104 480" width="150" height="34"><use href="#mk" style="color:#E85B19"/><use href="#wd" style="color:#FFFFFF"/><use href="#ac" style="color:#E85B19"/></svg>
+            <span style="font-size:8px;letter-spacing:.14em;color:#F99560;font-weight:600">F&amp;B &amp; HOSPITALITY OPERATING SYSTEM</span>
+          </div>
+          <div style="background:#25292B;border:1px solid #343A3D;border-radius:12px;padding:18px;display:flex;flex-direction:column;justify-content:space-between">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span style="font-size:11px;color:#B8BFBC;font-weight:600">QR TABLE TENT · PACKAGING</span>
+              <svg viewBox="40 31 568 476" width="22" height="18"><use href="#mk" style="color:#E85B19"/></svg>
+            </div>
+            <div style="background:#F7F6F2;color:#17181B;border-radius:8px;padding:10px;margin-top:10px;display:flex;align-items:center;justify-content:space-between">
+              <div><strong style="font-size:11px;display:block">KOJI SPACE · Table 07</strong><span style="font-size:9.5px;color:#64676D">Scan to Order · Powered by KOJI</span></div>
+              <div style="width:28px;height:28px;border:2px solid #17181B;border-radius:4px;display:grid;place-items:center;font-size:8px;font-weight:800">QR</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Splash & Mobile App Icon Context -->
+      <div class="card">
+        <strong style="font-size:12px;letter-spacing:.08em;color:var(--text-3);display:block;margin-bottom:14px">APPLICATION IDENTITY · MOBILE SPLASH &amp; COMMAND PALETTE</strong>
+        <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+          <div style="width:136px;height:230px;border-radius:24px;background:#101214;border:4px solid #25292B;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#fff;flex:none">
+            <svg viewBox="40 31 568 476" width="46" height="38"><use href="#mk" style="color:#E85B19"/></svg>
+            <svg viewBox="745 72 1396 364" width="68" height="18"><use href="#wd" style="color:#fff"/><use href="#ac" style="color:#E85B19"/></svg>
+            <span style="font-size:6.5px;letter-spacing:.14em;color:#F99560;text-align:center">F&amp;B &amp; HOSPITALITY<br>OPERATING SYSTEM</span>
+          </div>
+          <div style="flex:1;min-width:200px;background:var(--surface-subtle);border:1px solid var(--border);border-radius:14px;padding:14px">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:var(--surface);border:1px solid var(--border);border-radius:9px;font-size:12px;color:var(--text-2)">
+              <span>Search modules, tenants, recipes…</span>
+              <span class="mono" style="font-size:10px;background:var(--surface-subtle);padding:2px 6px;border-radius:5px">⌘K</span>
+            </div>
+            <div style="margin-top:10px;display:grid;gap:6px;font-size:12px">
+              <div style="padding:7px 10px;border-radius:8px;background:var(--orange-soft);color:#A9360C;font-weight:600">→ Open KOJI R&amp;D Studio</div>
+              <div style="padding:7px 10px;border-radius:8px;background:var(--surface);color:var(--text-2)">→ Tenant Back Office · KOJI SPACE Darmo</div>
+              <div style="padding:7px 10px;border-radius:8px;background:var(--surface);color:var(--text-2)">→ Superadmin · Entitlement Provisioning</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 8. Five Primary Experiences + KOJI R&D Studio -->
+<section id="ecosystem">
+  <div class="container">
+    <span class="eyebrow">08 · Product Ecosystem</span>
+    <h2 class="sec-title">Five Primary Experiences + KOJI R&amp;D Studio</h2>
+    <p class="sec-lead">Shared brand DNA across every persona — tailored purposefully for executive administration, daily POS/KDS operations, customer loyalty, public storefronts, and culinary R&amp;D.</p>
+
+    <div class="grid-3">
+      <div class="card">
+        <span class="badge b-info" style="margin-bottom:10px">EXPERIENCE 01</span>
+        <h3 style="font-size:16px;font-weight:700;margin-bottom:6px">Platform Superadmin</h3>
+        <p style="font-size:12.5px;color:var(--text-2);margin-bottom:12px">RAW DIGITAL TECH control plane: tenant lifecycle, feature catalog, entitlement provisioning, billing, quotas &amp; audit.</p>
+        <div class="tabular" style="background:var(--surface-subtle);padding:12px;border-radius:10px;font-size:12px;display:flex;justify-content:space-between">
+          <div><span style="color:var(--text-3);display:block;font-size:10px">ACTIVE TENANTS</span><strong>120</strong></div>
+          <div><span style="color:var(--text-3);display:block;font-size:10px">OUTLETS</span><strong>1,250</strong></div>
+          <div><span style="color:var(--text-3);display:block;font-size:10px">HEALTH</span><strong style="color:var(--success)">99.97%</strong></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="badge b-warn" style="margin-bottom:10px">EXPERIENCE 02</span>
+        <h3 style="font-size:16px;font-weight:700;margin-bottom:6px">Tenant Back Office</h3>
+        <p style="font-size:12.5px;color:var(--text-2);margin-bottom:12px">Owner, HQ &amp; Manager operating workspace: multi-outlet analytics, inventory, procurement, HR, payroll, finance &amp; builders.</p>
+        <div class="tabular" style="background:var(--surface-subtle);padding:12px;border-radius:10px;font-size:12px;display:flex;justify-content:space-between">
+          <div><span style="color:var(--text-3);display:block;font-size:10px">TODAY SALES</span><strong style="color:var(--orange-deep)">Rp 48.5M</strong></div>
+          <div><span style="color:var(--text-3);display:block;font-size:10px">ORDERS</span><strong>2,843</strong></div>
+          <div><span style="color:var(--text-3);display:block;font-size:10px">MARGIN</span><strong style="color:var(--success)">72.4%</strong></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="badge b-ok" style="margin-bottom:10px">EXPERIENCE 03</span>
+        <h3 style="font-size:16px;font-weight:700;margin-bottom:6px">Staff Experience</h3>
+        <p style="font-size:12.5px;color:var(--text-2);margin-bottom:12px">Touch-first POS terminal, station-scoped KDS queue, shift checklists, GPS attendance, and photo outlet reports.</p>
+        <div class="tabular" style="background:var(--surface-subtle);padding:12px;border-radius:10px;font-size:12px;display:flex;justify-content:space-between">
+          <div><span style="color:var(--text-3);display:block;font-size:10px">KDS QUEUE</span><strong>3 Active</strong></div>
+          <div><span style="color:var(--text-3);display:block;font-size:10px">AVG PREP</span><strong>04:15</strong></div>
+          <div><span style="color:var(--text-3);display:block;font-size:10px">SHIFT</span><strong>Morning</strong></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="badge b-neu" style="margin-bottom:10px">EXPERIENCE 04</span>
+        <h3 style="font-size:16px;font-weight:700;margin-bottom:6px">Customer Experience</h3>
+        <p style="font-size:12.5px;color:var(--text-2);margin-bottom:12px">Member account, loyalty points &amp; vouchers, live order tracking, feedback, and tenant support inbox.</p>
+        <div class="tabular" style="background:var(--surface-subtle);padding:12px;border-radius:10px;font-size:12px;display:flex;justify-content:space-between">
+          <div><span style="color:var(--text-3);display:block;font-size:10px">POINTS</span><strong>120 pts</strong></div>
+          <div><span style="color:var(--text-3);display:block;font-size:10px">ORDER #1254</span><strong style="color:var(--orange-deep)">Preparing</strong></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="badge b-neu" style="margin-bottom:10px">EXPERIENCE 05</span>
+        <h3 style="font-size:16px;font-weight:700;margin-bottom:6px">Public Storefront</h3>
+        <p style="font-size:12.5px;color:var(--text-2);margin-bottom:12px">Tenant-branded domain, menu catalog, modifiers, online checkout, promos &amp; SEO preserving tenant identity.</p>
+        <div class="tabular" style="background:var(--surface-subtle);padding:12px;border-radius:10px;font-size:12px;display:flex;justify-content:space-between">
+          <div><span style="color:var(--text-3);display:block;font-size:10px">TENANT</span><strong>KOJI SPACE</strong></div>
+          <div><span style="color:var(--text-3);display:block;font-size:10px">CHANNEL</span><strong>Web + QR</strong></div>
+        </div>
+      </div>
+
+      <div class="card" style="border-color:rgba(232,91,25,0.35)">
+        <span class="badge" style="background:var(--orange-soft);color:#A9360C;margin-bottom:10px">DEDICATED STUDIO</span>
+        <h3 style="font-size:16px;font-weight:700;margin-bottom:6px">KOJI R&amp;D Studio</h3>
+        <p style="font-size:12.5px;color:var(--text-2);margin-bottom:12px">Concept brief, formula versioning, trial batches, sensory scorecards, HPP simulation &amp; controlled production release.</p>
+        <div class="tabular" style="background:var(--orange-soft);color:#5C210F;padding:12px;border-radius:10px;font-size:12px;display:flex;justify-content:space-between">
+          <div><span style="opacity:.75;display:block;font-size:10px">ACTIVE</span><strong>18 Projects</strong></div>
+          <div><span style="opacity:.75;display:block;font-size:10px">TRIALS</span><strong>7</strong></div>
+          <div><span style="opacity:.75;display:block;font-size:10px">RELEASED</span><strong>8</strong></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer style="background:#E85B19;color:#FFFFFF;padding:56px 24px;text-align:center">
+  <div class="container">
+    <svg viewBox="40 30 2104 480" width="220" height="50" style="display:block;margin:0 auto 18px" role="img" aria-label="KOJI">
+      <use href="#mk" style="color:#FFFFFF"/><use href="#wd" style="color:#FFFFFF"/><use href="#ac" style="color:#FFFFFF"/>
+    </svg>
+    <div style="font-size:14px;font-weight:700;letter-spacing:.16em">ONE PLATFORM. EVERY OPERATION. COMPLETE BUSINESS CONTROL.</div>
+    <div style="font-size:12px;opacity:.92;margin-top:10px">
+      RAW DIGITAL TECH &nbsp;·&nbsp; Blk. K Jl. Griyashanta No.360, Mojolangu, Kec. Lowokwaru, Malang kota, Jawa Timur 65142
+    </div>
+  </div>
+</footer>
+
+<div id="copy-toast">Copied hex color</div>
+
+<script>
+const O='#E85B19', DO='#CE480F', K='#17181B', W='#FFFFFF', DC='#181B1D';
+
+const LOCKUPS = [
+  { name:'01 · Primary Horizontal (Light)', bg:W, mark:O, word:K, ac:O, mode:'horiz' },
+  { name:'02 · Primary Stacked (Light)', bg:W, mark:O, word:K, ac:O, mode:'stacked' },
+  { name:'03 · Standalone Symbol', bg:W, mark:O, mode:'sym' },
+  { name:'04 · Custom Geometric Wordmark', bg:W, word:K, ac:O, mode:'word' },
+  { name:'05 · Horizontal + Descriptor', bg:W, mark:O, word:K, ac:O, desc:O, mode:'desc' },
+  { name:'06 · Horizontal + Tagline', bg:W, mark:O, word:K, ac:O, desc:O, tag:'#64676D', mode:'tag' },
+  { name:'07 · Dark Background Reversed', bg:DC, mark:O, word:W, ac:O, desc:O, tag:'#C9CECA', mode:'tag', dark:true },
+  { name:'08 · Monochrome Black', bg:W, mark:K, word:K, ac:K, desc:K, mode:'desc' },
+  { name:'09 · Monochrome White', bg:DC, mark:W, word:W, ac:W, desc:W, mode:'desc', dark:true },
+  { name:'10 · Single-Color Signature Orange', bg:W, mark:O, word:O, ac:O, desc:O, mode:'desc' },
+  { name:'11 · Warm Ivory Editorial Lockup', bg:'#F7F6F2', mark:O, word:K, ac:O, mode:'horiz' }
+];
+
+const lg = document.getElementById('lockupGrid');
+LOCKUPS.forEach(l => {
+  let inner = '';
+  if (l.mode === 'horiz') {
+    inner = `<svg viewBox="40 30 2104 480" width="210" height="48"><use href="#mk" style="color:${l.mark}"/><use href="#wd" style="color:${l.word}"/><use href="#ac" style="color:${l.ac}"/></svg>`;
+  } else if (l.mode === 'stacked') {
+    inner = `<div style="display:flex;flex-direction:column;align-items:center;gap:10px"><svg viewBox="40 31 568 476" width="64" height="54"><use href="#mk" style="color:${l.mark}"/></svg><svg viewBox="745 72 1396 364" width="126" height="33"><use href="#wd" style="color:${l.word}"/><use href="#ac" style="color:${l.ac}"/></svg><span style="font-size:8.5px;font-weight:600;letter-spacing:.14em;color:${O};text-align:center">F&amp;B &amp; HOSPITALITY<br>OPERATING SYSTEM</span></div>`;
+  } else if (l.mode === 'sym') {
+    inner = `<svg viewBox="40 31 568 476" width="96" height="80"><use href="#mk" style="color:${l.mark}"/></svg>`;
+  } else if (l.mode === 'word') {
+    inner = `<svg viewBox="745 72 1396 364" width="190" height="50"><use href="#wd" style="color:${l.word}"/><use href="#ac" style="color:${l.ac}"/></svg>`;
+  } else if (l.mode === 'desc') {
+    inner = `<div style="display:flex;flex-direction:column;align-items:center;gap:8px"><svg viewBox="40 30 2104 480" width="210" height="48"><use href="#mk" style="color:${l.mark}"/><use href="#wd" style="color:${l.word}"/><use href="#ac" style="color:${l.ac}"/></svg><span style="font-size:8.5px;font-weight:600;letter-spacing:.14em;color:${l.desc}">F&amp;B &amp; HOSPITALITY OPERATING SYSTEM</span></div>`;
+  } else {
+    inner = `<div style="display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center"><svg viewBox="40 30 2104 480" width="196" height="45"><use href="#mk" style="color:${l.mark}"/><use href="#wd" style="color:${l.word}"/><use href="#ac" style="color:${l.ac}"/></svg><span style="font-size:8px;font-weight:600;letter-spacing:.14em;color:${l.desc}">F&amp;B &amp; HOSPITALITY OPERATING SYSTEM</span><span style="font-size:7.5px;letter-spacing:.14em;color:${l.tag}">ONE PLATFORM. EVERY OPERATION.<br>COMPLETE BUSINESS CONTROL.</span></div>`;
+  }
+  lg.innerHTML += `<div class="logo-tile"><div class="logo-stage" style="background:${l.bg}">${inner}</div><div class="logo-caption"><span>${l.name}</span><span class="mono" style="font-size:10px">SVG · PNG</span></div></div>`;
+});
+
+const SUBS = [
+  ['POS', 'M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6Zm3 10h12M7 20h10M8 8h4'],
+  ['KDS', 'M3 5h18v12H3zM8 21h8M12 17v4M7 11l3-3 3 3 4-4'],
+  ['R&D', 'M9 3h6M10 3v5.5L5.2 17.5A2 2 0 0 0 7 20.5h10a2 2 0 0 0 1.8-3L14 8.5V3M7.5 14.5h9'],
+  ['DELIVERY', 'M3 6h11v9H3zM14 9h4l3 3v3h-7V9Zm-7 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm10 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z'],
+  ['LOYALTY', 'M12 4l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4-3.9-3.8 5.4-.8L12 4Z'],
+  ['ANALYTICS', 'M4 20V14M10 20V10M16 20V12M20 20V6M4 10l6-4 5 3 5-5'],
+  ['AI', 'M12 3v3M12 18v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M3 12h3M18 12h3M12 8l1.6 2.4L16 12l-2.4 1.6L12 16l-1.6-2.4L8 12l2.4-1.6L12 8Z'],
+  ['SUPERADMIN', 'M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3Z']
+];
+const sg = document.getElementById('subbrandGrid');
+SUBS.forEach(([n, d]) => {
+  sg.innerHTML += `<div class="card" style="padding:16px 12px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px"><div class="mod-icon-well"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg></div><svg viewBox="745 72 1396 364" width="54" height="14"><use href="#wd" style="color:var(--text)"/><use href="#ac" style="color:#E85B19"/></svg><span style="font-size:10px;font-weight:700;letter-spacing:.12em;color:var(--orange-deep)">${n}</span></div>`;
+});
+
+const PALETTE = [
+  ['Signature Orange', '#E85B19', '#FFFFFF', 'Primary Brand'],
+  ['Deep Orange', '#CE480F', '#FFFFFF', 'Hover / Active'],
+  ['Soft Orange', '#FFF1E8', '#A9360C', 'Selected Tint'],
+  ['Charcoal', '#25292B', '#FFFFFF', 'Neutral Dark'],
+  ['Deep Charcoal', '#181B1D', '#FFFFFF', 'Dark Surface'],
+  ['Warm Ivory', '#F7F6F2', '#17181B', 'Editorial Base'],
+  ['Pure White', '#FFFFFF', '#17181B', 'Content Surface'],
+  ['Metallic Silver', '#C9CECA', '#17181B', 'Trim & Divider'],
+  ['Canvas', '#F5F6F8', '#17181B', 'UI Background'],
+  ['Subtle Surface', '#F0F1F3', '#17181B', 'Secondary Fill'],
+  ['Primary Text', '#17181B', '#FFFFFF', 'Headings / Values'],
+  ['Secondary Text', '#64676D', '#FFFFFF', 'Supporting Copy']
+];
+const pg = document.getElementById('paletteGrid');
+PALETTE.forEach(([name, hex, ink, role]) => {
+  pg.innerHTML += `<div class="swatch" onclick="copyHex('${hex}')"><div class="swatch-color" style="background:${hex};color:${ink}"><span>${role}</span><span class="mono">${hex}</span></div><div class="swatch-meta"><strong>${name}</strong><span class="mono" style="color:var(--text-3)">Click to copy</span></div></div>`;
+});
+
+const SEMANTIC = [
+  ['Success', '#16834A', '#ECFDF3', 'Paid · Approved · Healthy'],
+  ['Warning', '#A96500', '#FFF8EB', 'Low Stock · Pending Review'],
+  ['Danger', '#C73535', '#FEF2F2', 'Voided · Critical · Error'],
+  ['Information', '#1769AA', '#EFF7FF', 'Syncing · Draft · Notice'],
+  ['Neutral', '#858992', '#F0F1F3', 'Archived · Inactive']
+];
+const semg = document.getElementById('semanticGrid');
+SEMANTIC.forEach(([n, hex, soft, use]) => {
+  semg.innerHTML += `<div class="swatch" onclick="copyHex('${hex}')"><div class="swatch-color" style="height:64px;background:${hex};color:#fff"><span>${n}</span><span class="mono">${hex}</span></div><div class="swatch-meta"><strong>${n}</strong><span style="color:var(--text-2);font-size:11.5px">${use}</span></div></div>`;
+});
+
+const MODULES = [{"num": "01", "name": "POS & Cashier", "inner": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"10\" rx=\"2\"/><path d=\"M7 14v3a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-3\"/><path d=\"M7 8h4M15 8h2M9 17h6\"/>"}, {"num": "02", "name": "Self Ordering", "inner": "<rect x=\"6\" y=\"3\" width=\"12\" height=\"18\" rx=\"2.5\"/><path d=\"M10 7h4M10 11h4M12 17h.01\"/>"}, {"num": "03", "name": "Order Management", "inner": "<path d=\"M6 4h12a2 2 0 0 1 2 2v14l-3-2-2.5 2-2.5-2-2.5 2L7 18l-3 2V6a2 2 0 0 1 2-2Z\"/><path d=\"M8 9h8M8 13h5\"/>"}, {"num": "04", "name": "Customer Experience", "inner": "<circle cx=\"12\" cy=\"8\" r=\"3.5\"/><path d=\"M5 19.5a7 7 0 0 1 14 0\"/><path d=\"M18 6l1.5 1.5L22 5\"/>"}, {"num": "05", "name": "E-Commerce / Tenant Storefront", "inner": "<path d=\"M4 9l1.5-4.5h13L20 9\"/><path d=\"M4 9a2.5 2.5 0 0 0 4 2 2.5 2.5 0 0 0 4 0 2.5 2.5 0 0 0 4 0 2.5 2.5 0 0 0 4-2\"/><path d=\"M5 12v8h14v-8M10 20v-5h4v5\"/>"}, {"num": "06", "name": "Digital Screens", "inner": "<rect x=\"2.5\" y=\"4\" width=\"19\" height=\"13\" rx=\"2\"/><path d=\"M8 21h8M12 17v4M7 9h5M7 12h8\"/>"}, {"num": "07", "name": "Kitchen & Production", "inner": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"12\" rx=\"2\"/><path d=\"M7 20h10M7 11l3-3 2.5 2.5L17 8\"/>"}, {"num": "08", "name": "Table Management", "inner": "<rect x=\"6\" y=\"7\" width=\"12\" height=\"10\" rx=\"2\"/><path d=\"M12 3v4M12 17v4M3 12h3M18 12h3\"/>"}, {"num": "09", "name": "Delivery & Dispatch", "inner": "<path d=\"M3 7h11v8H3zM14 10h4l3 3v2h-7v-5Z\"/><circle cx=\"7\" cy=\"18\" r=\"2\"/><circle cx=\"17\" cy=\"18\" r=\"2\"/>"}, {"num": "10", "name": "Menu Management", "inner": "<path d=\"M4 5.5A2.5 2.5 0 0 1 6.5 3H19v18H6.5A2.5 2.5 0 0 1 4 18.5v-13Z\"/><path d=\"M8 8h7M8 12h7M8 16h4\"/>"}, {"num": "11", "name": "Inventory Management", "inner": "<path d=\"M4 7.5L12 3l8 4.5v9L12 21l-8-4.5v-9Z\"/><path d=\"M4 7.5L12 12l8-4.5M12 12v9\"/>"}, {"num": "12", "name": "Procurement", "inner": "<path d=\"M6 6h14l-1.5 7.5H8L6 4H3\"/><circle cx=\"9.5\" cy=\"18\" r=\"1.5\"/><circle cx=\"17.5\" cy=\"18\" r=\"1.5\"/><path d=\"M12 9h4\"/>"}, {"num": "13", "name": "Recipe & Costing", "inner": "<path d=\"M5 4h14v16H5z\"/><path d=\"M8 8h8M8 12h4M15 12h1M8 16h4M15 16h1\"/>"}, {"num": "14", "name": "Warehouse & Central Kitchen", "inner": "<path d=\"M3 10l9-6 9 6v10H3V10Z\"/><path d=\"M7 20v-6h10v6M10 14v6M14 14v6\"/>"}, {"num": "15", "name": "HR & Employee Management", "inner": "<circle cx=\"9\" cy=\"8\" r=\"3\"/><path d=\"M3.5 19a5.5 5.5 0 0 1 11 0\"/><circle cx=\"17\" cy=\"9\" r=\"2.2\"/><path d=\"M16.5 19h4a3.5 3.5 0 0 0-3-3.5\"/>"}, {"num": "16", "name": "Attendance", "inner": "<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M12 7.5V12l3 2\"/><path d=\"M17.5 4.5l2 2\"/>"}, {"num": "17", "name": "Outlet Activity & Photo Reports", "inner": "<rect x=\"3\" y=\"6\" width=\"18\" height=\"14\" rx=\"2.5\"/><circle cx=\"12\" cy=\"13\" r=\"3.5\"/><path d=\"M8 6l1.5-2h5L16 6\"/>"}, {"num": "18", "name": "Workforce Scheduling & Shift", "inner": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M8 3v4M16 3v4M3 10h18M7 14h4M13 17h4\"/>"}, {"num": "19", "name": "Payroll & Compensation", "inner": "<rect x=\"3\" y=\"6\" width=\"18\" height=\"12\" rx=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"2.5\"/><path d=\"M6.5 10v4M17.5 10v4\"/>"}, {"num": "20", "name": "Employee Discipline & SP", "inner": "<path d=\"M12 3l8 3.5v5.5c0 4.5-3.4 8.2-8 9.5-4.6-1.3-8-5-8-9.5V6.5L12 3Z\"/><path d=\"M12 8.5v4.5M12 16h.01\"/>"}, {"num": "21", "name": "Finance & Accounting", "inner": "<path d=\"M4 20h16M5 17V9M9 17V6M15 17v-5M19 17V8\"/><path d=\"M5 10l4-3 6 4 4-3\"/>"}, {"num": "22", "name": "CRM & Loyalty", "inner": "<path d=\"M12 4l2.2 4.5 5 .7-3.6 3.5.8 5-4.4-2.3-4.4 2.3.8-5L4.8 9.2l5-.7L12 4Z\"/>"}, {"num": "23", "name": "Marketing & Campaign Management", "inner": "<path d=\"M4 11v2a2 2 0 0 0 2 2h2l6 4V5L8 9H6a2 2 0 0 0-2 2Z\"/><path d=\"M17.5 8.5a4.5 4.5 0 0 1 0 7\"/>"}, {"num": "24", "name": "Owner Portal", "inner": "<path d=\"M4 18V9l4 3 4-6 4 6 4-3v9H4Z\"/><path d=\"M4 20h16\"/>"}, {"num": "25", "name": "Investor Portal", "inner": "<rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"2.5\"/><path d=\"M8 15l3-3 2.5 2 3.5-4.5M14 9.5h3v3\"/>"}, {"num": "26", "name": "HQ Command Center", "inner": "<rect x=\"3\" y=\"4\" width=\"8\" height=\"7\" rx=\"1.5\"/><rect x=\"13\" y=\"4\" width=\"8\" height=\"7\" rx=\"1.5\"/><rect x=\"3\" y=\"13\" width=\"8\" height=\"7\" rx=\"1.5\"/><rect x=\"13\" y=\"13\" width=\"8\" height=\"7\" rx=\"1.5\"/>"}, {"num": "27", "name": "Franchise Management", "inner": "<circle cx=\"12\" cy=\"6\" r=\"2.5\"/><circle cx=\"6\" cy=\"18\" r=\"2.5\"/><circle cx=\"18\" cy=\"18\" r=\"2.5\"/><path d=\"M12 8.5V12M12 12l-5 4M12 12l5 4\"/>"}, {"num": "28", "name": "Customer Support & Live Chat", "inner": "<path d=\"M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 3V6Z\"/><path d=\"M8 9.5h8M8 13h5\"/>"}, {"num": "29", "name": "Internal Communication & Collaboration", "inner": "<path d=\"M4 5h11v8H7l-3 2.5V5Z\"/><path d=\"M10 15h6l4 3v-9h-3\"/>"}, {"num": "30", "name": "Enterprise Integration", "inner": "<path d=\"M9 7H6a4 4 0 0 0 0 8h3M15 7h3a4 4 0 0 1 0 8h-3M8 11h8\"/>"}, {"num": "31", "name": "Global / Multi-Country Management", "inner": "<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M3.8 9.5h16.4M3.8 14.5h16.4M12 3.5a12 12 0 0 1 0 17M12 3.5a12 12 0 0 0 0 17\"/>"}, {"num": "32", "name": "Security & Governance", "inner": "<path d=\"M12 3l7 3v5.5c0 4.6-3 8.3-7 9.5-4-1.2-7-4.9-7-9.5V6l7-3Z\"/><rect x=\"9.5\" y=\"10.5\" width=\"5\" height=\"4.5\" rx=\"1\"/><path d=\"M10.5 10.5V9a1.5 1.5 0 0 1 3 0v1.5\"/>"}, {"num": "33", "name": "KOJI AI Intelligence", "inner": "<path d=\"M12 3.5l1.8 4.2L18 9.5l-4.2 1.8L12 15.5l-1.8-4.2L6 9.5l4.2-1.8L12 3.5Z\"/><path d=\"M18.5 15.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1Z\"/>"}, {"num": "34", "name": "Platform Superadmin", "inner": "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 3v2.5M12 18.5V21M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M3 12h2.5M18.5 12H21M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8\"/>"}, {"num": "35", "name": "KOJI R&D \u2014 Product Development Studio", "inner": "<path d=\"M9 3h6M10 3v5.5L5.2 17.5A2 2 0 0 0 7 20.5h10a2 2 0 0 0 1.8-3L14 8.5V3\"/><path d=\"M7.5 14.5h9\"/>"}];
+const mg = document.getElementById('modules35Grid');
+MODULES.forEach(m => {
+  mg.innerHTML += `<div class="mod-card"><div class="mod-icon-well"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${m.inner}</svg></div><div style="min-width:0"><div class="mono" style="font-size:10px;color:var(--text-3)">6.${parseInt(m.num,10)}</div><div style="font-size:12px;font-weight:600;line-height:1.25">${m.name}</div></div></div>`;
+});
+
+function copyHex(hex) {
+  navigator.clipboard?.writeText(hex);
+  const t = document.getElementById('copy-toast');
+  t.textContent = 'Copied ' + hex;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 1600);
+}
+
+document.getElementById('themeToggle').addEventListener('click', () => {
+  const root = document.documentElement;
+  const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+  root.setAttribute('data-theme', next);
+  document.getElementById('themeToggle').textContent = next === 'dark' ? 'Switch to Light Mode' : 'Toggle Dark Mode';
+});
+</script>
+</body>
+</html>

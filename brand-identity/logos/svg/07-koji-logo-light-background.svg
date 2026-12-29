@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2240 820" fill="none" role="img" aria-label="KOJI Light Background Lockup">
+  <title>KOJI Light Background Lockup</title>
+  <desc>KOJI complete lockup on Pure White surface.</desc>
+  <rect x="0" y="0" width="2240" height="820" fill="#FFFFFF"/>
+  <g transform="translate(30, 30)">
+    <g fill="#E85B19" stroke="#E85B19" stroke-width="6" stroke-linejoin="round">
+  <path d="M48 179L191 39H289V94L116 272L289 441V499H191L48 361Z"/>
+  <path d="M275 221L451 39H598L414 235H275Z"/>
+  <path d="M275 310H414L594 499H451L275 324Z"/>
+    </g>
+    <g fill="#17181B" stroke="#17181B" stroke-width="6" stroke-linejoin="round">
+  <path d="M753 140H818V426H753Z"/>
+  <path d="M821 265L986 140H1083L821 338Z"/>
+  <path d="M872 321L911 285L1088 426H991L872 328Z"/>
+  <path fill-rule="evenodd" d="M1215 140H1460Q1517 140 1517 197V369Q1517 426 1460 426H1215Q1158 426 1158 369V197Q1158 140 1215 140ZM1247 195Q1222 195 1222 220V347Q1222 372 1247 372H1428Q1453 372 1453 347V220Q1453 195 1428 195Z"/>
+  <path d="M1823 140H1887V360Q1887 426 1821 426H1582L1612 373H1795Q1823 373 1823 345Z"/>
+  <path d="M1998 178H2064V426H1998Z"/>
+    </g>
+    <g fill="#E85B19" stroke="#E85B19" stroke-width="4" stroke-linejoin="round"><path d="M2036 135L2086 81H2130L2079 135Z"/>
+    </g>
+  </g>
+  <text x="1120" y="618" text-anchor="middle" font-family="'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="56" font-weight="600" letter-spacing="10.5" fill="#E85B19">F&amp;B &amp; HOSPITALITY OPERATING SYSTEM</text>
+  <rect x="1084" y="662" width="72" height="7" rx="3.5" fill="#E85B19"/>
+  <text x="1120" y="738" text-anchor="middle" font-family="'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="40" font-weight="500" letter-spacing="8.5" fill="#64676D">ONE PLATFORM. EVERY OPERATION. COMPLETE BUSINESS CONTROL.</text>
+</svg>
