@@ -148,21 +148,21 @@ export const NotificationSettingsPanel: React.FC<NotificationSettingsPanelProps>
 
   if (loading) {
     return (
-      <div className="bg-white border border-[#14261C]/12 rounded-xl p-5 text-xs text-[#14261C]/60">
+      <div className="bg-white border border-[#181B1D]/12 rounded-xl p-5 text-xs text-[#181B1D]/60">
         Memuat registry &amp; template notifikasi...
       </div>
     );
   }
 
   return (
-    <div className="bg-white border border-[#14261C]/12 rounded-xl p-4 sm:p-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#14261C]/10 pb-3">
+    <div className="bg-white border border-[#181B1D]/12 rounded-xl p-4 sm:p-5 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#181B1D]/10 pb-3">
         <div>
-          <h3 className="font-bold text-sm m-0 text-[#14261C] flex items-center gap-2">
-            <Bell className="w-4 h-4 text-[#EA580C]" />
+          <h3 className="font-bold text-sm m-0 text-[#181B1D] flex items-center gap-2">
+            <Bell className="w-4 h-4 text-[#E85B19]" />
             Notifikasi &amp; Template Real-Time
           </h3>
-          <p className="text-[11px] text-[#14261C]/60 m-0 mt-0.5">
+          <p className="text-[11px] text-[#181B1D]/60 m-0 mt-0.5">
             Atur judul, isi, variabel dinamis, suara alert, dan channel per event. Variabel:{' '}
             <span className="font-mono">{'{{orderCode}} {{table}} {{eta}} {{points}} {{customerName}} {{message}}'}</span>
           </p>
@@ -175,7 +175,7 @@ export const NotificationSettingsPanel: React.FC<NotificationSettingsPanelProps>
             className={`px-3 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
               muted
                 ? 'bg-neutral-100 text-neutral-600 border-neutral-300'
-                : 'bg-[#F7F6F2] text-[#14261C] border-[#14261C]/20'
+                : 'bg-[#F7F6F2] text-[#181B1D] border-[#181B1D]/20'
             }`}
           >
             {muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
@@ -184,7 +184,7 @@ export const NotificationSettingsPanel: React.FC<NotificationSettingsPanelProps>
           <button
             type="button"
             onClick={() => void requestPushPermission()}
-            className="px-3 py-1.5 rounded-lg border border-[#14261C]/15 bg-white hover:bg-[#F7F6F2] text-[#14261C] text-xs font-semibold cursor-pointer"
+            className="px-3 py-1.5 rounded-lg border border-[#181B1D]/15 bg-white hover:bg-[#F7F6F2] text-[#181B1D] text-xs font-semibold cursor-pointer"
           >
             Izin Push Browser
           </button>
@@ -193,7 +193,7 @@ export const NotificationSettingsPanel: React.FC<NotificationSettingsPanelProps>
               type="button"
               disabled={saving}
               onClick={() => void handleSave()}
-              className="px-3.5 py-1.5 rounded-lg bg-[#14261C] hover:bg-[#1E3A2B] text-[#F7F6F2] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="px-3.5 py-1.5 rounded-lg bg-[#181B1D] hover:bg-[#1E3A2B] text-[#F7F6F2] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <Save className="w-3.5 h-3.5" />
               {saving ? 'Menyimpan...' : 'Simpan Semua'}
@@ -214,15 +214,15 @@ export const NotificationSettingsPanel: React.FC<NotificationSettingsPanelProps>
                 onClick={() => setSelectedKey(tpl.eventKey)}
                 className={`w-full text-left px-3 py-2.5 rounded-xl border transition-colors flex items-center justify-between gap-2 cursor-pointer ${
                   active
-                    ? 'bg-[#14261C] text-[#F7F6F2] border-[#14261C]'
-                    : 'bg-[#F7F6F2]/60 hover:bg-[#F7F6F2] text-[#14261C] border-[#14261C]/10'
+                    ? 'bg-[#181B1D] text-[#F7F6F2] border-[#181B1D]'
+                    : 'bg-[#F7F6F2]/60 hover:bg-[#F7F6F2] text-[#181B1D] border-[#181B1D]/10'
                 }`}
               >
                 <div className="min-w-0">
                   <div className="text-xs font-bold truncate">{tpl.label}</div>
                   <div
                     className={`text-[11px] font-mono truncate ${
-                      active ? 'text-[#F7F6F2]/65' : 'text-[#14261C]/55'
+                      active ? 'text-[#F7F6F2]/65' : 'text-[#181B1D]/55'
                     }`}
                   >
                     {tpl.eventKey}
@@ -232,7 +232,7 @@ export const NotificationSettingsPanel: React.FC<NotificationSettingsPanelProps>
                   className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
                     tpl.enabled
                       ? active
-                        ? 'bg-[#EA580C] text-white'
+                        ? 'bg-[#E85B19] text-white'
                         : 'bg-emerald-100 text-emerald-700'
                       : 'bg-neutral-200 text-neutral-500'
                   }`}
@@ -247,9 +247,9 @@ export const NotificationSettingsPanel: React.FC<NotificationSettingsPanelProps>
 
         {/* Editor */}
         {current && (
-          <div className="lg:col-span-8 rounded-xl border border-[#14261C]/12 bg-[#F7F6F2]/50 p-4 space-y-4 text-xs">
+          <div className="lg:col-span-8 rounded-xl border border-[#181B1D]/12 bg-[#F7F6F2]/50 p-4 space-y-4 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="inline-flex items-center gap-2 font-bold text-[#14261C] cursor-pointer">
+              <label className="inline-flex items-center gap-2 font-bold text-[#181B1D] cursor-pointer">
                 <input
                   type="checkbox"
                   disabled={!canEdit}
@@ -257,7 +257,7 @@ export const NotificationSettingsPanel: React.FC<NotificationSettingsPanelProps>
                   onChange={(e) =>
                     updateTemplate(current.eventKey, { enabled: e.target.checked })
                   }
-                  className="w-4 h-4 accent-[#EA580C]"
+                  className="w-4 h-4 accent-[#E85B19]"
                 />
                 Aktifkan Event: {current.label}
               </label>
@@ -266,7 +266,7 @@ export const NotificationSettingsPanel: React.FC<NotificationSettingsPanelProps>
                 type="button"
                 disabled={testingKey === current.eventKey}
                 onClick={() => void handleTest(current)}
-                className="px-3 py-1.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="px-3 py-1.5 rounded-lg bg-[#E85B19] hover:bg-[#C2410C] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <Send className="w-3.5 h-3.5" />
                 {testingKey === current.eventKey ? 'Mengirim...' : 'Test Kirim'}
@@ -275,7 +275,7 @@ export const NotificationSettingsPanel: React.FC<NotificationSettingsPanelProps>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1 sm:col-span-2">
-                <label className="block text-[11px] font-semibold text-[#14261C]/75">
+                <label className="block text-[11px] font-semibold text-[#181B1D]/75">
                   Template Judul
                 </label>
                 <input
@@ -285,12 +285,12 @@ export const NotificationSettingsPanel: React.FC<NotificationSettingsPanelProps>
                   onChange={(e) =>
                     updateTemplate(current.eventKey, { titleTemplate: e.target.value })
                   }
-                  className="w-full px-3 py-2 rounded-lg bg-white border border-[#14261C]/15 text-xs text-[#14261C] focus:outline-none focus:border-[#14261C]"
+                  className="w-full px-3 py-2 rounded-lg bg-white border border-[#181B1D]/15 text-xs text-[#181B1D] focus:outline-none focus:border-[#181B1D]"
                 />
               </div>
 
               <div className="space-y-1 sm:col-span-2">
-                <label className="block text-[11px] font-semibold text-[#14261C]/75">
+                <label className="block text-[11px] font-semibold text-[#181B1D]/75">
                   Template Isi Pesan
                 </label>
                 <textarea
@@ -300,12 +300,12 @@ export const NotificationSettingsPanel: React.FC<NotificationSettingsPanelProps>
                   onChange={(e) =>
                     updateTemplate(current.eventKey, { bodyTemplate: e.target.value })
                   }
-                  className="w-full px-3 py-2 rounded-lg bg-white border border-[#14261C]/15 text-xs text-[#14261C] focus:outline-none focus:border-[#14261C]"
+                  className="w-full px-3 py-2 rounded-lg bg-white border border-[#181B1D]/15 text-xs text-[#181B1D] focus:outline-none focus:border-[#181B1D]"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="block text-[11px] font-semibold text-[#14261C]/75">
+                <label className="block text-[11px] font-semibold text-[#181B1D]/75">
                   Suara Alert
                 </label>
                 <div className="flex gap-1.5">
@@ -317,7 +317,7 @@ export const NotificationSettingsPanel: React.FC<NotificationSettingsPanelProps>
                         soundPreset: e.target.value as SoundPreset,
                       })
                     }
-                    className="flex-1 px-3 py-2 rounded-lg bg-white border border-[#14261C]/15 text-xs text-[#14261C]"
+                    className="flex-1 px-3 py-2 rounded-lg bg-white border border-[#181B1D]/15 text-xs text-[#181B1D]"
                   >
                     {SOUND_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -328,7 +328,7 @@ export const NotificationSettingsPanel: React.FC<NotificationSettingsPanelProps>
                   <button
                     type="button"
                     onClick={() => playNotificationSound(current.soundPreset, current.volume)}
-                    className="px-2.5 rounded-lg border border-[#14261C]/15 bg-white hover:bg-[#14261C] hover:text-white text-[11px] font-semibold cursor-pointer"
+                    className="px-2.5 rounded-lg border border-[#181B1D]/15 bg-white hover:bg-[#181B1D] hover:text-white text-[11px] font-semibold cursor-pointer"
                     title="Dengarkan suara"
                   >
                     Play
@@ -337,7 +337,7 @@ export const NotificationSettingsPanel: React.FC<NotificationSettingsPanelProps>
               </div>
 
               <div className="space-y-1">
-                <label className="block text-[11px] font-semibold text-[#14261C]/75">
+                <label className="block text-[11px] font-semibold text-[#181B1D]/75">
                   Volume ({current.volume}%) · Prioritas
                 </label>
                 <div className="flex items-center gap-2">
@@ -350,7 +350,7 @@ export const NotificationSettingsPanel: React.FC<NotificationSettingsPanelProps>
                     onChange={(e) =>
                       updateTemplate(current.eventKey, { volume: Number(e.target.value) })
                     }
-                    className="flex-1 accent-[#14261C]"
+                    className="flex-1 accent-[#181B1D]"
                   />
                   <select
                     disabled={!canEdit}
@@ -360,7 +360,7 @@ export const NotificationSettingsPanel: React.FC<NotificationSettingsPanelProps>
                         priority: e.target.value as NotificationPriority,
                       })
                     }
-                    className="px-2 py-1.5 rounded-lg bg-white border border-[#14261C]/15 text-xs text-[#14261C]"
+                    className="px-2 py-1.5 rounded-lg bg-white border border-[#181B1D]/15 text-xs text-[#181B1D]"
                   >
                     {PRIORITY_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -372,8 +372,8 @@ export const NotificationSettingsPanel: React.FC<NotificationSettingsPanelProps>
               </div>
             </div>
 
-            <div className="space-y-1.5 pt-1 border-t border-[#14261C]/10">
-              <div className="text-[11px] font-semibold text-[#14261C]/75">Channel Pengiriman</div>
+            <div className="space-y-1.5 pt-1 border-t border-[#181B1D]/10">
+              <div className="text-[11px] font-semibold text-[#181B1D]/75">Channel Pengiriman</div>
               <div className="flex flex-wrap gap-3">
                 {(
                   [
@@ -389,7 +389,7 @@ export const NotificationSettingsPanel: React.FC<NotificationSettingsPanelProps>
                       disabled={!canEdit}
                       checked={current.channels[key]}
                       onChange={(e) => updateChannel(current.eventKey, key, e.target.checked)}
-                      className="accent-[#14261C]"
+                      className="accent-[#181B1D]"
                     />
                     <span>{label}</span>
                   </label>

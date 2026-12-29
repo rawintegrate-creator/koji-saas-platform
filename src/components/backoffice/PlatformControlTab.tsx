@@ -134,10 +134,18 @@ export function PlatformControlTab({
             <Database className="w-3.5 h-3.5" /> Storage Mode
           </div>
           <div className="mt-1.5 text-sm font-bold text-neutral-900">
-            {health?.storageMode === 'postgres-configured' ? 'PostgreSQL' : 'Local JSON Fallback'}
+            {health?.storageMode === 'postgres-connected'
+              ? 'PostgreSQL (Connected)'
+              : health?.storageMode === 'postgres-error-fallback'
+              ? 'PostgreSQL Error (Fallback)'
+              : 'Local JSON Fallback'}
           </div>
           <div className="text-[11px] text-neutral-500 mt-0.5">
-            {health?.storageMode === 'postgres-configured' ? 'DATABASE_URL active' : 'Set DATABASE_URL for Postgres'}
+            {health?.storageMode === 'postgres-connected'
+              ? 'DATABASE_URL active & migrated'
+              : health?.storageMode === 'postgres-error-fallback'
+              ? 'Check DATABASE_URL connectivity'
+              : 'Set DATABASE_URL for Postgres'}
           </div>
         </div>
         <div className="bg-white border border-neutral-200 rounded-xl p-4">

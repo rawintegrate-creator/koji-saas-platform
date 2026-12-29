@@ -59,7 +59,7 @@ export const StoreReadinessModal: React.FC<StoreReadinessModalProps> = ({
               <ClipboardCheck className="w-5 h-5" />
             </span>
             <div>
-              <h2 className="text-base font-bold text-[#14261C] m-0">
+              <h2 className="text-base font-bold text-[#181B1D] m-0">
                 {isOpening ? 'Checklist Buka Toko' : 'Checklist Tutup Toko'}
               </h2>
               <p className="text-xs text-neutral-600 m-0 mt-0.5">
@@ -96,7 +96,7 @@ export const StoreReadinessModal: React.FC<StoreReadinessModalProps> = ({
           <div className="w-full h-2 rounded-full bg-neutral-200 overflow-hidden">
             <div
               className={`h-full transition-all duration-300 ${
-                allReady ? 'bg-emerald-600' : 'bg-[#EA580C]'
+                allReady ? 'bg-emerald-600' : 'bg-[#E85B19]'
               }`}
               style={{
                 width: `${checks.length ? Math.round((doneCount / checks.length) * 100) : 0}%`,
@@ -121,7 +121,7 @@ export const StoreReadinessModal: React.FC<StoreReadinessModalProps> = ({
                     <AlertTriangle className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
                   )}
                   <div className="min-w-0">
-                    <div className="text-xs font-bold text-[#14261C]">{item.label}</div>
+                    <div className="text-xs font-bold text-[#181B1D]">{item.label}</div>
                     <div className="text-[11px] text-neutral-600 mt-0.5">{item.detail}</div>
                   </div>
                 </div>
@@ -132,7 +132,7 @@ export const StoreReadinessModal: React.FC<StoreReadinessModalProps> = ({
                       onClose();
                       item.onAction?.();
                     }}
-                    className="px-2.5 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-100 text-[11px] font-semibold text-[#14261C] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-100 text-[11px] font-semibold text-[#181B1D] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <span>{item.actionLabel}</span>
                     <ArrowRight className="w-3 h-3" />
@@ -155,7 +155,7 @@ export const StoreReadinessModal: React.FC<StoreReadinessModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[40px] px-4 rounded-xl border border-neutral-300 bg-white hover:bg-neutral-100 text-xs font-semibold text-[#14261C] cursor-pointer"
+            className="min-h-[40px] px-4 rounded-xl border border-neutral-300 bg-white hover:bg-neutral-100 text-xs font-semibold text-[#181B1D] cursor-pointer"
           >
             Batal
           </button>
@@ -166,7 +166,7 @@ export const StoreReadinessModal: React.FC<StoreReadinessModalProps> = ({
             className={`min-h-[40px] px-4 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
               isOpening
                 ? 'bg-emerald-700 hover:bg-emerald-800 text-white'
-                : 'bg-[#14261C] hover:bg-[#233D2B] text-[#F7F6F2]'
+                : 'bg-[#181B1D] hover:bg-[#233D2B] text-[#F7F6F2]'
             }`}
           >
             <Store className="w-3.5 h-3.5" />

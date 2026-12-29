@@ -182,5 +182,69 @@ export function registerPlatformRoutes(
     }
   });
 
+  // Dynamic Navigation & Form Builder routes
+  app.get('/api/platform/builders/navigation', async (req: Request, res: Response) => {
+    const caller = await resolveAuthenticatedCaller(req);
+    if (!caller) {
+      res.status(401).json({ error: 'Staff authentication required.' });
+      return;
+    }
+    const tenantId = String(req.query.tenantId || 'tenant-koji-space');
+    res.json({ items: await store.getNavigationConfig(tenantId) });
+  });
+
+  app.put('/api/platform/builders/navigation', async (req: Request, res: Response) => {
+    if (!verifyCsrfForCookieMutation(req)) {
+      res.status(403).json({ error: 'Invalid CSRF token.' });
+      return;
+    }
+    const caller = await resolveAuthenticatedCaller(req);
+    if (!caller || (caller.role !== 'owner' && caller.role !== 'manager')) {
+      res.status(403).json({ error: 'Owner or Manager role required.' });
+      return;
+    }
+    try {
+      const items = await store.saveNavigationConfig({
+        tenantId: String(req.body?.tenantId || 'tenant-koji-space'),
+        items: Array.isArray(req.body?.items) ? req.body.items : [],
+        actorUserId: caller.email,
+        actorRole: caller.role,
+      });
+      res.json({ items });
+    } catch (err) {
+      const code = (err as { statusCode?: number }).statusCode || 500;
+      res.status(code).json({ error: (err as Error).message });
+    }
+  });
+
+  app.get('/api/platform/builders/forms', async (req: Request, res: Response) => {
+    const caller = await resolveAuthenticatedCaller(req);
+    if (!caller) {
+      res.status(401).json({ error: 'Staff authentication required.' });
+      return;
+    }
+    const tenantId = String(req.query.tenantId || 'tenant-koji-space');
+    res.json({ fields: await store.getFormSchema(tenantId) });
+  });
+
+  app.put('/api/platform/builders/forms', async (req: Request, res: Response) => {
+    if (!verifyCsrfForCookieMutation(req)) {
+      res.status(403).json({ error: 'Invalid CSRF token.' });
+      return;
+    }
+    const caller = await resolveAuthenticatedCaller(req);
+    if (!caller || (caller.role !== 'owner' && caller.role !== 'manager')) {
+      res.status(403).json({ error: 'Owner or Manager role required.' });
+      return;
+    }
+    const fields = await store.saveFormSchema({
+      tenantId: String(req.body?.tenantId || 'tenant-koji-space'),
+      fields: Array.isArray(req.body?.fields) ? req.body.fields : [],
+      actorUserId: caller.email,
+      actorRole: caller.role,
+    });
+    res.json({ fields });
+  });
+
   return store;
 }

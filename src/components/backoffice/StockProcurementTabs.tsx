@@ -127,12 +127,12 @@ export function DailyStockCheckTab({
     <div className="space-y-5">
       <form onSubmit={handleSubmit} className="bg-white border border-neutral-200 rounded-2xl p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="font-bold text-sm text-[#14261C] inline-flex items-center gap-2">
-            <Scale className="w-4 h-4 text-[#EA580C]" /> Penimbangan Stok Harian (Timbangan + Foto Bukti)
+          <div className="font-bold text-sm text-[#181B1D] inline-flex items-center gap-2">
+            <Scale className="w-4 h-4 text-[#E85B19]" /> Penimbangan Stok Harian (Timbangan + Foto Bukti)
           </div>
           <div className="flex gap-2">
-            <button type="button" onClick={() => setSession('opening')} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${session === 'opening' ? 'bg-[#14261C] text-[#F7F6F2] border-[#14261C]' : 'bg-neutral-50 border-neutral-200'}`}>Opening</button>
-            <button type="button" onClick={() => setSession('closing')} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${session === 'closing' ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-neutral-50 border-neutral-200'}`}>Closing</button>
+            <button type="button" onClick={() => setSession('opening')} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${session === 'opening' ? 'bg-[#181B1D] text-[#F7F6F2] border-[#181B1D]' : 'bg-neutral-50 border-neutral-200'}`}>Opening</button>
+            <button type="button" onClick={() => setSession('closing')} className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${session === 'closing' ? 'bg-[#E85B19] text-white border-[#E85B19]' : 'bg-neutral-50 border-neutral-200'}`}>Closing</button>
           </div>
         </div>
         {highVarianceCount > 0 && (
@@ -161,7 +161,7 @@ export function DailyStockCheckTab({
                 const isFlagged = hasVal && Math.abs(variancePct) > 5;
                 return (
                   <tr key={w.id} className={isFlagged ? 'bg-amber-50/40' : ''}>
-                    <td className="px-3 py-2 font-semibold text-[#14261C]">{w.name}</td>
+                    <td className="px-3 py-2 font-semibold text-[#181B1D]">{w.name}</td>
                     <td className="px-3 py-2 text-right font-mono tabular-nums text-neutral-500">{w.currentStock} {w.unit}</td>
                     <td className="px-3 py-2">
                       <input type="number" step="any" min="0" value={d.weight} onChange={(e) => setDrafts((p) => ({ ...p, [w.id]: { ...d, weight: e.target.value } }))} placeholder={w.unit} className="w-24 px-2 py-1.5 rounded border border-neutral-200 text-xs font-mono tabular-nums" />
@@ -195,14 +195,14 @@ export function DailyStockCheckTab({
         </div>
         <div className="flex flex-wrap gap-3 items-center justify-between">
           <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Catatan penimbangan (opsional)" className="flex-1 min-w-[200px] px-3 py-2 rounded-lg border border-neutral-200 text-xs" />
-          <button type="submit" disabled={busy} className="px-5 py-2.5 rounded-xl bg-[#14261C] text-[#F7F6F2] text-xs font-bold cursor-pointer disabled:opacity-50">
+          <button type="submit" disabled={busy} className="px-5 py-2.5 rounded-xl bg-[#181B1D] text-[#F7F6F2] text-xs font-bold cursor-pointer disabled:opacity-50">
             Simpan Hasil Penimbangan
           </button>
         </div>
       </form>
 
       <div className="bg-white border border-neutral-200 rounded-2xl overflow-hidden">
-        <div className="px-4 py-3 border-b border-neutral-200 font-bold text-sm text-[#14261C]">Riwayat Penimbangan ({checks.length})</div>
+        <div className="px-4 py-3 border-b border-neutral-200 font-bold text-sm text-[#181B1D]">Riwayat Penimbangan ({checks.length})</div>
         {checks.length === 0 ? (
           <div className="p-8 text-center text-xs text-neutral-500">Belum ada penimbangan stok harian.</div>
         ) : (
@@ -210,7 +210,7 @@ export function DailyStockCheckTab({
             {checks.slice(0, 20).map((c) => (
               <div key={c.id} className="p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div>
-                  <div className="font-bold text-[#14261C]">{c.dateKey} · <span className="uppercase">{c.session}</span> · {c.staffName}</div>
+                  <div className="font-bold text-[#181B1D]">{c.dateKey} · <span className="uppercase">{c.session}</span> · {c.staffName}</div>
                   <div className="text-neutral-500">{c.items.length} bahan · {formatKojiDateTime(c.createdAt)}</div>
                 </div>
                 <span className={`px-2 py-0.5 rounded border text-[11px] font-semibold uppercase ${c.status === 'audited' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>{c.status}</span>
@@ -295,8 +295,8 @@ export function ManagementAuditTab({
       <form onSubmit={handleSubmitAudit} className="bg-white border border-neutral-200 rounded-2xl p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <div className="font-bold text-sm text-[#14261C] inline-flex items-center gap-2">
-              <EyeOff className="w-4 h-4 text-[#EA580C]" /> Blind Recheck Manajemen
+            <div className="font-bold text-sm text-[#181B1D] inline-flex items-center gap-2">
+              <EyeOff className="w-4 h-4 text-[#E85B19]" /> Blind Recheck Manajemen
             </div>
             <p className="text-xs text-neutral-500 m-0 mt-0.5">
               Input hasil hitung fisik independen tanpa melihat angka laporan tim. Selisih dihitung otomatis setelah dikirim.
@@ -314,7 +314,7 @@ export function ManagementAuditTab({
           {warehouseItems.slice(0, 12).map((w) => (
             <div key={w.id} className="border border-neutral-200 rounded-xl p-2.5 flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <div className="font-semibold text-xs truncate text-[#14261C]">{w.name}</div>
+                <div className="font-semibold text-xs truncate text-[#181B1D]">{w.name}</div>
                 <div className="text-[11px] text-neutral-400">Blind input ({w.unit})</div>
               </div>
               <input type="number" step="any" min="0" value={blindQty[w.id] || ''} onChange={(e) => setBlindQty((p) => ({ ...p, [w.id]: e.target.value }))} placeholder="0" className="w-20 px-2 py-1 rounded border border-neutral-300 text-xs font-mono text-right" />
@@ -323,14 +323,14 @@ export function ManagementAuditTab({
         </div>
         <div className="flex flex-wrap gap-3">
           <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Catatan audit..." className="flex-1 px-3 py-2 rounded-lg border border-neutral-200 text-xs" />
-          <button type="submit" disabled={busy} className="px-5 py-2.5 rounded-xl bg-[#14261C] text-[#F7F6F2] text-xs font-bold cursor-pointer disabled:opacity-50">
+          <button type="submit" disabled={busy} className="px-5 py-2.5 rounded-xl bg-[#181B1D] text-[#F7F6F2] text-xs font-bold cursor-pointer disabled:opacity-50">
             Submit Blind Recheck &amp; Hitung Selisih
           </button>
         </div>
       </form>
 
       <div className="bg-white border border-neutral-200 rounded-2xl overflow-hidden">
-        <div className="px-4 py-3 border-b border-neutral-200 font-bold text-sm text-[#14261C]">Hasil Perbandingan &amp; Approval Koreksi ({audits.length})</div>
+        <div className="px-4 py-3 border-b border-neutral-200 font-bold text-sm text-[#181B1D]">Hasil Perbandingan &amp; Approval Koreksi ({audits.length})</div>
         {audits.length === 0 ? (
           <div className="p-8 text-center text-xs text-neutral-500">Belum ada hasil audit manajemen.</div>
         ) : (
@@ -339,7 +339,7 @@ export function ManagementAuditTab({
               <div key={a.id} className="p-4 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <div className="font-bold text-xs text-[#14261C]">{a.dateKey} · {a.auditorName} · Selisih: <span className="font-mono text-[#EA580C]">{formatIDR(a.totalVarianceCost)}</span></div>
+                    <div className="font-bold text-xs text-[#181B1D]">{a.dateKey} · {a.auditorName} · Selisih: <span className="font-mono text-[#E85B19]">{formatIDR(a.totalVarianceCost)}</span></div>
                     <div className="text-[11px] text-neutral-500">{formatKojiDateTime(a.createdAt)}</div>
                   </div>
                   <div className="flex items-center gap-2">
@@ -453,20 +453,20 @@ export function CentralWarehouseTab({
     <div className="space-y-5">
       {isWarehouseManager && (
         <form onSubmit={handleSaveItem} className="bg-white border border-neutral-200 rounded-2xl p-5 space-y-3">
-          <div className="font-bold text-sm text-[#14261C] inline-flex items-center gap-2"><Warehouse className="w-4 h-4 text-[#EA580C]" /> Tambah / Update Stok Gudang Pusat</div>
+          <div className="font-bold text-sm text-[#181B1D] inline-flex items-center gap-2"><Warehouse className="w-4 h-4 text-[#E85B19]" /> Tambah / Update Stok Gudang Pusat</div>
           <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
             <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Nama bahan" className="col-span-2 px-3 py-2 rounded-lg border border-neutral-200 text-xs" />
             <input value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="Satuan" className="px-3 py-2 rounded-lg border border-neutral-200 text-xs" />
             <input type="number" min="0" value={stock} onChange={(e) => setStock(e.target.value)} placeholder="Stok" className="px-3 py-2 rounded-lg border border-neutral-200 text-xs" />
             <input type="number" min="0" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} placeholder="Harga/unit" className="px-3 py-2 rounded-lg border border-neutral-200 text-xs" />
-            <button type="submit" className="px-4 py-2 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-bold cursor-pointer"><Plus className="w-3.5 h-3.5 inline" /> Simpan</button>
+            <button type="submit" className="px-4 py-2 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-xs font-bold cursor-pointer"><Plus className="w-3.5 h-3.5 inline" /> Simpan</button>
           </div>
         </form>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <div className="bg-white border border-neutral-200 rounded-2xl overflow-hidden">
-          <div className="px-4 py-3 border-b border-neutral-200 font-bold text-sm text-[#14261C]">Persediaan Pusat ({items.length})</div>
+          <div className="px-4 py-3 border-b border-neutral-200 font-bold text-sm text-[#181B1D]">Persediaan Pusat ({items.length})</div>
           {items.length === 0 ? <div className="p-8 text-center text-xs text-neutral-500">Belum ada stok di gudang pusat.</div> : (
             <div className="divide-y divide-neutral-200">
               {items.map((i) => (
@@ -484,18 +484,18 @@ export function CentralWarehouseTab({
 
         <div className="space-y-4">
           <form onSubmit={handleRequestTransfer} className="bg-white border border-neutral-200 rounded-2xl p-4 space-y-2.5">
-            <div className="font-bold text-xs text-[#14261C] inline-flex items-center gap-1.5"><Truck className="w-4 h-4 text-[#EA580C]" /> Permintaan Distribusi Outlet</div>
+            <div className="font-bold text-xs text-[#181B1D] inline-flex items-center gap-1.5"><Truck className="w-4 h-4 text-[#E85B19]" /> Permintaan Distribusi Outlet</div>
             <div className="flex gap-2">
               <select value={reqItemId} onChange={(e) => setReqItemId(e.target.value)} className="flex-1 px-2.5 py-2 rounded-lg border border-neutral-200 text-xs">
                 {items.map((i) => <option key={i.id} value={i.id}>{i.name} ({i.stock} {i.unit})</option>)}
               </select>
               <input type="number" min="1" value={reqQty} onChange={(e) => setReqQty(e.target.value)} className="w-20 px-2 py-2 rounded-lg border border-neutral-200 text-xs font-mono" />
-              <button type="submit" className="px-3 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-bold cursor-pointer">Minta</button>
+              <button type="submit" className="px-3 py-2 rounded-lg bg-[#E85B19] text-white text-xs font-bold cursor-pointer">Minta</button>
             </div>
           </form>
 
           <div className="bg-white border border-neutral-200 rounded-2xl overflow-hidden">
-            <div className="px-4 py-3 border-b border-neutral-200 font-bold text-sm text-[#14261C]">Transfer &amp; Penerimaan ({transfers.length})</div>
+            <div className="px-4 py-3 border-b border-neutral-200 font-bold text-sm text-[#181B1D]">Transfer &amp; Penerimaan ({transfers.length})</div>
             {transfers.length === 0 ? <div className="p-8 text-center text-xs text-neutral-500">Belum ada permintaan transfer.</div> : (
               <div className="divide-y divide-neutral-200">
                 {transfers.map((t) => (
@@ -507,7 +507,7 @@ export function CentralWarehouseTab({
                     <div className="text-neutral-600">{t.items.map((it) => `${it.itemName} (${it.requestedQty} ${it.unit})`).join(', ')}</div>
                     <div className="flex gap-1.5">
                       {t.status === 'requested' && isWarehouseManager && <button type="button" onClick={() => handleAdvance(t.id, 'approved')} className="px-2.5 py-1 rounded bg-sky-700 text-white text-[11px] font-semibold cursor-pointer">Approve</button>}
-                      {t.status === 'approved' && isWarehouseManager && <button type="button" onClick={() => handleAdvance(t.id, 'shipped')} className="px-2.5 py-1 rounded bg-[#EA580C] text-white text-[11px] font-semibold cursor-pointer">Kirim</button>}
+                      {t.status === 'approved' && isWarehouseManager && <button type="button" onClick={() => handleAdvance(t.id, 'shipped')} className="px-2.5 py-1 rounded bg-[#E85B19] text-white text-[11px] font-semibold cursor-pointer">Kirim</button>}
                       {t.status === 'shipped' && <button type="button" onClick={() => handleAdvance(t.id, 'received')} className="px-2.5 py-1 rounded bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1"><PackageCheck className="w-3 h-3" /> Terima</button>}
                     </div>
                   </div>
@@ -560,7 +560,7 @@ export function SuppliersTab({
         <select value={paymentTerms} onChange={(e) => setPaymentTerms(e.target.value)} className="px-2.5 py-2 rounded-lg border border-neutral-200 text-xs">
           <option>COD</option><option>NET 7</option><option>NET 14</option><option>NET 30</option>
         </select>
-        <button type="submit" className="px-4 py-2 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-bold cursor-pointer">Tambah Supplier</button>
+        <button type="submit" className="px-4 py-2 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-xs font-bold cursor-pointer">Tambah Supplier</button>
       </form>
       <div className="bg-white border border-neutral-200 rounded-2xl overflow-hidden">
         <div className="px-4 py-3 border-b border-neutral-200 font-bold text-sm">Database Supplier ({suppliers.length})</div>
@@ -569,7 +569,7 @@ export function SuppliersTab({
             {suppliers.map((s) => (
               <div key={s.id} className="p-4 flex justify-between items-center text-xs">
                 <div>
-                  <div className="font-bold text-[#14261C]">{s.name}</div>
+                  <div className="font-bold text-[#181B1D]">{s.name}</div>
                   <div className="text-neutral-500">{s.contactName} · {s.phone || '—'}</div>
                 </div>
                 <span className="px-2 py-0.5 rounded bg-neutral-100 border border-neutral-200 font-mono text-[11px]">{s.paymentTerms}</span>
@@ -642,7 +642,7 @@ export function PurchaseOrderTab({
   return (
     <div className="space-y-5">
       <form onSubmit={handleCreate} className="bg-white border border-neutral-200 rounded-2xl p-5 space-y-3">
-        <div className="font-bold text-sm text-[#14261C] inline-flex items-center gap-2"><ShoppingCart className="w-4 h-4 text-[#EA580C]" /> Permintaan Pembelian / Purchase Order</div>
+        <div className="font-bold text-sm text-[#181B1D] inline-flex items-center gap-2"><ShoppingCart className="w-4 h-4 text-[#E85B19]" /> Permintaan Pembelian / Purchase Order</div>
         <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
           <input list="po-sup-list" value={supplierName} onChange={(e) => setSupplierName(e.target.value)} placeholder="Supplier" className="px-3 py-2 rounded-lg border border-neutral-200 text-xs" />
           <datalist id="po-sup-list">{suppliers.map((s) => <option key={s.id} value={s.name} />)}</datalist>
@@ -650,20 +650,20 @@ export function PurchaseOrderTab({
           <input value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="Satuan" className="px-3 py-2 rounded-lg border border-neutral-200 text-xs" />
           <input type="number" min="1" value={qty} onChange={(e) => setQty(e.target.value)} placeholder="Qty" className="px-3 py-2 rounded-lg border border-neutral-200 text-xs font-mono" />
           <input type="number" min="0" value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} placeholder="Harga/unit" className="px-3 py-2 rounded-lg border border-neutral-200 text-xs font-mono" />
-          <button type="submit" className="px-4 py-2 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-bold cursor-pointer">Buat PO</button>
+          <button type="submit" className="px-4 py-2 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-xs font-bold cursor-pointer">Buat PO</button>
         </div>
       </form>
 
       <div className="bg-white border border-neutral-200 rounded-2xl overflow-hidden">
-        <div className="px-4 py-3 border-b border-neutral-200 font-bold text-sm text-[#14261C] inline-flex items-center gap-2">
-          <ClipboardList className="w-4 h-4 text-[#EA580C]" /> Alur Purchase Order ({pos.length}) · Total {formatIDR(totalPO)}
+        <div className="px-4 py-3 border-b border-neutral-200 font-bold text-sm text-[#181B1D] inline-flex items-center gap-2">
+          <ClipboardList className="w-4 h-4 text-[#E85B19]" /> Alur Purchase Order ({pos.length}) · Total {formatIDR(totalPO)}
         </div>
         {pos.length === 0 ? <div className="p-8 text-center text-xs text-neutral-500">Belum ada Purchase Order.</div> : (
           <div className="divide-y divide-neutral-200">
             {pos.map((p) => (
               <div key={p.id} className="p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div>
-                  <div className="font-mono font-bold text-[#14261C]">{p.poNumber} · {p.supplierName} · {formatIDR(p.totalAmount)}</div>
+                  <div className="font-mono font-bold text-[#181B1D]">{p.poNumber} · {p.supplierName} · {formatIDR(p.totalAmount)}</div>
                   <div className="text-neutral-600">{p.items.map((i) => `${i.itemName} ${i.qty} ${i.unit}`).join(', ')}</div>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -674,12 +674,12 @@ export function PurchaseOrderTab({
                       const ok = printPurchaseOrderSheet(p, 'Koji Space');
                       onToast(ok ? `PO ${p.poNumber} siap dicetak.` : 'Gagal membuka pratinjau cetak.');
                     }}
-                    className="px-2.5 py-1 rounded border border-neutral-300 bg-white hover:bg-neutral-50 text-[11px] font-semibold text-[#14261C] inline-flex items-center gap-1 cursor-pointer"
+                    className="px-2.5 py-1 rounded border border-neutral-300 bg-white hover:bg-neutral-50 text-[11px] font-semibold text-[#181B1D] inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Printer className="w-3 h-3" /> Cetak PO
                   </button>
                   {p.status === 'requested' && isManagerOrOwner && <button type="button" onClick={() => advance(p.id, { status: 'approved' }, 'PO disetujui.')} className="px-2.5 py-1 rounded bg-sky-700 text-white text-[11px] font-semibold cursor-pointer">Approve</button>}
-                  {p.status === 'approved' && <button type="button" onClick={() => advance(p.id, { status: 'ordered' }, 'PO dikirim ke supplier.')} className="px-2.5 py-1 rounded bg-[#14261C] text-white text-[11px] font-semibold cursor-pointer">Kirim Order</button>}
+                  {p.status === 'approved' && <button type="button" onClick={() => advance(p.id, { status: 'ordered' }, 'PO dikirim ke supplier.')} className="px-2.5 py-1 rounded bg-[#181B1D] text-white text-[11px] font-semibold cursor-pointer">Kirim Order</button>}
                   {p.status === 'ordered' && <button type="button" onClick={() => advance(p.id, { status: 'received' }, 'Barang diterima & masuk gudang.')} className="px-2.5 py-1 rounded bg-amber-600 text-white text-[11px] font-semibold cursor-pointer">Terima Barang</button>}
                   {p.status === 'received' && <button type="button" onClick={() => advance(p.id, { status: 'invoiced', invoiceNumber: `INV-${p.poNumber}`, invoiceAmount: p.totalAmount }, 'Invoice diverifikasi.')} className="px-2.5 py-1 rounded bg-violet-700 text-white text-[11px] font-semibold cursor-pointer">Verif Invoice</button>}
                   {p.status === 'invoiced' && canFinance && <button type="button" onClick={() => advance(p.id, { status: 'paid' }, 'PO dibayar & tercatat ke Cashbook!')} className="px-2.5 py-1 rounded bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1"><CheckCircle2 className="w-3 h-3" /> Bayar</button>}

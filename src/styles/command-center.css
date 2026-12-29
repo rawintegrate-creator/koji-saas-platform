@@ -4,18 +4,18 @@
    forest #14261C, cream #F7F6F2, white cards, orange #EA580C.
    ========================================================= */
 .cc-root {
-  --cc-green: var(--koji-primary, #14261c);
-  --cc-cream: #f7f6f2;
-  --cc-card: #ffffff;
-  --cc-orange: var(--koji-accent, #ea580c);
-  --cc-orange-deep: #c2410c;
-  --cc-line: rgba(20, 38, 28, 0.1);
-  --cc-line-soft: rgba(20, 38, 28, 0.06);
-  --cc-text: #14261c;
-  --cc-muted: rgba(20, 38, 28, 0.62);
-  --cc-muted-soft: rgba(20, 38, 28, 0.42);
+  --cc-green: #181B1D;
+  --cc-cream: #F5F6F8;
+  --cc-card: #FFFFFF;
+  --cc-orange: #E85B19;
+  --cc-orange-deep: #CE480F;
+  --cc-line: #E3E5E8;
+  --cc-line-soft: #EDF0F4;
+  --cc-text: #17181B;
+  --cc-muted: #64676D;
+  --cc-muted-soft: #858992;
   --cc-radius: 14px;
-  --cc-shadow: 0 1px 2px rgba(20, 38, 28, 0.04);
+  --cc-shadow: 0 1px 2px rgba(24, 27, 29, 0.04);
   color: var(--cc-text);
 }
 

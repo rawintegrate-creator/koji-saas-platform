@@ -514,24 +514,24 @@ export function CommandPalette({
         type="button"
         aria-label="Tutup pencarian"
         onClick={onClose}
-        className="fixed inset-0 bg-[#14261C]/45 backdrop-blur-[2px] border-0 p-0 cursor-default"
+        className="fixed inset-0 bg-[#181B1D]/45 backdrop-blur-[2px] border-0 p-0 cursor-default"
       />
-      <div className="relative w-full max-w-xl bg-white border border-[#14261C]/12 rounded-2xl shadow-2xl overflow-hidden text-[#14261C]">
-        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[#14261C]/10">
-          <Search className="w-4 h-4 text-[#14261C]/50 shrink-0" />
+      <div className="relative w-full max-w-xl bg-white border border-[#181B1D]/12 rounded-2xl shadow-2xl overflow-hidden text-[#181B1D]">
+        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[#181B1D]/10">
+          <Search className="w-4 h-4 text-[#181B1D]/50 shrink-0" />
           <input
             ref={inputRef}
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Cari menu, order, meja, member, atau lompat ke halaman..."
-            className="flex-1 bg-transparent text-sm text-[#14261C] placeholder:text-[#14261C]/45 focus:outline-none"
+            className="flex-1 bg-transparent text-sm text-[#181B1D] placeholder:text-[#181B1D]/45 focus:outline-none"
           />
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup"
-            className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-[#14261C]/60 hover:bg-[#F7F6F2] cursor-pointer"
+            className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-[#181B1D]/60 hover:bg-[#F7F6F2] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -539,13 +539,13 @@ export function CommandPalette({
 
         <div className="max-h-[58vh] overflow-y-auto p-2 space-y-2">
           {results.length === 0 ? (
-            <div className="py-10 text-center text-sm text-[#14261C]/55">
+            <div className="py-10 text-center text-sm text-[#181B1D]/55">
               Tidak ditemukan hasil untuk “{query}”.
             </div>
           ) : (
             Array.from(grouped.entries()).map(([groupName, rows]) => (
               <div key={groupName} className="space-y-0.5">
-                <div className="px-3 py-1 text-xs font-semibold text-[#14261C]/50">
+                <div className="px-3 py-1 text-xs font-semibold text-[#181B1D]/50">
                   {groupName}
                 </div>
                 {rows.map(({ item, idx }) => {
@@ -561,15 +561,15 @@ export function CommandPalette({
                       }}
                       className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-colors cursor-pointer ${
                         selected
-                          ? 'bg-[#14261C] text-[#F7F6F2]'
-                          : 'text-[#14261C] hover:bg-[#F7F6F2]'
+                          ? 'bg-[#181B1D] text-[#F7F6F2]'
+                          : 'text-[#181B1D] hover:bg-[#F7F6F2]'
                       }`}
                     >
                       <span
                         className={`w-8 h-8 rounded-lg inline-flex items-center justify-center shrink-0 ${
                           selected
                             ? 'bg-white/12 text-[#F7F6F2]'
-                            : 'bg-[#F7F6F2] text-[#14261C]/75'
+                            : 'bg-[#F7F6F2] text-[#181B1D]/75'
                         }`}
                       >
                         {item.icon}
@@ -579,7 +579,7 @@ export function CommandPalette({
                         {item.hint && (
                           <span
                             className={`block text-xs truncate ${
-                              selected ? 'text-[#F7F6F2]/70' : 'text-[#14261C]/55'
+                              selected ? 'text-[#F7F6F2]/70' : 'text-[#181B1D]/55'
                             }`}
                           >
                             {item.hint}
@@ -588,7 +588,7 @@ export function CommandPalette({
                       </span>
                       <ArrowRight
                         className={`w-4 h-4 shrink-0 ${
-                          selected ? 'text-[#EA580C]' : 'text-[#14261C]/25'
+                          selected ? 'text-[#E85B19]' : 'text-[#181B1D]/25'
                         }`}
                       />
                     </button>
@@ -599,7 +599,7 @@ export function CommandPalette({
           )}
         </div>
 
-        <div className="px-4 py-2.5 bg-[#F7F6F2] border-t border-[#14261C]/8 flex items-center justify-between text-xs text-[#14261C]/60">
+        <div className="px-4 py-2.5 bg-[#F7F6F2] border-t border-[#181B1D]/8 flex items-center justify-between text-xs text-[#181B1D]/60">
           <span>Gunakan ↑ ↓ untuk memilih, Enter untuk membuka</span>
           <span className="font-mono tabular-nums">Esc tutup</span>
         </div>

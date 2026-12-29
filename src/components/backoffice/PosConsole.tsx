@@ -880,9 +880,9 @@ export function PosConsole({
     <div className="space-y-4 pb-24">
       {/* 1. NON-BLOCKING WEB-TO-POS QUEUE STRIP (keeps menu grid above the fold) */}
       {webQueuePending.length > 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#14261C] text-[#F7F6F2] border border-[#14261C]">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#181B1D] text-[#F7F6F2] border border-[#181B1D]">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-8 h-8 rounded-lg bg-[#EA580C] text-white inline-flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 rounded-lg bg-[#E85B19] text-white inline-flex items-center justify-center shrink-0">
               <ArrowDownToLine className="w-4 h-4" />
             </span>
             <div className="min-w-0">
@@ -901,16 +901,16 @@ export function PosConsole({
           <button
             type="button"
             onClick={() => setWebQueueOpen(true)}
-            className="min-h-[40px] px-4 py-2 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+            className="min-h-[40px] px-4 py-2 rounded-lg bg-[#E85B19] hover:bg-[#C2410C] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
           >
             <ArrowDownToLine className="w-3.5 h-3.5" />
             <span>Tinjau &amp; Tarik ({webQueuePending.length})</span>
           </button>
         </div>
       ) : (
-        <div className="flex items-center justify-between gap-2 px-4 py-2 rounded-xl bg-white border border-[#14261C]/10 text-xs text-[#14261C]/70">
+        <div className="flex items-center justify-between gap-2 px-4 py-2 rounded-xl bg-white border border-[#181B1D]/10 text-xs text-[#181B1D]/70">
           <span>Antrean order web / QR meja bersih — siap melayani kasir langsung.</span>
-          <span className="font-mono text-xs text-[#14261C]/50 hidden sm:inline">F2 cari menu · F8 bayar</span>
+          <span className="font-mono text-xs text-[#181B1D]/50 hidden sm:inline">F2 cari menu · F8 bayar</span>
         </div>
       )}
 
@@ -921,10 +921,10 @@ export function PosConsole({
             type="button"
             aria-label="Tutup antrean"
             onClick={() => setWebQueueOpen(false)}
-            className="fixed inset-0 bg-[#14261C]/40 backdrop-blur-[2px] border-0 p-0 cursor-default"
+            className="fixed inset-0 bg-[#181B1D]/40 backdrop-blur-[2px] border-0 p-0 cursor-default"
           />
-          <div className="relative w-full max-w-lg bg-[#F7F6F2] h-full border-l border-[#14261C]/15 shadow-2xl flex flex-col">
-            <div className="px-5 py-4 bg-[#14261C] text-[#F7F6F2] flex items-center justify-between gap-3">
+          <div className="relative w-full max-w-lg bg-[#F7F6F2] h-full border-l border-[#181B1D]/15 shadow-2xl flex flex-col">
+            <div className="px-5 py-4 bg-[#181B1D] text-[#F7F6F2] flex items-center justify-between gap-3">
               <div>
                 <h2 className="font-bold text-base m-0 leading-tight">
                   Order Web / QR Masuk ({webQueuePending.length})
@@ -952,24 +952,24 @@ export function PosConsole({
                   const isChatOpen = openChatOrderId === ord.id;
                   const isBusy = busyOrderId === ord.id;
                   return (
-                    <div key={ord.id} className="p-4 rounded-xl bg-white border border-[#14261C]/12 space-y-3">
+                    <div key={ord.id} className="p-4 rounded-xl bg-white border border-[#181B1D]/12 space-y-3">
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-mono font-bold text-sm text-[#14261C]">
+                          <span className="font-mono font-bold text-sm text-[#181B1D]">
                             {ord.orderNumber}
                           </span>
-                          <span className="font-mono font-bold text-sm tabular-nums text-[#14261C]">
+                          <span className="font-mono font-bold text-sm tabular-nums text-[#181B1D]">
                             {formatIDR(ord.total)}
                           </span>
                         </div>
-                        <div className="text-xs text-[#14261C]/65 flex flex-wrap items-center gap-1.5">
+                        <div className="text-xs text-[#181B1D]/65 flex flex-wrap items-center gap-1.5">
                           <span className="font-semibold text-[#C2410C]">{ord.orderChannel} · {ord.tableOrAddress}</span>
                           <span>·</span>
                           <span>{ord.paymentMethod} ({ord.paymentStatus === 'paid' ? 'Lunas' : ord.paymentStatus === 'pending_verification' ? 'Verifikasi Kasir' : 'Menunggu QRIS'})</span>
                           <span>·</span>
                           <span className="font-mono">{formatKojiDateTime(ord.createdAt)}</span>
                         </div>
-                        <div className="text-sm font-semibold text-[#14261C] pt-1">
+                        <div className="text-sm font-semibold text-[#181B1D] pt-1">
                           {ord.customerName}
                           {ord.customerPhone ? ` · ${ord.customerPhone}` : ''}
                         </div>
@@ -989,7 +989,7 @@ export function PosConsole({
                           onClick={() => setOpenChatOrderId(isChatOpen ? null : ord.id)}
                           className="min-h-[40px] px-3 py-2 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                         >
-                          <MessageCircle className="w-3.5 h-3.5 text-[#EA580C]" />
+                          <MessageCircle className="w-3.5 h-3.5 text-[#E85B19]" />
                           {isChatOpen ? 'Tutup Chat' : 'Chat'}
                         </button>
                         {ord.paymentStatus !== 'paid' && (
@@ -1007,9 +1007,9 @@ export function PosConsole({
                           type="button"
                           disabled={isBusy}
                           onClick={() => handlePullToPos(ord, false)}
-                          className="flex-1 min-h-[40px] px-3.5 py-2 rounded-lg bg-[#14261C] hover:bg-[#233D2B] text-[#F7F6F2] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          className="flex-1 min-h-[40px] px-3.5 py-2 rounded-lg bg-[#181B1D] hover:bg-[#233D2B] text-[#F7F6F2] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                         >
-                          <Coffee className="w-3.5 h-3.5 text-[#EA580C]" />
+                          <Coffee className="w-3.5 h-3.5 text-[#E85B19]" />
                           {ord.paymentStatus === 'paid' ? 'Tarik & Racik' : 'Tarik & Konfirmasi'}
                         </button>
                       </div>
@@ -1036,10 +1036,10 @@ export function PosConsole({
 
       {/* 2. INTERACTIVE POS REGISTER (FULL-WIDTH DENSE CATALOG + SLIDE-OVER TICKET DRAWER) */}
       <div className="space-y-4">
-        <div className="bg-white border border-[#14261C]/10 rounded-2xl p-4 space-y-4">
+        <div className="bg-white border border-[#181B1D]/10 rounded-2xl p-4 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="font-bold text-base m-0 text-[#14261C]">Pilih Menu</h3>
+              <h3 className="font-bold text-base m-0 text-[#181B1D]">Pilih Menu</h3>
               <p className="text-xs text-neutral-500 m-0">
                 Order otomatis memotong stok menu &amp; bahan baku resep.
               </p>
@@ -1052,7 +1052,7 @@ export function PosConsole({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Cari menu (F2)..."
-                className="w-full min-h-[40px] pl-9 pr-3 py-2 rounded-lg border border-neutral-200 text-xs focus:outline-none focus:border-[#14261C]"
+                className="w-full min-h-[40px] pl-9 pr-3 py-2 rounded-lg border border-neutral-200 text-xs focus:outline-none focus:border-[#181B1D]"
               />
             </div>
           </div>
@@ -1063,7 +1063,7 @@ export function PosConsole({
               onClick={() => setCatFilter('all')}
               className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer ${
                 catFilter === 'all'
-                  ? 'bg-[#14261C] text-[#F7F6F2]'
+                  ? 'bg-[#181B1D] text-[#F7F6F2]'
                   : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
               }`}
             >
@@ -1076,7 +1076,7 @@ export function PosConsole({
                 onClick={() => setCatFilter(c)}
                 className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer ${
                   catFilter === c
-                    ? 'bg-[#14261C] text-[#F7F6F2]'
+                    ? 'bg-[#181B1D] text-[#F7F6F2]'
                     : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
                 }`}
               >
@@ -1088,9 +1088,9 @@ export function PosConsole({
           {/* Daypart Combos Quick-Add Strip */}
           {activeDaypartChoices.length > 0 && (
             <div className="rounded-xl bg-[#F7F6F2] border border-neutral-200 p-3 space-y-2">
-              <div className="flex items-center justify-between text-[11px] font-bold text-[#14261C]">
+              <div className="flex items-center justify-between text-[11px] font-bold text-[#181B1D]">
                 <span className="inline-flex items-center gap-1.5">
-                  <Tag className="w-3.5 h-3.5 text-[#EA580C]" />
+                  <Tag className="w-3.5 h-3.5 text-[#E85B19]" />
                   Daypart Combos (Habit Pass Boost)
                 </span>
                 <span className="font-mono text-[11px] text-neutral-500">
@@ -1105,12 +1105,12 @@ export function PosConsole({
                     onClick={() => handleAddPosDaypartBundle(bundle)}
                     className={`text-left rounded-lg border p-2.5 cursor-pointer transition-colors ${
                       isActiveWindow
-                        ? 'bg-white border-[#EA580C]/60 hover:border-[#EA580C]'
+                        ? 'bg-white border-[#E85B19]/60 hover:border-[#E85B19]'
                         : 'bg-neutral-100/70 border-neutral-200 opacity-75 hover:opacity-100'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1">
-                      <span className="text-[11px] font-bold text-[#14261C] truncate">
+                      <span className="text-[11px] font-bold text-[#181B1D] truncate">
                         {bundle.name}
                       </span>
                       <span
@@ -1163,8 +1163,8 @@ export function PosConsole({
                     soldOut
                       ? 'border-neutral-200 opacity-60 cursor-not-allowed'
                       : inCart
-                      ? 'border-[#EA580C] ring-2 ring-[#EA580C]/30 cursor-pointer'
-                      : 'border-[#14261C]/12 hover:border-[#14261C]/45 cursor-pointer'
+                      ? 'border-[#E85B19] ring-2 ring-[#E85B19]/30 cursor-pointer'
+                      : 'border-[#181B1D]/12 hover:border-[#181B1D]/45 cursor-pointer'
                   }`}
                 >
                   {/* Full-bleed square product image */}
@@ -1179,7 +1179,7 @@ export function PosConsole({
                   {/* Sold-out scrim */}
                   {soldOut && (
                     <div className="absolute inset-0 bg-[#0D1912]/55 flex items-center justify-center z-10 pointer-events-none">
-                      <span className="px-2.5 py-1 rounded bg-white text-[#14261C] text-[11px] font-extrabold uppercase tracking-wider">
+                      <span className="px-2.5 py-1 rounded bg-white text-[#181B1D] text-[11px] font-extrabold uppercase tracking-wider">
                         Habis
                       </span>
                     </div>
@@ -1188,7 +1188,7 @@ export function PosConsole({
                   {/* Top-left Qty badge OR Stock pill */}
                   <div className="absolute top-2 left-2 z-20 flex items-center gap-1 pointer-events-none">
                     {inCart ? (
-                      <span className="px-2 py-0.5 rounded-full bg-[#EA580C] text-white font-mono text-[11px] font-bold shadow-sm tabular-nums">
+                      <span className="px-2 py-0.5 rounded-full bg-[#E85B19] text-white font-mono text-[11px] font-bold shadow-sm tabular-nums">
                         ×{inCart.qty}
                       </span>
                     ) : (
@@ -1207,7 +1207,7 @@ export function PosConsole({
                       e.stopPropagation();
                       setDetailProduct(p);
                     }}
-                    className="absolute top-2 right-2 z-20 px-2 py-1 rounded-full bg-white/90 hover:bg-white text-[#14261C] text-[11px] font-bold inline-flex items-center gap-1 shadow-sm cursor-pointer border-0 transition-colors"
+                    className="absolute top-2 right-2 z-20 px-2 py-1 rounded-full bg-white/90 hover:bg-white text-[#181B1D] text-[11px] font-bold inline-flex items-center gap-1 shadow-sm cursor-pointer border-0 transition-colors"
                   >
                     <Info className="w-3.5 h-3.5" />
                     <span className="hidden sm:inline">Detail</span>
@@ -1254,10 +1254,10 @@ export function PosConsole({
             ref={posFormRef}
             id="pos-ticket-panel"
             onSubmit={handleSubmitPos}
-            className="relative z-10 w-full max-w-lg h-full bg-white shadow-2xl border-l border-[#14261C]/15 flex flex-col overflow-hidden"
+            className="relative z-10 w-full max-w-lg h-full bg-white shadow-2xl border-l border-[#181B1D]/15 flex flex-col overflow-hidden"
           >
             {/* Drawer Header */}
-            <div className="px-4 sm:px-5 py-3.5 bg-[#14261C] text-[#F7F6F2] flex items-center justify-between gap-3 shrink-0">
+            <div className="px-4 sm:px-5 py-3.5 bg-[#181B1D] text-[#F7F6F2] flex items-center justify-between gap-3 shrink-0">
               <div className="flex items-center gap-2 min-w-0">
                 <ShoppingBag className="w-4 h-4 text-[#FDBA74] shrink-0" />
                 <div className="min-w-0">
@@ -1410,8 +1410,8 @@ export function PosConsole({
           {/* Signed Member QR Verifier (Replaces arbitrary cashier dropdown) */}
           <div className="rounded-xl border border-neutral-200 bg-[#F7F6F2] p-3 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold text-[#14261C] inline-flex items-center gap-1.5">
-                <QrCode className="w-3.5 h-3.5 text-[#EA580C]" />
+              <span className="text-[11px] font-bold text-[#181B1D] inline-flex items-center gap-1.5">
+                <QrCode className="w-3.5 h-3.5 text-[#E85B19]" />
                 Scan Member QR Koji People (KP1|...)
               </span>
               {verifiedMember && (
@@ -1438,7 +1438,7 @@ export function PosConsole({
                   <button
                     type="button"
                     onClick={handleVerifyMemberQr}
-                    className="px-3 py-2 rounded-lg bg-[#14261C] text-[#F7F6F2] text-[11px] font-bold whitespace-nowrap cursor-pointer"
+                    className="px-3 py-2 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-[11px] font-bold whitespace-nowrap cursor-pointer"
                   >
                     Verifikasi QR
                   </button>
@@ -1544,14 +1544,14 @@ export function PosConsole({
                     onClick={() => setPaymentMethod(pm)}
                     className={`py-2 px-2 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
                       (isPartnerChannel ? 'Partner App' : paymentMethod) === pm
-                        ? 'bg-[#14261C] text-[#F7F6F2] border-[#14261C]'
+                        ? 'bg-[#181B1D] text-[#F7F6F2] border-[#181B1D]'
                         : 'bg-neutral-50 text-neutral-700 border-neutral-200'
                     }`}
                   >
                     {pm === 'Tunai' ? (
-                      <Banknote className="w-3.5 h-3.5 text-[#EA580C]" />
+                      <Banknote className="w-3.5 h-3.5 text-[#E85B19]" />
                     ) : pm === 'QRIS' ? (
-                      <QrCode className="w-3.5 h-3.5 text-[#EA580C]" />
+                      <QrCode className="w-3.5 h-3.5 text-[#E85B19]" />
                     ) : (
                       <CreditCard className="w-3.5 h-3.5" />
                     )}
@@ -1643,13 +1643,13 @@ export function PosConsole({
           )}
 
           {/* Summary Box */}
-          <div className="rounded-xl bg-[#14261C] text-[#F7F6F2] p-4 space-y-1.5 text-xs">
+          <div className="rounded-xl bg-[#181B1D] text-[#F7F6F2] p-4 space-y-1.5 text-xs">
             <div className="flex justify-between opacity-75">
               <span>Subtotal ({posCart.reduce((s, i) => s + i.qty, 0)} item)</span>
               <span className="font-mono">{formatIDR(subtotal)}</span>
             </div>
             {activeBundleDiscount > 0 && (
-              <div className="flex justify-between text-[#EA580C]">
+              <div className="flex justify-between text-[#E85B19]">
                 <span>Daypart Combo ({activeBundleId})</span>
                 <span className="font-mono">-{formatIDR(activeBundleDiscount)}</span>
               </div>
@@ -1661,7 +1661,7 @@ export function PosConsole({
               </div>
             )}
             {manualDiscount > 0 && (
-              <div className="flex justify-between text-[#EA580C]">
+              <div className="flex justify-between text-[#E85B19]">
                 <span>Diskon Manual POS</span>
                 <span className="font-mono">-{formatIDR(manualDiscount)}</span>
               </div>
@@ -1683,18 +1683,18 @@ export function PosConsole({
           </div>
 
             </div>
-            <div className="px-4 sm:px-5 py-3 bg-[#F7F6F2] border-t border-[#14261C]/12 shrink-0 flex items-center gap-2">
+            <div className="px-4 sm:px-5 py-3 bg-[#F7F6F2] border-t border-[#181B1D]/12 shrink-0 flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setTicketDrawerOpen(false)}
-                className="px-3.5 py-3 rounded-xl border border-[#14261C]/20 bg-white hover:bg-neutral-50 text-[#14261C] text-xs font-bold cursor-pointer shrink-0"
+                className="px-3.5 py-3 rounded-xl border border-[#181B1D]/20 bg-white hover:bg-neutral-50 text-[#181B1D] text-xs font-bold cursor-pointer shrink-0"
               >
                 + Menu
               </button>
               <button
                 type="submit"
                 disabled={posCart.length === 0 || submitting || isCashShort || hasGuardrailBlock}
-                className="flex-1 py-3 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-sm cursor-pointer disabled:opacity-45"
+                className="flex-1 py-3 rounded-xl bg-[#E85B19] hover:bg-[#C2410C] text-white font-bold text-sm cursor-pointer disabled:opacity-45"
               >
                 {submitting
                   ? 'Memproses Transaksi...'
@@ -1709,8 +1709,8 @@ export function PosConsole({
       {activeBarOrders.length > 0 && (
         <div className="bg-white border border-neutral-200 rounded-2xl p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="font-bold text-sm m-0 flex items-center gap-2 text-[#14261C]">
-              <Sparkles className="w-4 h-4 text-[#EA580C]" />
+            <h3 className="font-bold text-sm m-0 flex items-center gap-2 text-[#181B1D]">
+              <Sparkles className="w-4 h-4 text-[#E85B19]" />
               Antrean Sedang Diracik &amp; Siap Saji ({activeBarOrders.length})
             </h3>
             <span className="text-[11px] text-neutral-500">
@@ -1732,7 +1732,7 @@ export function PosConsole({
                         {ord.orderChannel} · {ord.tableOrAddress}
                       </span>
                     </div>
-                    <span className="text-[11px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-[#14261C] text-[#F7F6F2]">
+                    <span className="text-[11px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-[#181B1D] text-[#F7F6F2]">
                       {ord.status}
                     </span>
                   </div>
@@ -1743,7 +1743,7 @@ export function PosConsole({
                     <button
                       type="button"
                       onClick={() => handlePrintKitchen(ord, 'all')}
-                      className="min-h-[36px] px-2.5 py-1.5 rounded-lg border border-[#EA580C]/40 bg-orange-50 text-[#C2410C] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      className="min-h-[36px] px-2.5 py-1.5 rounded-lg border border-[#E85B19]/40 bg-orange-50 text-[#C2410C] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                     >
                       <Printer className="w-3 h-3" /> Tiket
                     </button>
@@ -1759,7 +1759,7 @@ export function PosConsole({
                       onClick={() => setOpenChatOrderId(isChatOpen ? null : ord.id)}
                       className="px-2.5 py-1.5 rounded-lg border border-neutral-300 bg-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                     >
-                      <MessageCircle className="w-3 h-3 text-[#EA580C]" />
+                      <MessageCircle className="w-3 h-3 text-[#E85B19]" />
                       {isChatOpen ? 'Tutup Chat' : 'Chat'}
                     </button>
                     {!ord.memberId && (
@@ -1792,7 +1792,7 @@ export function PosConsole({
                         type="button"
                         disabled={busyOrderId === ord.id}
                         onClick={() => handleAdvanceStatus(ord, 'ready')}
-                        className="px-3 py-1.5 rounded-lg bg-[#EA580C] text-white text-[11px] font-bold cursor-pointer ml-auto"
+                        className="px-3 py-1.5 rounded-lg bg-[#E85B19] text-white text-[11px] font-bold cursor-pointer ml-auto"
                       >
                         Tandai Ready
                       </button>
@@ -1831,7 +1831,7 @@ export function PosConsole({
         <div className="bg-white border border-neutral-200 rounded-2xl p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="font-bold text-sm m-0 text-[#14261C]">
+              <h3 className="font-bold text-sm m-0 text-[#181B1D]">
                 Transaksi Selesai / Lunas Terbaru (Controlled Exception &amp; Refund/Void)
               </h3>
               <p className="text-[11px] text-neutral-500 m-0">
@@ -1844,7 +1844,7 @@ export function PosConsole({
               <div key={ord.id} className="py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div className="min-w-[200px]">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold text-[#14261C]">{ord.orderNumber}</span>
+                    <span className="font-mono font-bold text-[#181B1D]">{ord.orderNumber}</span>
                     <span className="text-neutral-500">{ord.customerName}</span>
                     <span className="px-2 py-0.5 rounded bg-neutral-100 font-mono text-[11px]">
                       {ord.orderChannel}
@@ -1867,7 +1867,7 @@ export function PosConsole({
                   <button
                     type="button"
                     onClick={() => handlePrintKitchen(ord, 'all')}
-                    className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#EA580C]/40 bg-orange-50 text-[#C2410C] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#E85B19]/40 bg-orange-50 text-[#C2410C] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Printer className="w-3 h-3" /> Tiket
                   </button>
@@ -1916,7 +1916,7 @@ export function PosConsole({
           <div className="bg-white rounded-2xl border border-neutral-200 w-full max-w-sm overflow-hidden shadow-2xl">
             <div className="no-print px-4 py-3 bg-[#F7F6F2] border-b border-neutral-200 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-xs text-[#14261C]">Preview Struk Thermal</span>
+                <span className="font-bold text-xs text-[#181B1D]">Preview Struk Thermal</span>
                 <div className="flex items-center gap-1.5">
                   <div className="inline-flex rounded-lg border border-neutral-300 bg-white p-0.5 text-[11px] font-mono">
                     {(['58mm', '80mm'] as ThermalPaperWidth[]).map((w) => (
@@ -1925,7 +1925,7 @@ export function PosConsole({
                         type="button"
                         onClick={() => handleSelectPaperWidth(w)}
                         className={`px-2 py-1 rounded-md cursor-pointer font-semibold ${
-                          paperWidth === w ? 'bg-[#14261C] text-[#F7F6F2]' : 'text-neutral-600'
+                          paperWidth === w ? 'bg-[#181B1D] text-[#F7F6F2]' : 'text-neutral-600'
                         }`}
                       >
                         {w}
@@ -1946,31 +1946,31 @@ export function PosConsole({
                 <button
                   type="button"
                   onClick={() => void handleCopyWhatsAppReceipt(receiptOrder)}
-                  className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-100 text-[#14261C] text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer"
+                  className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-100 text-[#181B1D] text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <Copy className="w-3.5 h-3.5" /> {waCopied ? 'Tersalin' : 'Salin WA'}
                 </button>
                 <button
                   type="button"
                   onClick={() => handlePrintKitchen(receiptOrder, 'all')}
-                  className="min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+                  className="min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#E85B19] hover:bg-[#C2410C] text-white text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" /> Tiket
                 </button>
                 <button
                   type="button"
                   onClick={() => handlePrintReceipt(receiptOrder)}
-                  className="min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#14261C] hover:bg-[#233D2B] text-[#F7F6F2] text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+                  className="min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#181B1D] hover:bg-[#233D2B] text-[#F7F6F2] text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" /> Struk
                 </button>
               </div>
             </div>
 
-            <div id="koji-print-root" className="p-6 font-mono text-xs text-[#14261C] space-y-3">
+            <div id="koji-print-root" className="p-6 font-mono text-xs text-[#181B1D] space-y-3">
               <div className="text-center space-y-1 border-b border-dashed border-neutral-400 pb-3">
                 <div className="flex justify-center">
-                  <KojiLogoMark className="w-8 h-8" colors={['#14261C', '#EA580C', '#14261C', '#FFB27A']} />
+                  <KojiLogoMark className="w-8 h-8" colors={['#181B1D', '#E85B19', '#181B1D', '#FFB27A']} />
                 </div>
                 <div className="font-bold text-sm tracking-wider uppercase">{storeConfig.storeName}</div>
                 <div className="text-[11px] opacity-75">{storeConfig.address}</div>
@@ -2061,7 +2061,7 @@ export function PosConsole({
           >
             <div className="flex items-center justify-between border-b border-neutral-200 pb-3">
               <div>
-                <h3 className="font-bold text-sm m-0 text-[#14261C]">
+                <h3 className="font-bold text-sm m-0 text-[#181B1D]">
                   Ajukan Controlled Exception · {exceptionOrder.orderNumber}
                 </h3>
                 <p className="text-[11px] text-neutral-500 m-0">
@@ -2139,7 +2139,7 @@ export function PosConsole({
               <button
                 type="submit"
                 disabled={exceptionBusy}
-                className="px-4 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-lg bg-[#E85B19] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
               >
                 {exceptionBusy ? 'Mengirim...' : 'Kirim ke Antrean Approval'}
               </button>
@@ -2202,7 +2202,7 @@ export function PosConsole({
                 type="checkbox"
                 checked={refundRestoreStock}
                 onChange={(e) => setRefundRestoreStock(e.target.checked)}
-                className="w-4 h-4 accent-[#14261C]"
+                className="w-4 h-4 accent-[#181B1D]"
               />
               Kembalikan stok produk &amp; bahan baku gudang
             </label>
@@ -2248,7 +2248,7 @@ export function PosConsole({
             onClick={() => setDetailProduct(null)}
           >
             <div
-              className="w-full max-w-lg rounded-2xl bg-white border border-[#14261C]/15 overflow-hidden shadow-2xl max-h-[90vh] flex flex-col"
+              className="w-full max-w-lg rounded-2xl bg-white border border-[#181B1D]/15 overflow-hidden shadow-2xl max-h-[90vh] flex flex-col"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="relative h-56 sm:h-64 bg-[#0D1912] shrink-0">
@@ -2262,7 +2262,7 @@ export function PosConsole({
                   type="button"
                   onClick={() => setDetailProduct(null)}
                   aria-label="Tutup detail produk"
-                  className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/90 hover:bg-white text-[#14261C] flex items-center justify-center cursor-pointer border-0"
+                  className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/90 hover:bg-white text-[#181B1D] flex items-center justify-center cursor-pointer border-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -2274,16 +2274,16 @@ export function PosConsole({
                 </div>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 text-xs text-[#14261C]">
+              <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 text-xs text-[#181B1D]">
                 <div className="grid grid-cols-3 gap-2">
-                  <div className="rounded-xl bg-[#F7F6F2] border border-[#14261C]/10 p-2.5">
-                    <div className="text-[11px] text-[#14261C]/60">Harga Jual</div>
+                  <div className="rounded-xl bg-[#F7F6F2] border border-[#181B1D]/10 p-2.5">
+                    <div className="text-[11px] text-[#181B1D]/60">Harga Jual</div>
                     <div className="font-mono font-bold text-sm tabular-nums mt-0.5">
                       {formatIDR(detailProduct.price)}
                     </div>
                   </div>
-                  <div className="rounded-xl bg-[#F7F6F2] border border-[#14261C]/10 p-2.5">
-                    <div className="text-[11px] text-[#14261C]/60">HPP Resep</div>
+                  <div className="rounded-xl bg-[#F7F6F2] border border-[#181B1D]/10 p-2.5">
+                    <div className="text-[11px] text-[#181B1D]/60">HPP Resep</div>
                     <div className="font-mono font-bold text-sm tabular-nums mt-0.5">
                       {estHpp > 0 ? formatIDR(estHpp) : '—'}
                     </div>
@@ -2293,8 +2293,8 @@ export function PosConsole({
                       </div>
                     )}
                   </div>
-                  <div className="rounded-xl bg-[#F7F6F2] border border-[#14261C]/10 p-2.5">
-                    <div className="text-[11px] text-[#14261C]/60">Stok</div>
+                  <div className="rounded-xl bg-[#F7F6F2] border border-[#181B1D]/10 p-2.5">
+                    <div className="text-[11px] text-[#181B1D]/60">Stok</div>
                     <div className="font-mono font-bold text-sm tabular-nums mt-0.5">
                       {soldOut ? 'Habis' : `${detailProduct.stock} porsi`}
                     </div>
@@ -2302,26 +2302,26 @@ export function PosConsole({
                 </div>
 
                 <div className="space-y-1">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#14261C]/55">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#181B1D]/55">
                     Tasting Notes &amp; Deskripsi
                   </div>
-                  <p className="m-0 text-xs leading-relaxed text-[#14261C]/85">
+                  <p className="m-0 text-xs leading-relaxed text-[#181B1D]/85">
                     {detailProduct.description || 'Menu signature KOJI SPACE Malang diracik segar per pesanan.'}
                   </p>
                 </div>
 
                 <div className="space-y-1">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#14261C]/55">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#181B1D]/55">
                     Komposisi, Alergen &amp; Brewing Guide
                   </div>
-                  <p className="m-0 text-xs leading-relaxed text-[#14261C]/80 bg-[#F7F6F2] border border-[#14261C]/10 rounded-xl p-3">
+                  <p className="m-0 text-xs leading-relaxed text-[#181B1D]/80 bg-[#F7F6F2] border border-[#181B1D]/10 rounded-xl p-3">
                     {detailProduct.ingredients || 'Tanyakan catatan alergen susu/kacang/gluten kepada barista sebelum meracik.'}
                   </p>
                 </div>
 
                 {pairingItems.length > 0 && (
                   <div className="space-y-1.5">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#14261C]/55">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#181B1D]/55">
                       Rekomendasi Pairing
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -2333,7 +2333,7 @@ export function PosConsole({
                             addToPosCart(pair);
                             onToast(`${pair.name} ditambahkan sebagai pairing.`);
                           }}
-                          className="px-2.5 py-1 rounded-full bg-[#F7F6F2] border border-[#14261C]/15 hover:bg-[#14261C] hover:text-white text-[11px] font-semibold cursor-pointer transition-colors"
+                          className="px-2.5 py-1 rounded-full bg-[#F7F6F2] border border-[#181B1D]/15 hover:bg-[#181B1D] hover:text-white text-[11px] font-semibold cursor-pointer transition-colors"
                         >
                           + {pair.name} ({formatIDR(pair.price)})
                         </button>
@@ -2343,11 +2343,11 @@ export function PosConsole({
                 )}
               </div>
 
-              <div className="px-4 sm:px-5 py-3 bg-[#F7F6F2] border-t border-[#14261C]/12 flex items-center gap-2 shrink-0">
+              <div className="px-4 sm:px-5 py-3 bg-[#F7F6F2] border-t border-[#181B1D]/12 flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => setDetailProduct(null)}
-                  className="px-4 py-2.5 rounded-xl border border-[#14261C]/20 bg-white text-[#14261C] text-xs font-bold cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl border border-[#181B1D]/20 bg-white text-[#181B1D] text-xs font-bold cursor-pointer"
                 >
                   Tutup
                 </button>
@@ -2358,7 +2358,7 @@ export function PosConsole({
                     addToPosCart(detailProduct);
                     setDetailProduct(null);
                   }}
-                  className="flex-1 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold cursor-pointer disabled:opacity-45"
+                  className="flex-1 py-2.5 rounded-xl bg-[#E85B19] hover:bg-[#C2410C] text-white text-xs font-bold cursor-pointer disabled:opacity-45"
                 >
                   {soldOut ? 'Stok Habis' : `Tambah ke Tiket · ${formatIDR(detailProduct.price)}`}
                 </button>
@@ -2375,15 +2375,15 @@ export function PosConsole({
           onClick={() => setTicketDrawerOpen(true)}
           className={`pointer-events-auto w-full sm:w-auto min-h-[52px] px-5 rounded-full shadow-2xl flex items-center justify-between sm:justify-center gap-3 text-sm font-bold cursor-pointer border transition-all ${
             posCart.length > 0
-              ? 'bg-[#14261C] hover:bg-[#1E3A2B] text-[#F7F6F2] border-[#14261C]'
-              : 'bg-white hover:bg-[#F7F6F2] text-[#14261C] border-[#14261C]/20'
+              ? 'bg-[#181B1D] hover:bg-[#1E3A2B] text-[#F7F6F2] border-[#181B1D]'
+              : 'bg-white hover:bg-[#F7F6F2] text-[#181B1D] border-[#181B1D]/20'
           }`}
         >
           <span className="inline-flex items-center gap-2 tabular-nums">
-            <ShoppingBag className={`w-4 h-4 ${posCart.length > 0 ? 'text-[#FDBA74]' : 'text-[#14261C]'}`} />
+            <ShoppingBag className={`w-4 h-4 ${posCart.length > 0 ? 'text-[#FDBA74]' : 'text-[#181B1D]'}`} />
             {posCart.reduce((s, it) => s + it.qty, 0)} Item · Lihat Tiket
           </span>
-          <span className={`font-mono tabular-nums ${posCart.length > 0 ? 'text-[#FDBA74]' : 'text-[#14261C]/70'}`}>
+          <span className={`font-mono tabular-nums ${posCart.length > 0 ? 'text-[#FDBA74]' : 'text-[#181B1D]/70'}`}>
             {formatIDR(finalTotal)}
           </span>
         </button>

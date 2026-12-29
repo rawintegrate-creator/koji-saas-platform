@@ -369,8 +369,8 @@ export function ChecklistJobdeskTab({
         <form onSubmit={handleSubmitChecklist} className="bg-white border border-neutral-200 rounded-2xl p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 pb-4">
             <div>
-              <h2 className="font-bold text-base m-0 text-[#14261C] inline-flex items-center gap-2">
-                <ClipboardCheck className="w-4 h-4 text-[#EA580C]" />
+              <h2 className="font-bold text-base m-0 text-[#181B1D] inline-flex items-center gap-2">
+                <ClipboardCheck className="w-4 h-4 text-[#E85B19]" />
                 Checklist Jobdesk Tim ({todayKey})
               </h2>
               <p className="text-xs text-neutral-500 m-0 mt-0.5">
@@ -402,16 +402,16 @@ export function ChecklistJobdeskTab({
           {/* Progress */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-[#14261C]">
+              <span className="font-semibold text-[#181B1D]">
                 Progress {SHIFT_LABELS[shiftType]}
               </span>
-              <span className="font-mono font-bold text-[#EA580C]">
+              <span className="font-mono font-bold text-[#E85B19]">
                 {checkedCount} / {activeTasks.length} ({completionPct}%)
               </span>
             </div>
             <div className="w-full h-2.5 rounded-full bg-neutral-100 overflow-hidden">
               <div
-                className="h-full bg-[#14261C] transition-all duration-200"
+                className="h-full bg-[#181B1D] transition-all duration-200"
                 style={{ width: `${completionPct}%` }}
               />
             </div>
@@ -442,10 +442,10 @@ export function ChecklistJobdeskTab({
                             [task.id]: { ...st, checked: e.target.checked },
                           }))
                         }
-                        className="mt-0.5 w-4 h-4 accent-[#14261C] cursor-pointer"
+                        className="mt-0.5 w-4 h-4 accent-[#181B1D] cursor-pointer"
                       />
                       <div className="flex-1 min-w-0">
-                        <div className={`text-sm font-medium ${st.checked ? 'line-through text-neutral-500' : 'text-[#14261C]'}`}>
+                        <div className={`text-sm font-medium ${st.checked ? 'line-through text-neutral-500' : 'text-[#181B1D]'}`}>
                           {task.title}
                         </div>
                         <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px]">
@@ -460,7 +460,7 @@ export function ChecklistJobdeskTab({
                         </div>
                       </div>
                       <label className="shrink-0 px-2.5 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-100 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer">
-                        <Camera className="w-3.5 h-3.5 text-[#EA580C]" />
+                        <Camera className="w-3.5 h-3.5 text-[#E85B19]" />
                         {st.photoDataUrl ? 'Ganti' : 'Foto'}
                         <input
                           type="file"
@@ -537,7 +537,7 @@ export function ChecklistJobdeskTab({
           <button
             type="submit"
             disabled={submitting || activeTasks.length === 0}
-            className="px-5 py-2.5 rounded-xl bg-[#14261C] text-[#F7F6F2] text-sm font-bold cursor-pointer disabled:opacity-50"
+            className="px-5 py-2.5 rounded-xl bg-[#181B1D] text-[#F7F6F2] text-sm font-bold cursor-pointer disabled:opacity-50"
           >
             {submitting ? 'Mengirim Checklist...' : `Kirim Checklist ${SHIFT_LABELS[shiftType]} (${completionPct}%)`}
           </button>
@@ -548,7 +548,7 @@ export function ChecklistJobdeskTab({
       {subTab === 'history' && (
         <div className="bg-white border border-neutral-200 rounded-2xl overflow-hidden">
           <div className="px-5 py-4 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-bold text-sm m-0 text-[#14261C]">
+            <h2 className="font-bold text-sm m-0 text-[#181B1D]">
               Riwayat &amp; Kepatuhan Checklist Tim ({submissions.length})
             </h2>
             {submissions.length > 0 && (
@@ -574,8 +574,8 @@ export function ChecklistJobdeskTab({
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-sm text-[#14261C]">{sub.staffName}</span>
-                          <span className="text-[11px] font-mono uppercase px-2 py-0.5 rounded bg-[#14261C] text-[#F7F6F2]">
+                          <span className="font-bold text-sm text-[#181B1D]">{sub.staffName}</span>
+                          <span className="text-[11px] font-mono uppercase px-2 py-0.5 rounded bg-[#181B1D] text-[#F7F6F2]">
                             {sub.shiftType} · {sub.targetRole}
                           </span>
                           <span className={`text-[11px] font-semibold px-2 py-0.5 rounded border ${badge.cls}`}>
@@ -622,7 +622,7 @@ export function ChecklistJobdeskTab({
                             <button
                               type="button"
                               onClick={() => setPreviewPhotoUrl(it.photoUrl || null)}
-                              className="underline text-[#EA580C] ml-1 cursor-pointer bg-transparent border-0 p-0 text-[10px] font-bold"
+                              className="underline text-[#E85B19] ml-1 cursor-pointer bg-transparent border-0 p-0 text-[10px] font-bold"
                             >
                               Foto
                             </button>
@@ -642,8 +642,8 @@ export function ChecklistJobdeskTab({
       {subTab === 'issues' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
           <div className="lg:col-span-2 bg-white border border-neutral-200 rounded-2xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-neutral-200 font-bold text-sm text-[#14261C] inline-flex items-center gap-2">
-              <Wrench className="w-4 h-4 text-[#EA580C]" />
+            <div className="px-5 py-4 border-b border-neutral-200 font-bold text-sm text-[#181B1D] inline-flex items-center gap-2">
+              <Wrench className="w-4 h-4 text-[#E85B19]" />
               Log Kendala &amp; Kerusakan Alat ({issues.length})
             </div>
             {issues.length === 0 ? (
@@ -668,7 +668,7 @@ export function ChecklistJobdeskTab({
                         )}
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-bold text-sm text-[#14261C]">{iss.title}</span>
+                            <span className="font-bold text-sm text-[#181B1D]">{iss.title}</span>
                             <span className={`text-[10px] font-semibold px-2 py-0.5 rounded border ${stMeta.cls}`}>
                               {stMeta.label}
                             </span>
@@ -701,8 +701,8 @@ export function ChecklistJobdeskTab({
           </div>
 
           <form onSubmit={handleCreateIssue} className="bg-white border border-neutral-200 rounded-2xl p-5 space-y-3">
-            <h3 className="font-bold text-sm m-0 text-[#14261C] inline-flex items-center gap-1.5">
-              <AlertTriangle className="w-4 h-4 text-[#EA580C]" /> Laporkan Kendala Baru
+            <h3 className="font-bold text-sm m-0 text-[#181B1D] inline-flex items-center gap-1.5">
+              <AlertTriangle className="w-4 h-4 text-[#E85B19]" /> Laporkan Kendala Baru
             </h3>
             <input
               type="text"
@@ -742,7 +742,7 @@ export function ChecklistJobdeskTab({
               className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-xs"
             />
             <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-neutral-300 bg-neutral-50 text-xs font-semibold cursor-pointer">
-              <Camera className="w-3.5 h-3.5 text-[#EA580C]" />
+              <Camera className="w-3.5 h-3.5 text-[#E85B19]" />
               {issuePhoto ? 'Ganti Foto' : 'Foto Bukti (Opsional)'}
               <input
                 type="file"
@@ -764,7 +764,7 @@ export function ChecklistJobdeskTab({
             <button
               type="submit"
               disabled={issueBusy || issueTitle.trim().length < 3}
-              className="w-full py-2.5 rounded-xl bg-[#14261C] text-[#F7F6F2] text-xs font-bold cursor-pointer disabled:opacity-50"
+              className="w-full py-2.5 rounded-xl bg-[#181B1D] text-[#F7F6F2] text-xs font-bold cursor-pointer disabled:opacity-50"
             >
               {issueBusy ? 'Menyimpan...' : 'Kirim Laporan Kendala'}
             </button>
@@ -776,14 +776,14 @@ export function ChecklistJobdeskTab({
       {subTab === 'manage' && isManagerOrOwner && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
           <div className="lg:col-span-2 bg-white border border-neutral-200 rounded-2xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-neutral-200 font-bold text-sm text-[#14261C]">
+            <div className="px-5 py-4 border-b border-neutral-200 font-bold text-sm text-[#181B1D]">
               Daftar Template SOP Jobdesk ({templates.length})
             </div>
             <div className="divide-y divide-neutral-200 max-h-[540px] overflow-y-auto">
               {templates.map((t) => (
                 <div key={t.id} className="px-5 py-3 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="text-xs font-bold text-[#14261C]">{t.title}</div>
+                    <div className="text-xs font-bold text-[#181B1D]">{t.title}</div>
                     <div className="text-[11px] font-mono text-neutral-500 mt-0.5">
                       {t.role.toUpperCase()} · {t.shiftType.toUpperCase()} · {areaLabel(t.areaId)}
                       {t.requiresPhoto ? ' · Wajib Foto' : ''}
@@ -803,8 +803,8 @@ export function ChecklistJobdeskTab({
           </div>
 
           <form onSubmit={handleAddTemplate} className="bg-white border border-neutral-200 rounded-2xl p-5 space-y-3">
-            <h3 className="font-bold text-sm m-0 text-[#14261C] inline-flex items-center gap-1.5">
-              <Plus className="w-4 h-4 text-[#EA580C]" /> Tambah Tugas SOP
+            <h3 className="font-bold text-sm m-0 text-[#181B1D] inline-flex items-center gap-1.5">
+              <Plus className="w-4 h-4 text-[#E85B19]" /> Tambah Tugas SOP
             </h3>
             <input
               type="text"
@@ -849,14 +849,14 @@ export function ChecklistJobdeskTab({
                 type="checkbox"
                 checked={newTplPhoto}
                 onChange={(e) => setNewTplPhoto(e.target.checked)}
-                className="accent-[#14261C]"
+                className="accent-[#181B1D]"
               />
               Wajib lampirkan foto bukti
             </label>
             <button
               type="submit"
               disabled={tplBusy || newTplTitle.trim().length < 3}
-              className="w-full py-2.5 rounded-xl bg-[#14261C] text-[#F7F6F2] text-xs font-bold cursor-pointer disabled:opacity-50"
+              className="w-full py-2.5 rounded-xl bg-[#181B1D] text-[#F7F6F2] text-xs font-bold cursor-pointer disabled:opacity-50"
             >
               {tplBusy ? 'Menyimpan...' : 'Tambahkan ke SOP'}
             </button>
@@ -873,7 +873,7 @@ export function ChecklistJobdeskTab({
             <button
               type="button"
               onClick={() => setPreviewPhotoUrl(null)}
-              className="absolute -top-3 -right-3 p-1.5 rounded-full bg-white text-[#14261C] shadow cursor-pointer"
+              className="absolute -top-3 -right-3 p-1.5 rounded-full bg-white text-[#181B1D] shadow cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>

@@ -133,10 +133,10 @@ export function StaffManagementTab({
       <div className="bg-white border border-neutral-200 rounded-xl p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 pb-3">
           <div>
-            <h2 className="font-bold text-base m-0 flex items-center gap-2 text-[#14261C]">
+            <h2 className="font-bold text-base m-0 flex items-center gap-2 text-[#181B1D]">
               Antrean Persetujuan Akun Baru
               {pendingAccounts.length > 0 && (
-                <span className="text-xs font-mono px-2 py-0.5 rounded bg-[#EA580C] text-white font-bold">
+                <span className="text-xs font-mono px-2 py-0.5 rounded bg-[#E85B19] text-white font-bold">
                   {pendingAccounts.length} Menunggu
                 </span>
               )}
@@ -172,11 +172,11 @@ export function StaffManagementTab({
               return (
                 <div
                   key={acc.id}
-                  className="p-4 rounded-xl border border-[#EA580C]/35 bg-[#FFF8F3] space-y-3"
+                  className="p-4 rounded-xl border border-[#E85B19]/35 bg-[#FFF8F3] space-y-3"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="font-bold text-sm text-[#14261C] truncate">{acc.name}</div>
+                      <div className="font-bold text-sm text-[#181B1D] truncate">{acc.name}</div>
                       <div className="text-xs font-mono text-neutral-700 truncate">{acc.email}</div>
                       <div className="text-xs text-neutral-600 mt-0.5">
                         WA/HP: <span className="font-mono font-semibold">{acc.phone}</span> · Metode:{' '}
@@ -268,7 +268,7 @@ export function StaffManagementTab({
                         type="button"
                         disabled={busy}
                         onClick={() => onApprove(acc)}
-                        className="flex-1 py-2 px-3 rounded-lg bg-[#14261C] hover:bg-[#1E3A2B] text-[#F7F6F2] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        className="flex-1 py-2 px-3 rounded-lg bg-[#181B1D] hover:bg-[#1E3A2B] text-[#F7F6F2] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                       >
                         <Check className="w-3.5 h-3.5" />
                         Setujui &amp; Aktifkan
@@ -319,7 +319,7 @@ export function StaffManagementTab({
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold text-sm">{acc.name}</span>
-                      <span className="text-[11px] font-mono uppercase px-1.5 py-0.5 rounded bg-[#14261C]/10 text-[#14261C] font-bold">
+                      <span className="text-[11px] font-mono uppercase px-1.5 py-0.5 rounded bg-[#181B1D]/10 text-[#181B1D] font-bold">
                         {acc.role}
                       </span>
                       <span className="text-[11px] text-neutral-500">{acc.area}</span>
@@ -362,7 +362,7 @@ export function StaffManagementTab({
                             setResetPw('');
                             setResetErr(null);
                           }}
-                          className="px-2 py-1 rounded text-[11px] font-semibold border border-neutral-200 bg-[#F7F6F2] hover:bg-neutral-100 text-[#14261C] inline-flex items-center gap-1 cursor-pointer"
+                          className="px-2 py-1 rounded text-[11px] font-semibold border border-neutral-200 bg-[#F7F6F2] hover:bg-neutral-100 text-[#181B1D] inline-flex items-center gap-1 cursor-pointer"
                           title="Reset password akun ini"
                         >
                           <KeyRound className="w-3 h-3" /> Reset PW
@@ -407,7 +407,7 @@ export function StaffManagementTab({
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="font-semibold text-sm">{adm.name}</span>
-                        <span className="text-[11px] font-mono uppercase px-1.5 py-0.5 rounded bg-[#14261C]/10 text-[#14261C] font-bold">
+                        <span className="text-[11px] font-mono uppercase px-1.5 py-0.5 rounded bg-[#181B1D]/10 text-[#181B1D] font-bold">
                           {adm.role}
                         </span>
                         <span className="text-[11px] text-neutral-500">{adm.area || 'Lapangan'}</span>
@@ -528,7 +528,7 @@ export function StaffManagementTab({
             </div>
             <button
               type="submit"
-              className="px-5 py-2.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-sm font-semibold cursor-pointer"
+              className="px-5 py-2.5 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-sm font-semibold cursor-pointer"
             >
               Simpan Akses RBAC
             </button>
@@ -543,8 +543,8 @@ export function StaffManagementTab({
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 pb-3">
             <div>
-              <h2 className="font-bold text-base m-0 flex items-center gap-2 text-[#14261C]">
-                <KeyRound className="w-4 h-4 text-[#EA580C]" />
+              <h2 className="font-bold text-base m-0 flex items-center gap-2 text-[#181B1D]">
+                <KeyRound className="w-4 h-4 text-[#E85B19]" />
                 Ganti Password Akun Back Office
               </h2>
               <p className="text-xs text-neutral-500 m-0 mt-0.5">
@@ -618,7 +618,7 @@ export function StaffManagementTab({
           <button
             type="submit"
             disabled={pwBusy}
-            className="px-5 py-2.5 rounded-lg bg-[#14261C] hover:bg-[#1E3A2B] text-[#F7F6F2] text-sm font-semibold cursor-pointer disabled:opacity-50"
+            className="px-5 py-2.5 rounded-lg bg-[#181B1D] hover:bg-[#1E3A2B] text-[#F7F6F2] text-sm font-semibold cursor-pointer disabled:opacity-50"
           >
             {pwBusy ? 'Menyimpan...' : 'Simpan Password Baru'}
           </button>
@@ -653,7 +653,7 @@ export function StaffManagementTab({
             className="bg-white rounded-2xl border border-neutral-200 max-w-sm w-full p-5 space-y-4 shadow-2xl"
           >
             <div>
-              <h3 className="font-bold text-sm text-[#14261C] m-0">Reset Password Akun</h3>
+              <h3 className="font-bold text-sm text-[#181B1D] m-0">Reset Password Akun</h3>
               <p className="text-xs text-neutral-500 m-0 mt-1">
                 {resetTarget.name} · <span className="font-mono">{resetTarget.email}</span>
               </p>
@@ -687,7 +687,7 @@ export function StaffManagementTab({
               <button
                 type="submit"
                 disabled={resetBusy}
-                className="px-4 py-2 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-semibold cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
                 {resetBusy ? 'Mereset...' : 'Reset Password'}
               </button>

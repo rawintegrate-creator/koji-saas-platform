@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { KOJI_FEATURE_CATALOG } from './featureCatalog';
+import { runPlatformMigrations } from '../db/postgresPool';
+import { FEATURE_BY_KEY, KOJI_FEATURE_CATALOG } from './featureCatalog';
 import { hasEntitlement, type TenantEntitlement } from './tenantContext';
 import { recordAuditEvent, listAuditEvents, type AuditEventRecord } from './auditLog';
 
@@ -29,12 +30,46 @@ export interface RndProjectRecord {
   createdAt: string;
 }
 
+export interface NavBuilderItem {
+  id: string;
+  label: string;
+  routeKey: string;
+  featureKey: string;
+  visible: boolean;
+  order: number;
+}
+
+export interface FormFieldSchema {
+  id: string;
+  label: string;
+  fieldType: 'text' | 'number' | 'currency' | 'photo' | 'select' | 'textarea';
+  required: boolean;
+}
+
 export interface PlatformState {
   tenants: PlatformTenant[];
   entitlements: TenantEntitlement[];
   rndProjects: RndProjectRecord[];
+  navigationConfigs: Record<string, NavBuilderItem[]>;
+  formSchemas: Record<string, FormFieldSchema[]>;
   audit: AuditEventRecord[];
 }
+
+const DEFAULT_NAV_CONFIG: NavBuilderItem[] = [
+  { id: 'nav-overview', label: 'Dashboard', routeKey: 'overview', featureKey: 'portal.owner', visible: true, order: 1 },
+  { id: 'nav-pos', label: 'POS & Cashier', routeKey: 'pos', featureKey: 'pos.cashier', visible: true, order: 2 },
+  { id: 'nav-orders', label: 'Kitchen & Bar (KDS)', routeKey: 'orders', featureKey: 'kitchen.production', visible: true, order: 3 },
+  { id: 'nav-products', label: 'Menu & Pricing', routeKey: 'products', featureKey: 'menu.management', visible: true, order: 4 },
+  { id: 'nav-inventory', label: 'Inventory & Warehouse', routeKey: 'warehouse', featureKey: 'inventory.management', visible: true, order: 5 },
+  { id: 'nav-rnd', label: 'KOJI R&D Studio', routeKey: 'rnd', featureKey: 'rnd.product_development', visible: true, order: 6 },
+  { id: 'nav-finance', label: 'Cashbook & Finance', routeKey: 'cashbook', featureKey: 'finance.accounting', visible: true, order: 7 },
+];
+
+const DEFAULT_FORM_SCHEMA: FormFieldSchema[] = [
+  { id: 'fld-cash', label: 'Opening Cash Balance', fieldType: 'currency', required: true },
+  { id: 'fld-bar-photo', label: 'Bar & Espresso Cleanliness Photo', fieldType: 'photo', required: true },
+  { id: 'fld-handover', label: 'Shift Handover Notes', fieldType: 'textarea', required: false },
+];
 
 const DEFAULT_STATE = (): PlatformState => {
   const now = Date.now();
@@ -55,6 +90,7 @@ const DEFAULT_STATE = (): PlatformState => {
     'payroll.compensation',
     'finance.accounting',
     'crm.loyalty',
+    'portal.owner',
     'rnd.product_development',
   ];
 
@@ -94,27 +130,58 @@ const DEFAULT_STATE = (): PlatformState => {
         createdAt: new Date().toISOString(),
       },
     ],
+    navigationConfigs: {
+      'tenant-koji-space': DEFAULT_NAV_CONFIG,
+    },
+    formSchemas: {
+      'tenant-koji-space': DEFAULT_FORM_SCHEMA,
+    },
     audit: [],
   };
 };
 
 export class PlatformStore {
+  private readonly rootDir: string;
   private readonly filePath: string;
   private state: PlatformState | null = null;
+  private storageModeState: 'postgres-connected' | 'postgres-error-fallback' | 'local-json-fallback' =
+    'local-json-fallback';
+  private migrationChecked = false;
 
   constructor(rootDir: string) {
+    this.rootDir = rootDir;
     this.filePath = path.resolve(rootDir, 'data', 'platform-state.json');
   }
 
-  get storageMode(): 'postgres-configured' | 'local-json-fallback' {
-    return process.env.DATABASE_URL?.trim() ? 'postgres-configured' : 'local-json-fallback';
+  get storageMode() {
+    return this.storageModeState;
+  }
+
+  private async ensureMigrationChecked(): Promise<void> {
+    if (this.migrationChecked) return;
+    this.migrationChecked = true;
+    const res = await runPlatformMigrations(this.rootDir);
+    if (res.mode === 'postgres' && res.applied) {
+      this.storageModeState = 'postgres-connected';
+    } else if (process.env.DATABASE_URL?.trim()) {
+      this.storageModeState = 'postgres-error-fallback';
+    } else {
+      this.storageModeState = 'local-json-fallback';
+    }
   }
 
   private async load(): Promise<PlatformState> {
+    await this.ensureMigrationChecked();
     if (this.state) return this.state;
     try {
       const raw = await fs.readFile(this.filePath, 'utf8');
-      this.state = JSON.parse(raw) as PlatformState;
+      const parsed = JSON.parse(raw) as Partial<PlatformState>;
+      this.state = {
+        ...DEFAULT_STATE(),
+        ...parsed,
+        navigationConfigs: parsed.navigationConfigs || { 'tenant-koji-space': DEFAULT_NAV_CONFIG },
+        formSchemas: parsed.formSchemas || { 'tenant-koji-space': DEFAULT_FORM_SCHEMA },
+      };
     } catch {
       this.state = DEFAULT_STATE();
       await this.save(this.state);
@@ -132,7 +199,7 @@ export class PlatformStore {
     const s = await this.load();
     return {
       ok: true,
-      storageMode: this.storageMode,
+      storageMode: this.storageModeState,
       catalogCount: KOJI_FEATURE_CATALOG.length,
       tenantCount: s.tenants.length,
       entitlementCount: s.entitlements.length,
@@ -163,16 +230,17 @@ export class PlatformStore {
       createdAt: new Date().toISOString(),
     };
     s.tenants.push(tenant);
-    const ev = recordAuditEvent({
-      actorUserId: input.actorUserId,
-      actorRole: input.actorRole,
-      tenantId: tenant.id,
-      action: 'tenant.created',
-      targetType: 'tenant',
-      targetId: tenant.id,
-      reason: `Provisioned tenant ${tenant.name}`,
-    });
-    s.audit.push(ev);
+    s.audit.push(
+      recordAuditEvent({
+        actorUserId: input.actorUserId,
+        actorRole: input.actorRole,
+        tenantId: tenant.id,
+        action: 'tenant.created',
+        targetType: 'tenant',
+        targetId: tenant.id,
+        reason: `Provisioned tenant ${tenant.name}`,
+      })
+    );
     await this.save(s);
     return tenant;
   }
@@ -208,16 +276,17 @@ export class PlatformStore {
     if (idx >= 0) s.entitlements[idx] = rec;
     else s.entitlements.push(rec);
 
-    const ev = recordAuditEvent({
-      actorUserId: input.actorUserId,
-      actorRole: input.actorRole,
-      tenantId: input.tenantId,
-      action: input.isEnabled ? 'entitlement.granted' : 'entitlement.revoked',
-      targetType: 'entitlement',
-      targetId: `${input.tenantId}:${input.featureKey}`,
-      reason: input.reason,
-    });
-    s.audit.push(ev);
+    s.audit.push(
+      recordAuditEvent({
+        actorUserId: input.actorUserId,
+        actorRole: input.actorRole,
+        tenantId: input.tenantId,
+        action: input.isEnabled ? 'entitlement.granted' : 'entitlement.revoked',
+        targetType: 'entitlement',
+        targetId: `${input.tenantId}:${input.featureKey}`,
+        reason: input.reason,
+      })
+    );
     await this.save(s);
     return rec;
   }
@@ -313,5 +382,72 @@ export class PlatformStore {
     );
     await this.save(s);
     return proj;
+  }
+
+  async getNavigationConfig(tenantId: string): Promise<NavBuilderItem[]> {
+    const s = await this.load();
+    return s.navigationConfigs[tenantId] || DEFAULT_NAV_CONFIG;
+  }
+
+  async saveNavigationConfig(input: {
+    tenantId: string;
+    items: NavBuilderItem[];
+    actorUserId: string;
+    actorRole: string;
+  }): Promise<NavBuilderItem[]> {
+    const s = await this.load();
+    for (const item of input.items) {
+      if (!FEATURE_BY_KEY.has(item.featureKey)) {
+        throw Object.assign(new Error(`Invalid featureKey in navigation config: ${item.featureKey}`), {
+          statusCode: 400,
+        });
+      }
+    }
+    const normalized = input.items.map((item, idx) => ({
+      ...item,
+      order: idx + 1,
+    }));
+    s.navigationConfigs[input.tenantId] = normalized;
+    s.audit.push(
+      recordAuditEvent({
+        actorUserId: input.actorUserId,
+        actorRole: input.actorRole,
+        tenantId: input.tenantId,
+        action: 'builder.navigation_saved',
+        targetType: 'navigation_config',
+        targetId: input.tenantId,
+        reason: `Updated ${normalized.length} navigation items`,
+      })
+    );
+    await this.save(s);
+    return normalized;
+  }
+
+  async getFormSchema(tenantId: string): Promise<FormFieldSchema[]> {
+    const s = await this.load();
+    return s.formSchemas[tenantId] || DEFAULT_FORM_SCHEMA;
+  }
+
+  async saveFormSchema(input: {
+    tenantId: string;
+    fields: FormFieldSchema[];
+    actorUserId: string;
+    actorRole: string;
+  }): Promise<FormFieldSchema[]> {
+    const s = await this.load();
+    s.formSchemas[input.tenantId] = input.fields;
+    s.audit.push(
+      recordAuditEvent({
+        actorUserId: input.actorUserId,
+        actorRole: input.actorRole,
+        tenantId: input.tenantId,
+        action: 'builder.form_schema_saved',
+        targetType: 'form_schema',
+        targetId: input.tenantId,
+        reason: `Updated ${input.fields.length} daily report form fields`,
+      })
+    );
+    await this.save(s);
+    return input.fields;
   }
 }

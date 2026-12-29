@@ -13,7 +13,7 @@ interface QrCodeBoxProps {
 export function QrCodeBox({
   value,
   size = 160,
-  darkColor = '#14261C',
+  darkColor = '#181B1D',
   lightColor = '#ffffff',
   className = '',
   alt = 'QR Code Koji Space',

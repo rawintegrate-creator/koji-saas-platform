@@ -485,7 +485,7 @@ export function ShiftScheduleTab({
             {pendingSwaps.map((sw) => (
               <div key={sw.id} className="bg-white border border-amber-200/80 rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div>
-                  <span className="font-bold text-[#14261C]">{sw.staffName}</span>
+                  <span className="font-bold text-[#181B1D]">{sw.staffName}</span>
                   <span className="text-neutral-600"> → {sw.swapTargetStaffName || '-'} · {sw.dateKey} ({sw.shiftType} {sw.startTime}-{sw.endTime})</span>
                   {sw.swapReason && <div className="text-[11px] text-neutral-500">Alasan: {sw.swapReason}</div>}
                 </div>
@@ -502,12 +502,12 @@ export function ShiftScheduleTab({
       {isManagerOrOwner && (
         <form onSubmit={handleSave} className="bg-white border border-neutral-200 rounded-2xl p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="font-bold text-sm text-[#14261C] flex items-center gap-2">
-              <CalendarDays className="w-4 h-4 text-[#EA580C]" />
+            <div className="font-bold text-sm text-[#181B1D] flex items-center gap-2">
+              <CalendarDays className="w-4 h-4 text-[#E85B19]" />
               {editingShift ? `Edit Jadwal Shift (${editingShift.staffName})` : 'Tambah Jadwal Shift'}
             </div>
             {editingShift && (
-              <button type="button" onClick={resetForm} className="text-xs text-neutral-500 hover:text-[#14261C] underline cursor-pointer">
+              <button type="button" onClick={resetForm} className="text-xs text-neutral-500 hover:text-[#181B1D] underline cursor-pointer">
                 Batal Edit
               </button>
             )}
@@ -552,7 +552,7 @@ export function ShiftScheduleTab({
               <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} disabled={shiftType === 'off'} className="w-1/2 px-2 py-2 rounded-lg border border-neutral-200 text-xs disabled:bg-neutral-100" />
               <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} disabled={shiftType === 'off'} className="w-1/2 px-2 py-2 rounded-lg border border-neutral-200 text-xs disabled:bg-neutral-100" />
             </div>
-            <button type="submit" disabled={busy} className="px-4 py-2 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50">
+            <button type="submit" disabled={busy} className="px-4 py-2 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50">
               <Plus className="w-3.5 h-3.5" /> {editingShift ? 'Update Shift' : 'Simpan Shift'}
             </button>
           </div>
@@ -572,14 +572,14 @@ export function ShiftScheduleTab({
               <button
                 type="button"
                 onClick={() => setViewMode('week')}
-                className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${viewMode === 'week' ? 'bg-[#14261C] text-[#F7F6F2]' : 'text-neutral-600'}`}
+                className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${viewMode === 'week' ? 'bg-[#181B1D] text-[#F7F6F2]' : 'text-neutral-600'}`}
               >
                 Roster Mingguan
               </button>
               <button
                 type="button"
                 onClick={() => setViewMode('list')}
-                className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${viewMode === 'list' ? 'bg-[#14261C] text-[#F7F6F2]' : 'text-neutral-600'}`}
+                className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${viewMode === 'list' ? 'bg-[#181B1D] text-[#F7F6F2]' : 'text-neutral-600'}`}
               >
                 Daftar ({shifts.length})
               </button>
@@ -652,7 +652,7 @@ export function ShiftScheduleTab({
                     {weekDays.map((d) => {
                       const isToday = d.dateKey === todayKey();
                       return (
-                        <th key={d.dateKey} className={`text-center px-2 py-2 border-b border-r border-neutral-200 last:border-r-0 ${isToday ? 'bg-[#14261C] text-[#F7F6F2]' : ''}`}>
+                        <th key={d.dateKey} className={`text-center px-2 py-2 border-b border-r border-neutral-200 last:border-r-0 ${isToday ? 'bg-[#181B1D] text-[#F7F6F2]' : ''}`}>
                           <div>{d.label}</div>
                           <div className={`text-[10px] font-normal ${isToday ? 'text-[#d6d3d1]' : 'text-neutral-400'}`}>{d.dateKey.slice(5)}</div>
                         </th>
@@ -664,7 +664,7 @@ export function ShiftScheduleTab({
                   {rosterPeople.map((person) => (
                     <tr key={person.name} className="border-b border-neutral-200 last:border-b-0">
                       <td className="px-4 py-2.5 border-r border-neutral-200 bg-white align-top">
-                        <div className="font-bold text-[#14261C] truncate">{person.name}</div>
+                        <div className="font-bold text-[#181B1D] truncate">{person.name}</div>
                         <div className="text-[10px] font-mono uppercase text-neutral-500">{person.role}</div>
                       </td>
                       {weekDays.map((d) => {
@@ -685,7 +685,7 @@ export function ShiftScheduleTab({
                                     setRole(person.role);
                                     setDateKey(d.dateKey);
                                   }}
-                                  className="w-full min-h-[48px] rounded-lg border border-dashed border-neutral-200 hover:border-[#EA580C] hover:bg-orange-50/40 text-neutral-300 hover:text-[#EA580C] flex items-center justify-center cursor-pointer transition-colors"
+                                  className="w-full min-h-[48px] rounded-lg border border-dashed border-neutral-200 hover:border-[#E85B19] hover:bg-orange-50/40 text-neutral-300 hover:text-[#E85B19] flex items-center justify-center cursor-pointer transition-colors"
                                   title={`Tambah shift ${person.name} (${d.dateKey})`}
                                 >
                                   <Plus className="w-3.5 h-3.5" />
@@ -756,7 +756,7 @@ export function ShiftScheduleTab({
                     <tr key={s.id} className="hover:bg-neutral-50">
                       <td className="px-4 py-3 font-mono">{s.dateKey}</td>
                       <td className="px-4 py-3">
-                        <div className="font-bold text-[#14261C]">{s.staffName}</div>
+                        <div className="font-bold text-[#181B1D]">{s.staffName}</div>
                         <div className="text-[11px] text-neutral-500 uppercase font-mono">{s.role}</div>
                       </td>
                       <td className="px-4 py-3">
@@ -817,7 +817,7 @@ export function ShiftScheduleTab({
             <div className="text-xs text-neutral-600">Shift saat ini: <strong>{swapShift.staffName}</strong> ({swapShift.shiftType} {swapShift.startTime}–{swapShift.endTime})</div>
             <input type="text" required list="koji-staff-list" value={swapTarget} onChange={(e) => setSwapTarget(e.target.value)} placeholder="Nama karyawan pengganti" className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-xs" />
             <input type="text" value={swapReason} onChange={(e) => setSwapReason(e.target.value)} placeholder="Alasan tukar shift" className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-xs" />
-            <button type="submit" className="w-full py-2.5 rounded-xl bg-[#14261C] text-[#F7F6F2] text-xs font-bold cursor-pointer">Kirim Pengajuan</button>
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-[#181B1D] text-[#F7F6F2] text-xs font-bold cursor-pointer">Kirim Pengajuan</button>
           </form>
         </div>
       )}
@@ -895,8 +895,8 @@ export function DisciplineScoreTab({
       </div>
       <div className="bg-white border border-neutral-200 rounded-2xl overflow-hidden">
         <div className="px-4 py-3 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-2">
-          <div className="font-bold text-sm text-[#14261C] inline-flex items-center gap-2">
-            <Award className="w-4 h-4 text-[#EA580C]" /> Rekap Disiplin Tim ({period})
+          <div className="font-bold text-sm text-[#181B1D] inline-flex items-center gap-2">
+            <Award className="w-4 h-4 text-[#E85B19]" /> Rekap Disiplin Tim ({period})
           </div>
           <div className="flex items-center gap-2">
             <input type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className="px-2.5 py-1.5 rounded-lg border border-neutral-200 text-xs" />
@@ -934,7 +934,7 @@ export function DisciplineScoreTab({
                 {rows.map((r) => (
                   <tr key={`${r.name}-${r.role}`} className="hover:bg-neutral-50">
                     <td className="px-4 py-3">
-                      <div className="font-bold text-[#14261C]">{r.name}</div>
+                      <div className="font-bold text-[#181B1D]">{r.name}</div>
                       <div className="text-[11px] font-mono uppercase text-neutral-500">{r.role}</div>
                     </td>
                     <td className="px-3 py-3 text-center font-mono">{r.clockIns} / {r.clockOuts}</td>
@@ -1190,7 +1190,7 @@ export function PayrollTab({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-white border border-neutral-200 rounded-xl p-3.5">
           <div className="text-[11px] text-neutral-500">Total Take Home Pay</div>
-          <div className="font-mono font-bold text-base text-[#14261C] mt-0.5">{formatIDR(summaryStats.totalNet)}</div>
+          <div className="font-mono font-bold text-base text-[#181B1D] mt-0.5">{formatIDR(summaryStats.totalNet)}</div>
         </div>
         <div className="bg-white border border-neutral-200 rounded-xl p-3.5">
           <div className="text-[11px] text-neutral-500">Draft Menunggu</div>
@@ -1209,14 +1209,14 @@ export function PayrollTab({
       {canManageFinance && (
         <form onSubmit={handleGenerate} className="bg-white border border-neutral-200 rounded-2xl p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="font-bold text-sm text-[#14261C] flex items-center gap-2">
-              <Wallet className="w-4 h-4 text-[#EA580C]" /> Hitung Slip Gaji Otomatis ({periodKey})
+            <div className="font-bold text-sm text-[#181B1D] flex items-center gap-2">
+              <Wallet className="w-4 h-4 text-[#E85B19]" /> Hitung Slip Gaji Otomatis ({periodKey})
             </div>
             <button
               type="button"
               disabled={busy || profiles.length === 0}
               onClick={() => void handleBatchGenerate()}
-              className="px-3 py-1.5 rounded-lg bg-[#EA580C] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="px-3 py-1.5 rounded-lg bg-[#E85B19] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <Sparkles className="w-3.5 h-3.5" /> Generate Semua Draft ({profiles.length})
             </button>
@@ -1257,7 +1257,7 @@ export function PayrollTab({
           {liveMetrics && (
             <div className="bg-[#F7F6F2] border border-neutral-200 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-neutral-700">
-                <span>Hadir: <strong className="font-mono text-[#14261C]">{liveMetrics.attendanceDays} hr</strong></span>
+                <span>Hadir: <strong className="font-mono text-[#181B1D]">{liveMetrics.attendanceDays} hr</strong></span>
                 <span>Terlambat: <strong className="font-mono text-amber-700">{liveMetrics.lateCount}x</strong></span>
                 <span>Absen: <strong className="font-mono text-red-700">{liveMetrics.absentCount} hr</strong></span>
                 <span>Est. Lembur: <strong className="font-mono text-sky-700">{liveMetrics.estimatedOvertimeHours} jam</strong></span>
@@ -1267,7 +1267,7 @@ export function PayrollTab({
                 <button
                   type="button"
                   onClick={() => setOvertimeHours(String(liveMetrics.estimatedOvertimeHours))}
-                  className="px-2.5 py-1 rounded-lg bg-white border border-neutral-300 text-[11px] font-semibold text-[#14261C] cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg bg-white border border-neutral-300 text-[11px] font-semibold text-[#181B1D] cursor-pointer"
                 >
                   Pakai {liveMetrics.estimatedOvertimeHours}j Lembur
                 </button>
@@ -1278,11 +1278,11 @@ export function PayrollTab({
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <div className="text-xs text-neutral-600">
               Estimasi Take Home Pay:{' '}
-              <strong className="font-mono text-[#14261C]">
+              <strong className="font-mono text-[#181B1D]">
                 {formatIDR(Math.max(0, Number(baseSalary || 0) + Number(allowance || 0) + Number(overtimeHours || 0) * Number(overtimeRate || 0) - Number(deductionAmount || 0)))}
               </strong>
             </div>
-            <button type="submit" disabled={busy} className="px-4 py-2 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-bold cursor-pointer disabled:opacity-50">
+            <button type="submit" disabled={busy} className="px-4 py-2 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-xs font-bold cursor-pointer disabled:opacity-50">
               Buat Draft Slip Gaji
             </button>
           </div>
@@ -1291,7 +1291,7 @@ export function PayrollTab({
 
       <div className="bg-white border border-neutral-200 rounded-2xl overflow-hidden">
         <div className="px-4 py-3 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-2">
-          <div className="font-bold text-sm text-[#14261C]">Slip Gaji ({visibleSlips.length})</div>
+          <div className="font-bold text-sm text-[#181B1D]">Slip Gaji ({visibleSlips.length})</div>
           <div className="flex flex-wrap items-center gap-2">
             <input
               type="month"
@@ -1310,14 +1310,14 @@ export function PayrollTab({
                 type="checkbox"
                 checked={includeIndividualSlips}
                 onChange={(e) => setIncludeIndividualSlips(e.target.checked)}
-                className="accent-[#14261C]"
+                className="accent-[#181B1D]"
               />
               Sertakan slip per karyawan
             </label>
             <button
               type="button"
               onClick={handleExportBatchPdf}
-              className="px-3 py-1.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+              className="px-3 py-1.5 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" /> Ekspor Rekap PDF
             </button>
@@ -1359,7 +1359,7 @@ export function PayrollTab({
                   <tr key={s.id} className="hover:bg-neutral-50">
                     <td className="px-4 py-3 font-mono">{s.periodKey}</td>
                     <td className="px-4 py-3">
-                      <div className="font-bold text-[#14261C]">{s.staffName}</div>
+                      <div className="font-bold text-[#181B1D]">{s.staffName}</div>
                       <div className="text-[10px] text-neutral-500 uppercase font-mono">{s.role}</div>
                     </td>
                     <td className="px-2 py-3 text-center font-mono text-[11px]">{s.attendanceDays}/{s.lateCount}/{s.absentCount}</td>
@@ -1414,7 +1414,7 @@ export function PayrollTab({
           <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex justify-between items-start border-b pb-3">
               <div>
-                <div className="font-bold text-base text-[#14261C]">SLIP GAJI {storeName.toUpperCase()}</div>
+                <div className="font-bold text-base text-[#181B1D]">SLIP GAJI {storeName.toUpperCase()}</div>
                 <div className="text-xs font-mono text-neutral-500">Periode {printSlip.periodKey} · {printSlip.id}</div>
               </div>
               <button type="button" onClick={() => setPrintSlip(null)}><X className="w-4 h-4" /></button>
@@ -1445,7 +1445,7 @@ export function PayrollTab({
                 const ok = printPayslipPdf(enrichSlipWithBank(printSlip), storeName);
                 onToast(ok ? `Slip gaji ${printSlip.staffName} siap dicetak / simpan PDF.` : 'Gagal membuka pratinjau cetak.');
               }}
-              className="w-full py-2.5 rounded-xl bg-[#14261C] text-[#F7F6F2] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              className="w-full py-2.5 rounded-xl bg-[#181B1D] text-[#F7F6F2] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Printer className="w-4 h-4" /> Cetak / Simpan PDF
             </button>

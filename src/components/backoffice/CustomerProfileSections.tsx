@@ -139,10 +139,10 @@ export function OrderProgressStepper({
     <div className="pt-1 pb-0.5">
       <div className="relative flex items-start justify-between">
         {/* Background track */}
-        <div className="absolute top-3.5 left-5 right-5 h-0.5 bg-[#14261C]/12" aria-hidden="true" />
+        <div className="absolute top-3.5 left-5 right-5 h-0.5 bg-[#181B1D]/12" aria-hidden="true" />
         {/* Active progress fill */}
         <div
-          className="absolute top-3.5 left-5 h-0.5 bg-[#14261C] transition-all duration-500"
+          className="absolute top-3.5 left-5 h-0.5 bg-[#181B1D] transition-all duration-500"
           style={{ width: `calc((100% - 2.5rem) * ${fillPct / 100})` }}
           aria-hidden="true"
         />
@@ -161,11 +161,11 @@ export function OrderProgressStepper({
                 className={`w-7 h-7 rounded-full flex items-center justify-center border transition-all duration-300 ${
                   isCurrent
                     ? status === 'completed'
-                      ? 'bg-[#14261C] text-[#F7F6F2] border-[#14261C] shadow-sm'
-                      : 'bg-[#EA580C] text-white border-[#EA580C] shadow-md ring-4 ring-[#EA580C]/20'
+                      ? 'bg-[#181B1D] text-[#F7F6F2] border-[#181B1D] shadow-sm'
+                      : 'bg-[#E85B19] text-white border-[#E85B19] shadow-md ring-4 ring-[#E85B19]/20'
                     : isReached
-                    ? 'bg-[#14261C] text-[#F7F6F2] border-[#14261C]'
-                    : 'bg-[#14261C]/6 text-[#14261C]/40 border-[#14261C]/20'
+                    ? 'bg-[#181B1D] text-[#F7F6F2] border-[#181B1D]'
+                    : 'bg-[#181B1D]/6 text-[#181B1D]/40 border-[#181B1D]/20'
                 }`}
               >
                 <Icon className={`w-3.5 h-3.5 ${isActivePulse ? 'animate-pulse' : ''}`} />
@@ -173,10 +173,10 @@ export function OrderProgressStepper({
               <span
                 className={`mt-1.5 text-[11px] font-bold leading-tight ${
                   isCurrent
-                    ? 'text-[#14261C]'
+                    ? 'text-[#181B1D]'
                     : isReached
-                    ? 'text-[#14261C]'
-                    : 'text-[#14261C]/45'
+                    ? 'text-[#181B1D]'
+                    : 'text-[#181B1D]/45'
                 }`}
               >
                 {stage.label}
@@ -347,12 +347,12 @@ export function TrackOrderCard({
   };
 
   return (
-    <div className="bg-white/85 border border-[#14261C]/12 rounded-2xl p-4 space-y-3 shadow-xs">
+    <div className="bg-white/85 border border-[#181B1D]/12 rounded-2xl p-4 space-y-3 shadow-xs">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0 flex-wrap">
-          <span className="font-mono font-bold text-sm text-[#14261C]">{order.orderNumber}</span>
+          <span className="font-mono font-bold text-sm text-[#181B1D]">{order.orderNumber}</span>
           {isLive && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#EA580C]/15 text-[#C2410C] text-[11px] font-bold">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#E85B19]/15 text-[#C2410C] text-[11px] font-bold">
               <Radio className="w-2.5 h-2.5 animate-pulse" />
               LIVE
             </span>
@@ -383,7 +383,7 @@ export function TrackOrderCard({
       <OrderProgressStepper status={order.status} cancelReason={order.cancelReason} />
 
       <div className="text-xs opacity-80 flex flex-wrap items-center gap-1.5 pt-1">
-        <span className="font-semibold text-[#14261C]">{order.orderChannel}</span>
+        <span className="font-semibold text-[#181B1D]">{order.orderChannel}</span>
         <span>·</span>
         <span>{order.tableOrAddress}</span>
         <span>·</span>
@@ -399,7 +399,7 @@ export function TrackOrderCard({
               ? 'bg-red-50 border-red-200 text-red-800'
               : remainingSec <= 180
               ? 'bg-amber-50 border-amber-300 text-amber-900 font-semibold'
-              : 'bg-[#14261C]/5 border-[#14261C]/15 text-[#14261C]'
+              : 'bg-[#181B1D]/5 border-[#181B1D]/15 text-[#181B1D]'
           }`}
         >
           <span className="inline-flex items-center gap-1.5">
@@ -416,9 +416,9 @@ export function TrackOrderCard({
       {editing && canEditBeforePay && (
         <form
           onSubmit={handleSaveEdit}
-          className="rounded-xl bg-[#14261C]/5 border border-[#14261C]/20 p-3 space-y-2.5"
+          className="rounded-xl bg-[#181B1D]/5 border border-[#181B1D]/20 p-3 space-y-2.5"
         >
-          <div className="text-[11px] font-bold text-[#14261C]">
+          <div className="text-[11px] font-bold text-[#181B1D]">
             Edit Pesanan (Tersedia Sebelum QRIS Lunas)
           </div>
 
@@ -431,7 +431,7 @@ export function TrackOrderCard({
                 <div className="truncate flex-1">
                   <span className="font-medium">{it.name}</span>
                   {it.variant && (
-                    <span className="text-[11px] text-[#14261C]/70 ml-1">({it.variant})</span>
+                    <span className="text-[11px] text-[#181B1D]/70 ml-1">({it.variant})</span>
                   )}
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
@@ -444,7 +444,7 @@ export function TrackOrderCard({
                         )
                       )
                     }
-                    className="w-6 h-6 rounded border border-[#14261C]/15 flex items-center justify-center cursor-pointer"
+                    className="w-6 h-6 rounded border border-[#181B1D]/15 flex items-center justify-center cursor-pointer"
                   >
                     <Minus className="w-3 h-3" />
                   </button>
@@ -465,7 +465,7 @@ export function TrackOrderCard({
                         prev.map((x, i) => (i === idx ? { ...x, qty: x.qty + 1 } : x))
                       );
                     }}
-                    className="w-6 h-6 rounded border border-[#14261C]/15 flex items-center justify-center cursor-pointer"
+                    className="w-6 h-6 rounded border border-[#181B1D]/15 flex items-center justify-center cursor-pointer"
                   >
                     <Plus className="w-3 h-3" />
                   </button>
@@ -497,7 +497,7 @@ export function TrackOrderCard({
                     setAddSugar(null);
                     setEditError(null);
                   }}
-                  className="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-[#14261C]/15 text-xs"
+                  className="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-[#181B1D]/15 text-xs"
                 >
                   {products
                     .filter((p) => p.available && p.stock > 0)
@@ -547,14 +547,14 @@ export function TrackOrderCard({
                       ];
                     });
                   }}
-                  className="px-3 py-1.5 rounded-lg bg-[#EA580C] text-white text-xs font-bold cursor-pointer shrink-0"
+                  className="px-3 py-1.5 rounded-lg bg-[#E85B19] text-white text-xs font-bold cursor-pointer shrink-0"
                 >
                   Tambah
                 </button>
               </div>
 
               {addRequiresModifiers && (
-                <div className="grid grid-cols-2 gap-1.5 bg-white/80 rounded-lg p-2 border border-[#14261C]/10">
+                <div className="grid grid-cols-2 gap-1.5 bg-white/80 rounded-lg p-2 border border-[#181B1D]/10">
                   <div className="flex gap-1">
                     {(['Iced', 'Hot'] as const).map((t) => (
                       <button
@@ -563,8 +563,8 @@ export function TrackOrderCard({
                         onClick={() => setAddTemp(t)}
                         className={`flex-1 py-1 rounded text-[11px] font-semibold border cursor-pointer ${
                           addTemp === t
-                            ? 'bg-[#14261C] text-[#F7F6F2] border-[#14261C]'
-                            : 'bg-white text-[#14261C] border-[#14261C]/15'
+                            ? 'bg-[#181B1D] text-[#F7F6F2] border-[#181B1D]'
+                            : 'bg-white text-[#181B1D] border-[#181B1D]/15'
                         }`}
                       >
                         {t}
@@ -579,8 +579,8 @@ export function TrackOrderCard({
                         onClick={() => setAddSugar(s)}
                         className={`flex-1 py-1 rounded text-[11px] font-semibold border cursor-pointer ${
                           addSugar === s
-                            ? 'bg-[#14261C] text-[#F7F6F2] border-[#14261C]'
-                            : 'bg-white text-[#14261C] border-[#14261C]/15'
+                            ? 'bg-[#181B1D] text-[#F7F6F2] border-[#181B1D]'
+                            : 'bg-white text-[#181B1D] border-[#181B1D]/15'
                         }`}
                       >
                         {s === 'Normal Sugar' ? 'Normal' : 'Less'}
@@ -599,7 +599,7 @@ export function TrackOrderCard({
               value={draftTable}
               onChange={(e) => setDraftTable(e.target.value)}
               placeholder="Meja / Alamat"
-              className="px-2.5 py-1.5 rounded-lg bg-white border border-[#14261C]/15 text-xs"
+              className="px-2.5 py-1.5 rounded-lg bg-white border border-[#181B1D]/15 text-xs"
             />
             <input
               type="text"
@@ -607,7 +607,7 @@ export function TrackOrderCard({
               value={draftNotes}
               onChange={(e) => setDraftNotes(e.target.value)}
               placeholder="Catatan Barista"
-              className="px-2.5 py-1.5 rounded-lg bg-white border border-[#14261C]/15 text-xs"
+              className="px-2.5 py-1.5 rounded-lg bg-white border border-[#181B1D]/15 text-xs"
             />
           </div>
 
@@ -618,21 +618,21 @@ export function TrackOrderCard({
           )}
 
           <div className="flex items-center justify-between pt-1">
-            <span className="font-mono text-xs font-bold text-[#14261C] tabular-nums">
+            <span className="font-mono text-xs font-bold text-[#181B1D] tabular-nums">
               Total Baru: {formatIDR(draftTotal)}
             </span>
             <div className="flex gap-1.5">
               <button
                 type="button"
                 onClick={() => setEditing(false)}
-                className="px-3 py-1.5 rounded-full border border-[#14261C]/20 text-[11px] font-semibold cursor-pointer bg-white"
+                className="px-3 py-1.5 rounded-full border border-[#181B1D]/20 text-[11px] font-semibold cursor-pointer bg-white"
               >
                 Batal
               </button>
               <button
                 type="submit"
                 disabled={savingEdit}
-                className="px-3.5 py-1.5 rounded-full bg-[#14261C] text-[#F7F6F2] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                className="px-3.5 py-1.5 rounded-full bg-[#181B1D] text-[#F7F6F2] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
               >
                 <Check className="w-3 h-3" />
                 {savingEdit ? 'Menyimpan...' : 'Simpan'}
@@ -643,7 +643,7 @@ export function TrackOrderCard({
       )}
 
       {!editing && !compact && (
-        <div className="border-t border-[#14261C]/10 pt-2 space-y-1.5">
+        <div className="border-t border-[#181B1D]/10 pt-2 space-y-1.5">
           {order.items.map((it, idx) => (
             <div key={idx} className="flex justify-between text-xs gap-2">
               <div className="min-w-0">
@@ -654,7 +654,7 @@ export function TrackOrderCard({
                   )}
                 </span>
                 {it.toppings && it.toppings.length > 0 && (
-                  <div className="text-[11px] text-[#14261C]/65">
+                  <div className="text-[11px] text-[#181B1D]/65">
                     + {it.toppings.map((tp) => (typeof tp === 'string' ? tp : tp.name)).join(', ')}
                   </div>
                 )}
@@ -663,7 +663,7 @@ export function TrackOrderCard({
             </div>
           ))}
           {order.discount > 0 && (
-            <div className="flex justify-between text-xs text-[#EA580C] font-medium">
+            <div className="flex justify-between text-xs text-[#E85B19] font-medium">
               <span>Diskon / Reward</span>
               <span className="font-mono tabular-nums">-{formatIDR(order.discount)}</span>
             </div>
@@ -672,15 +672,15 @@ export function TrackOrderCard({
       )}
 
       {!editing && !compact && order.notes && (
-        <div className="text-[11px] opacity-75 bg-[#14261C]/6 px-2.5 py-1.5 rounded-lg">
+        <div className="text-[11px] opacity-75 bg-[#181B1D]/6 px-2.5 py-1.5 rounded-lg">
           Catatan: {order.notes}
         </div>
       )}
 
-      <div className="border-t border-[#14261C]/10 pt-2 flex flex-wrap items-center justify-between gap-2">
+      <div className="border-t border-[#181B1D]/10 pt-2 flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="text-[11px] font-mono opacity-60">TOTAL</div>
-          <div className="font-mono font-bold text-sm text-[#14261C]">{formatIDR(order.total)}</div>
+          <div className="font-mono font-bold text-sm text-[#181B1D]">{formatIDR(order.total)}</div>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -688,7 +688,7 @@ export function TrackOrderCard({
             <button
               type="button"
               onClick={startEditing}
-              className="px-2.5 py-1.5 rounded-full border border-[#14261C]/25 bg-white text-[#14261C] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer hover:bg-[#14261C]/5"
+              className="px-2.5 py-1.5 rounded-full border border-[#181B1D]/25 bg-white text-[#181B1D] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer hover:bg-[#181B1D]/5"
             >
               <Edit3 className="w-3 h-3" /> Edit Order
             </button>
@@ -721,9 +721,9 @@ export function TrackOrderCard({
             <button
               type="button"
               onClick={() => onOpenTableService(order)}
-              className="min-h-[34px] px-2.5 py-1.5 rounded-full border border-[#14261C]/20 bg-[#F7F6F2] text-[#14261C] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer hover:bg-[#14261C]/5"
+              className="min-h-[34px] px-2.5 py-1.5 rounded-full border border-[#181B1D]/20 bg-[#F7F6F2] text-[#181B1D] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer hover:bg-[#181B1D]/5"
             >
-              <BellRing className="w-3 h-3 text-[#EA580C]" /> Layanan Meja
+              <BellRing className="w-3 h-3 text-[#E85B19]" /> Layanan Meja
             </button>
           )}
 
@@ -733,8 +733,8 @@ export function TrackOrderCard({
               onClick={() => setChatOpen((v) => !v)}
               className={`min-h-[34px] px-2.5 py-1.5 rounded-full border text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer ${
                 chatOpen
-                  ? 'bg-[#EA580C] text-white border-[#EA580C]'
-                  : 'bg-white border-[#14261C]/20 text-[#14261C] hover:bg-black/5'
+                  ? 'bg-[#E85B19] text-white border-[#E85B19]'
+                  : 'bg-white border-[#181B1D]/20 text-[#181B1D] hover:bg-black/5'
               }`}
             >
               <MessageCircle className="w-3 h-3" />
@@ -746,7 +746,7 @@ export function TrackOrderCard({
             <button
               type="button"
               onClick={() => onShowQr(order.id)}
-              className="min-h-[34px] px-3 py-1.5 rounded-full bg-[#14261C] text-[#F7F6F2] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer hover:bg-[#233D2B]"
+              className="min-h-[34px] px-3 py-1.5 rounded-full bg-[#181B1D] text-[#F7F6F2] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer hover:bg-[#233D2B]"
             >
               <QrCode className="w-3 h-3" /> Kode Bayar
             </button>
@@ -1135,10 +1135,10 @@ export function MyKojiDashboard({
   return (
     <div className="space-y-4">
       {/* 1. My Koji Membership Hero Card with Separated Balances */}
-      <div className="rounded-2xl bg-[#14261C] text-[#F7F6F2] p-5 space-y-4 shadow-lg">
+      <div className="rounded-2xl bg-[#181B1D] text-[#F7F6F2] p-5 space-y-4 shadow-lg">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <div className="text-[11px] font-mono uppercase tracking-widest text-[#EA580C] flex items-center gap-1.5">
+            <div className="text-[11px] font-mono uppercase tracking-widest text-[#E85B19] flex items-center gap-1.5">
               <Award className="w-3.5 h-3.5" />
               KOJI PEOPLE · MY KOJI
             </div>
@@ -1147,7 +1147,7 @@ export function MyKojiDashboard({
           </div>
           <div className="text-right">
             <div className="text-[11px] font-mono opacity-70">TIER LIFETIME</div>
-            <div className="font-bold text-sm text-[#EA580C]">{member.tier}</div>
+            <div className="font-bold text-sm text-[#E85B19]">{member.tier}</div>
           </div>
         </div>
 
@@ -1161,7 +1161,7 @@ export function MyKojiDashboard({
           </div>
           <div className="w-full h-1.5 rounded-full bg-white/15 overflow-hidden">
             <div
-              className="h-full bg-[#EA580C] rounded-full transition-all duration-500"
+              className="h-full bg-[#E85B19] rounded-full transition-all duration-500"
               style={{ width: `${tierPct}%` }}
             />
           </div>
@@ -1173,7 +1173,7 @@ export function MyKojiDashboard({
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2.5 border-t border-white/15">
           <div className="rounded-xl bg-white/8 px-2.5 py-2">
             <div className="text-[11px] font-mono opacity-65">SIAP PAKAI</div>
-            <div className="font-mono font-bold text-lg tabular-nums text-[#EA580C]">
+            <div className="font-mono font-bold text-lg tabular-nums text-[#E85B19]">
               {spendablePoints}
             </div>
           </div>
@@ -1199,17 +1199,17 @@ export function MyKojiDashboard({
       </div>
 
       {/* 2. Three Automated Habit Pass Campaigns (Habit Progress / Qualifying Visits) */}
-      <div className="bg-white/85 border border-[#14261C]/12 rounded-2xl p-4 space-y-3">
+      <div className="bg-white/85 border border-[#181B1D]/12 rounded-2xl p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <div className="text-[11px] font-mono uppercase tracking-wider text-[#EA580C] font-bold">
+            <div className="text-[11px] font-mono uppercase tracking-wider text-[#E85B19] font-bold">
               KOJI HABIT PROGRESS
             </div>
-            <h3 className="text-sm font-bold text-[#14261C] m-0">
+            <h3 className="text-sm font-bold text-[#181B1D] m-0">
               3 Habit Pass Otomatis (5 Qualifying Visits)
             </h3>
           </div>
-          <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#14261C]/10 text-[#14261C] font-semibold">
+          <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#181B1D]/10 text-[#181B1D] font-semibold">
             Auto-Verified Paid Orders
           </span>
         </div>
@@ -1233,7 +1233,7 @@ export function MyKojiDashboard({
             return (
               <div
                 key={camp.id}
-                className="rounded-xl overflow-hidden border border-[#14261C]/12 bg-[#14261C] text-[#F7F6F2]"
+                className="rounded-xl overflow-hidden border border-[#181B1D]/12 bg-[#181B1D] text-[#F7F6F2]"
               >
                 <div className="flex items-start gap-3 p-3">
                   <img
@@ -1292,10 +1292,10 @@ export function MyKojiDashboard({
       </div>
 
       {/* 3. Koji Full Circle 3/3 Milestone */}
-      <div className="rounded-2xl bg-gradient-to-br from-[#14261C] to-[#1d3527] text-[#F7F6F2] p-4 space-y-3 shadow-md border border-[#EA580C]/30">
+      <div className="rounded-2xl bg-gradient-to-br from-[#181B1D] to-[#1d3527] text-[#F7F6F2] p-4 space-y-3 shadow-md border border-[#E85B19]/30">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <div className="text-[11px] font-mono uppercase tracking-wider text-[#EA580C] inline-flex items-center gap-1">
+            <div className="text-[11px] font-mono uppercase tracking-wider text-[#E85B19] inline-flex items-center gap-1">
               <Trophy className="w-3.5 h-3.5" /> KOJI FULL CIRCLE MILESTONE
             </div>
             <h3 className="text-sm font-bold m-0 mt-0.5">
@@ -1303,7 +1303,7 @@ export function MyKojiDashboard({
               {fullCircleStatus.totalPasses})
             </h3>
           </div>
-          <span className="font-mono text-xs px-2.5 py-1 rounded-full bg-white/12 text-[#EA580C] font-bold">
+          <span className="font-mono text-xs px-2.5 py-1 rounded-full bg-white/12 text-[#E85B19] font-bold">
             {member.fullCircleCompletedCount || 0}× Diklaim
           </span>
         </div>
@@ -1311,7 +1311,7 @@ export function MyKojiDashboard({
         <p className="text-xs text-[#F7F6F2]/80 m-0 leading-relaxed">
           Hadiah Full Circle: <strong>{growthConfig.fullCircleMenuRewardTitle}</strong> +{' '}
           <strong>{growthConfig.fullCircleMerchName}</strong> (sisa stok merch:{' '}
-          <span className="font-mono text-[#EA580C]">{growthConfig.fullCircleMerchStock}</span>) +
+          <span className="font-mono text-[#E85B19]">{growthConfig.fullCircleMerchStock}</span>) +
           Pencapaian Full Circle.
         </p>
 
@@ -1320,7 +1320,7 @@ export function MyKojiDashboard({
             {member.digitalAchievements.map((ach) => (
               <span
                 key={ach}
-                className="px-2.5 py-1 rounded-full bg-[#EA580C]/20 border border-[#EA580C]/40 text-[11px] font-bold text-[#F7F6F2]"
+                className="px-2.5 py-1 rounded-full bg-[#E85B19]/20 border border-[#E85B19]/40 text-[11px] font-bold text-[#F7F6F2]"
               >
                 ★ {ach}
               </span>
@@ -1341,7 +1341,7 @@ export function MyKojiDashboard({
             onClick={handleFullCircleClaimClick}
             className={`w-full py-2.5 rounded-full text-xs font-bold transition-colors ${
               fullCircleStatus.canClaimCycleNumber !== null
-                ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white cursor-pointer'
+                ? 'bg-[#E85B19] hover:bg-[#C2410C] text-white cursor-pointer'
                 : 'bg-white/10 text-[#F7F6F2]/50 cursor-not-allowed'
             }`}
           >
@@ -1361,32 +1361,32 @@ export function MyKojiDashboard({
       </div>
 
       {/* 4. Available Loyalty Rewards & Discounts */}
-      <div className="bg-white/80 border border-[#14261C]/12 rounded-2xl p-4 space-y-3.5">
+      <div className="bg-white/80 border border-[#181B1D]/12 rounded-2xl p-4 space-y-3.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Gift className="w-4 h-4 text-[#EA580C]" />
-            <h3 className="text-sm font-bold text-[#14261C] m-0">
+            <Gift className="w-4 h-4 text-[#E85B19]" />
+            <h3 className="text-sm font-bold text-[#181B1D] m-0">
               Hadiah & Diskon Loyalty Tersedia
             </h3>
           </div>
-          <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#14261C]/10 text-[#14261C] font-semibold">
+          <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#181B1D]/10 text-[#181B1D] font-semibold">
             {spendablePoints} pts siap pakai
           </span>
         </div>
 
         {/* Tier Automatic Perk */}
-        <div className="rounded-xl bg-[#14261C]/6 border border-[#14261C]/15 p-3 space-y-2">
+        <div className="rounded-xl bg-[#181B1D]/6 border border-[#181B1D]/15 p-3 space-y-2">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <div className="inline-flex items-center gap-1 text-[11px] font-mono uppercase tracking-wider text-[#14261C] font-bold">
-                <Tag className="w-3 h-3 text-[#EA580C]" /> Benefit Tier {member.tier} (Tanpa Potong Poin)
+              <div className="inline-flex items-center gap-1 text-[11px] font-mono uppercase tracking-wider text-[#181B1D] font-bold">
+                <Tag className="w-3 h-3 text-[#E85B19]" /> Benefit Tier {member.tier} (Tanpa Potong Poin)
               </div>
               <div className="font-bold text-xs mt-0.5">{tierPerk.title}</div>
               <p className="text-[11px] opacity-75 m-0 mt-0.5">{tierPerk.description}</p>
             </div>
           </div>
           <div className="flex items-center justify-between gap-2 pt-1">
-            <span className="text-[11px] font-mono text-[#14261C] font-semibold">
+            <span className="text-[11px] font-mono text-[#181B1D] font-semibold">
               Hemat hingga {formatIDR(tierDiscountPreview)}
             </span>
             {isTierPerkActive ? (
@@ -1394,14 +1394,14 @@ export function MyKojiDashboard({
                 <button
                   type="button"
                   onClick={onGoToCart}
-                  className="px-3 py-1 rounded-full bg-[#14261C] text-[#F7F6F2] text-[11px] font-semibold cursor-pointer"
+                  className="px-3 py-1 rounded-full bg-[#181B1D] text-[#F7F6F2] text-[11px] font-semibold cursor-pointer"
                 >
                   Aktif di Keranjang ✓
                 </button>
                 <button
                   type="button"
                   onClick={onClearPromo}
-                  className="px-2 py-1 rounded-full border border-[#14261C]/20 text-[11px] cursor-pointer"
+                  className="px-2 py-1 rounded-full border border-[#181B1D]/20 text-[11px] cursor-pointer"
                 >
                   Lepas
                 </button>
@@ -1418,7 +1418,7 @@ export function MyKojiDashboard({
                   });
                   onGoToCart();
                 }}
-                className="px-3 py-1 rounded-full bg-[#14261C] hover:bg-[#1D3527] text-[#F7F6F2] text-[11px] font-semibold cursor-pointer transition-colors"
+                className="px-3 py-1 rounded-full bg-[#181B1D] hover:bg-[#1D3527] text-[#F7F6F2] text-[11px] font-semibold cursor-pointer transition-colors"
               >
                 Pakai di Keranjang
               </button>
@@ -1439,11 +1439,11 @@ export function MyKojiDashboard({
               return (
                 <div
                   key={v.id}
-                  className="rounded-xl bg-[#EA580C]/10 border border-[#EA580C]/35 p-3 flex items-center justify-between gap-3"
+                  className="rounded-xl bg-[#E85B19]/10 border border-[#E85B19]/35 p-3 flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
-                    <div className="font-bold text-xs text-[#14261C] flex items-center gap-1.5">
-                      <Ticket className="w-3.5 h-3.5 text-[#EA580C] shrink-0" />
+                    <div className="font-bold text-xs text-[#181B1D] flex items-center gap-1.5">
+                      <Ticket className="w-3.5 h-3.5 text-[#E85B19] shrink-0" />
                       <span className="truncate">{v.rewardTitle}</span>
                     </div>
                     <div className="text-[11px] font-mono text-[#C2410C] mt-0.5">
@@ -1460,7 +1460,7 @@ export function MyKojiDashboard({
                     <button
                       type="button"
                       onClick={onGoToCart}
-                      className="px-3 py-1.5 rounded-full bg-[#14261C] text-[#F7F6F2] text-[11px] font-bold shrink-0 cursor-pointer"
+                      className="px-3 py-1.5 rounded-full bg-[#181B1D] text-[#F7F6F2] text-[11px] font-bold shrink-0 cursor-pointer"
                     >
                       Terpasang ✓
                     </button>
@@ -1478,7 +1478,7 @@ export function MyKojiDashboard({
                         });
                         onGoToCart();
                       }}
-                      className="px-3 py-1.5 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-[11px] font-bold shrink-0 cursor-pointer"
+                      className="px-3 py-1.5 rounded-full bg-[#E85B19] hover:bg-[#C2410C] text-white text-[11px] font-bold shrink-0 cursor-pointer"
                     >
                       Pakai Voucher
                     </button>
@@ -1507,10 +1507,10 @@ export function MyKojiDashboard({
               return (
                 <div
                   key={rw.id}
-                  className="rounded-xl border border-[#14261C]/12 bg-[#14261C]/5 p-3 flex items-center justify-between gap-3"
+                  className="rounded-xl border border-[#181B1D]/12 bg-[#181B1D]/5 p-3 flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
-                    <div className="font-bold text-xs text-[#14261C]">{rw.title}</div>
+                    <div className="font-bold text-xs text-[#181B1D]">{rw.title}</div>
                     <div className="text-[11px] opacity-70 leading-snug mt-0.5">{rw.subtitle}</div>
                     <div className="text-[11px] font-mono opacity-65 mt-1">
                       Min. order {formatIDR(rw.minOrder)} · Hemat {formatIDR(rw.discountAmount)}
@@ -1522,8 +1522,8 @@ export function MyKojiDashboard({
                     onClick={() => handleClaimClick(rw)}
                     className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 transition-colors ${
                       canRedeem
-                        ? 'bg-[#14261C] text-[#F7F6F2] hover:bg-[#1D3527] cursor-pointer'
-                        : 'bg-[#14261C]/10 text-[#14261C]/50 cursor-not-allowed'
+                        ? 'bg-[#181B1D] text-[#F7F6F2] hover:bg-[#1D3527] cursor-pointer'
+                        : 'bg-[#181B1D]/10 text-[#181B1D]/50 cursor-not-allowed'
                     }`}
                   >
                     {isBusy
@@ -1540,9 +1540,9 @@ export function MyKojiDashboard({
       </div>
 
       {/* 5. Collected Points History (Immutable Ledger) */}
-      <div className="bg-white/80 border border-[#14261C]/12 rounded-2xl p-4 space-y-3">
+      <div className="bg-white/80 border border-[#181B1D]/12 rounded-2xl p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-[#14261C] m-0">Riwayat & Ledger Poin Koji</h3>
+          <h3 className="text-sm font-bold text-[#181B1D] m-0">Riwayat & Ledger Poin Koji</h3>
           <div className="flex items-center gap-1">
             {(
               [
@@ -1557,8 +1557,8 @@ export function MyKojiDashboard({
                 onClick={() => setHistoryFilter(f.id)}
                 className={`px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer ${
                   historyFilter === f.id
-                    ? 'bg-[#14261C] text-[#F7F6F2]'
-                    : 'bg-[#14261C]/8 text-[#14261C] hover:bg-[#14261C]/14'
+                    ? 'bg-[#181B1D] text-[#F7F6F2]'
+                    : 'bg-[#181B1D]/8 text-[#181B1D] hover:bg-[#181B1D]/14'
                 }`}
               >
                 {f.label}
@@ -1572,7 +1572,7 @@ export function MyKojiDashboard({
             Belum ada riwayat ledger poin. Pesan menu Koji Space untuk kumpulkan 1 poin tiap Rp 10.000!
           </div>
         ) : (
-          <div className="divide-y divide-[#14261C]/10 max-h-64 overflow-y-auto pr-1">
+          <div className="divide-y divide-[#181B1D]/10 max-h-64 overflow-y-auto pr-1">
             {filteredHistory.map((item) => {
               const isGain = item.pointsDelta > 0;
               return (
@@ -1584,7 +1584,7 @@ export function MyKojiDashboard({
                           ? 'bg-amber-100 text-amber-800'
                           : isGain
                           ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-[#EA580C]/15 text-[#C2410C]'
+                          : 'bg-[#E85B19]/15 text-[#C2410C]'
                       }`}
                     >
                       {isGain ? (
@@ -1594,7 +1594,7 @@ export function MyKojiDashboard({
                       )}
                     </div>
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-[#14261C] truncate">{item.title}</div>
+                      <div className="text-xs font-bold text-[#181B1D] truncate">{item.title}</div>
                       <div className="text-[11px] opacity-70 leading-snug">{item.subtitle}</div>
                       <div className="text-[11px] font-mono opacity-55 mt-0.5">{item.dateLabel}</div>
                     </div>
@@ -1618,12 +1618,12 @@ export function MyKojiDashboard({
       </div>
 
       {/* 6. Signed Member QR (KP1) */}
-      <div className="bg-white/80 border border-[#14261C]/12 rounded-2xl p-4 space-y-3">
+      <div className="bg-white/80 border border-[#181B1D]/12 rounded-2xl p-4 space-y-3">
         <div className="flex items-center gap-4">
           <QrCodeBox value={signedMemberQr} size={90} />
           <div className="text-xs space-y-1.5 min-w-0 flex-1">
-            <div className="font-bold text-sm flex items-center gap-1.5 text-[#14261C]">
-              <ShieldCheck className="w-4 h-4 text-[#EA580C] shrink-0" />
+            <div className="font-bold text-sm flex items-center gap-1.5 text-[#181B1D]">
+              <ShieldCheck className="w-4 h-4 text-[#E85B19] shrink-0" />
               Signed Member QR · {member.memberCode}
             </div>
             <p className="opacity-75 m-0 leading-relaxed">
@@ -1632,7 +1632,7 @@ export function MyKojiDashboard({
             <button
               type="button"
               onClick={() => copyValue('qr', signedMemberQr)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#14261C]/10 text-[#14261C] text-[11px] font-mono font-bold cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#181B1D]/10 text-[#181B1D] text-[11px] font-mono font-bold cursor-pointer"
             >
               <Copy className="w-3 h-3" />
               {copiedKey === 'qr' ? 'Payload QR Tersalin ✓' : 'Salin Payload QR (KP1)'}
@@ -1642,13 +1642,13 @@ export function MyKojiDashboard({
       </div>
 
       {/* 7. Koji People Referral Program */}
-      <div className="bg-white/80 border border-[#14261C]/12 rounded-2xl p-4 space-y-3">
+      <div className="bg-white/80 border border-[#181B1D]/12 rounded-2xl p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Users className="w-4 h-4 text-[#EA580C]" />
-            <h3 className="text-sm font-bold text-[#14261C] m-0">Referral Koji People</h3>
+            <Users className="w-4 h-4 text-[#E85B19]" />
+            <h3 className="text-sm font-bold text-[#181B1D] m-0">Referral Koji People</h3>
           </div>
-          <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#14261C]/10 text-[#14261C] font-bold">
+          <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#181B1D]/10 text-[#181B1D] font-bold">
             {qualifiedRefCount} teman qualified
           </span>
         </div>
@@ -1660,14 +1660,14 @@ export function MyKojiDashboard({
           <strong>setelah transaksi berbayar pertama temanmu lunas</strong> (0 poin saat daftar).
         </p>
 
-        <div className="flex items-center gap-2 bg-[#14261C]/6 border border-[#14261C]/12 rounded-xl px-3 py-2">
-          <span className="text-[11px] font-mono truncate flex-1 text-[#14261C]">
+        <div className="flex items-center gap-2 bg-[#181B1D]/6 border border-[#181B1D]/12 rounded-xl px-3 py-2">
+          <span className="text-[11px] font-mono truncate flex-1 text-[#181B1D]">
             {shareReferralUrl}
           </span>
           <button
             type="button"
             onClick={() => copyValue('ref-link', shareReferralUrl)}
-            className="px-2.5 py-1 rounded-full bg-[#14261C] text-[#F7F6F2] text-[11px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+            className="px-2.5 py-1 rounded-full bg-[#181B1D] text-[#F7F6F2] text-[11px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
           >
             <Share2 className="w-3 h-3" />
             {copiedKey === 'ref-link' ? 'Tersalin ✓' : 'Salin Link'}
@@ -1690,12 +1690,12 @@ export function MyKojiDashboard({
                 value={refInput}
                 onChange={(e) => setRefInput(e.target.value)}
                 placeholder="Punya kode referral teman? (mis. KP-12345)"
-                className="flex-1 px-3 py-1.5 rounded-lg bg-white border border-[#14261C]/15 text-xs font-mono"
+                className="flex-1 px-3 py-1.5 rounded-lg bg-white border border-[#181B1D]/15 text-xs font-mono"
               />
               <button
                 type="submit"
                 disabled={refBusy || !refInput.trim()}
-                className="px-3 py-1.5 rounded-lg bg-[#EA580C] text-white text-xs font-bold cursor-pointer disabled:opacity-50 shrink-0"
+                className="px-3 py-1.5 rounded-lg bg-[#E85B19] text-white text-xs font-bold cursor-pointer disabled:opacity-50 shrink-0"
               >
                 {refBusy ? '...' : 'Klaim Kode'}
               </button>
@@ -1704,16 +1704,16 @@ export function MyKojiDashboard({
         )}
 
         {refNotice && (
-          <div className="text-[11px] bg-[#14261C]/8 border border-[#14261C]/15 text-[#14261C] rounded-lg px-3 py-2">
+          <div className="text-[11px] bg-[#181B1D]/8 border border-[#181B1D]/15 text-[#181B1D] rounded-lg px-3 py-2">
             {refNotice}
           </div>
         )}
       </div>
 
       {/* 8. Profile Editor & Marketing Consent / Opt-Out */}
-      <div className="bg-white/75 border border-[#14261C]/10 rounded-xl p-4 space-y-3">
+      <div className="bg-white/75 border border-[#181B1D]/10 rounded-xl p-4 space-y-3">
         <div className="flex items-center justify-between">
-          <div className="text-xs font-bold text-[#14261C]">Profil & Preferensi CRM</div>
+          <div className="text-xs font-bold text-[#181B1D]">Profil & Preferensi CRM</div>
           <button
             type="button"
             onClick={() => {
@@ -1721,7 +1721,7 @@ export function MyKojiDashboard({
               setEditMemberPhone(member.phone || '');
               setEditingProfile((v) => !v);
             }}
-            className="text-[11px] font-semibold text-[#14261C] inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0"
+            className="text-[11px] font-semibold text-[#181B1D] inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0"
           >
             <Edit3 className="w-3 h-3" /> {editingProfile ? 'Batal' : 'Ubah Data'}
           </button>
@@ -1736,7 +1736,7 @@ export function MyKojiDashboard({
               value={editMemberName}
               onChange={(e) => setEditMemberName(e.target.value)}
               placeholder="Nama lengkap"
-              className="w-full px-3 py-2 rounded-lg bg-white border border-[#14261C]/15 text-xs"
+              className="w-full px-3 py-2 rounded-lg bg-white border border-[#181B1D]/15 text-xs"
             />
             <input
               type="tel"
@@ -1744,12 +1744,12 @@ export function MyKojiDashboard({
               value={editMemberPhone}
               onChange={(e) => setEditMemberPhone(e.target.value)}
               placeholder="No. WhatsApp"
-              className="w-full px-3 py-2 rounded-lg bg-white border border-[#14261C]/15 text-xs"
+              className="w-full px-3 py-2 rounded-lg bg-white border border-[#181B1D]/15 text-xs"
             />
             <button
               type="submit"
               disabled={savingProfile}
-              className="w-full py-2 rounded-full bg-[#14261C] text-[#F7F6F2] text-xs font-semibold cursor-pointer disabled:opacity-50"
+              className="w-full py-2 rounded-full bg-[#181B1D] text-[#F7F6F2] text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
               {savingProfile ? 'Menyimpan...' : 'Simpan Profil'}
             </button>
@@ -1771,10 +1771,10 @@ export function MyKojiDashboard({
         )}
 
         {onToggleMarketingConsent && (
-          <div className="pt-2.5 border-t border-[#14261C]/10 flex items-center justify-between gap-3">
+          <div className="pt-2.5 border-t border-[#181B1D]/10 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-[11px] font-bold text-[#14261C] flex items-center gap-1">
-                <Lock className="w-3 h-3 text-[#EA580C]" /> Notifikasi Habit & Promo CRM
+              <div className="text-[11px] font-bold text-[#181B1D] flex items-center gap-1">
+                <Lock className="w-3 h-3 text-[#E85B19]" /> Notifikasi Habit & Promo CRM
               </div>
               <div className="text-[11px] opacity-65">
                 {marketingActive

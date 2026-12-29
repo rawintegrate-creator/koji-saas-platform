@@ -255,21 +255,21 @@ export const KdsOrderDrawer: React.FC<KdsOrderDrawerProps> = ({
           label: 'Tarik ke POS & Mulai Buat',
           patch: { status: 'preparing' as const, confirmToPos: true },
           Icon: ArrowDownToLine,
-          cls: 'bg-[#EA580C] hover:bg-[#C2410C] text-white',
+          cls: 'bg-[#E85B19] hover:bg-[#C2410C] text-white',
         }
       : order.status === 'pending'
       ? {
           label: 'Mulai Racik (Brewing)',
           patch: { status: 'preparing' as const, confirmToPos: true },
           Icon: Sparkles,
-          cls: 'bg-[#EA580C] hover:bg-[#C2410C] text-white',
+          cls: 'bg-[#E85B19] hover:bg-[#C2410C] text-white',
         }
       : order.status === 'preparing'
       ? {
           label: 'Pesanan Siap',
           patch: { status: 'ready' as const },
           Icon: Sparkles,
-          cls: 'bg-[#14261C] hover:bg-[#233D2B] text-[#F7F6F2]',
+          cls: 'bg-[#181B1D] hover:bg-[#233D2B] text-[#F7F6F2]',
         }
       : order.status === 'ready'
       ? {
@@ -333,7 +333,7 @@ export const KdsOrderDrawer: React.FC<KdsOrderDrawerProps> = ({
               onClick={() => setActiveTab('detail')}
               className={`min-h-[44px] rounded-xl text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors ${
                 activeTab === 'detail'
-                  ? 'bg-[#14261C] text-[#F7F6F2] dark:bg-[#EA580C] dark:text-white'
+                  ? 'bg-[#181B1D] text-[#F7F6F2] dark:bg-[#E85B19] dark:text-white'
                   : 'bg-white dark:bg-[#1A2E23] text-neutral-700 dark:text-[#F7F6F2]/75 border border-neutral-200 dark:border-white/10'
               }`}
             >
@@ -345,7 +345,7 @@ export const KdsOrderDrawer: React.FC<KdsOrderDrawerProps> = ({
               onClick={() => setActiveTab('chat')}
               className={`min-h-[44px] rounded-xl text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors ${
                 activeTab === 'chat'
-                  ? 'bg-[#14261C] text-[#F7F6F2] dark:bg-[#EA580C] dark:text-white'
+                  ? 'bg-[#181B1D] text-[#F7F6F2] dark:bg-[#E85B19] dark:text-white'
                   : 'bg-white dark:bg-[#1A2E23] text-neutral-700 dark:text-[#F7F6F2]/75 border border-neutral-200 dark:border-white/10'
               }`}
             >
@@ -390,7 +390,7 @@ export const KdsOrderDrawer: React.FC<KdsOrderDrawerProps> = ({
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-neutral-500 dark:text-[#F7F6F2]/60">Meja / Alamat</span>
-                    <span className="font-semibold text-[#14261C] dark:text-[#EA580C] text-right">
+                    <span className="font-semibold text-[#181B1D] dark:text-[#E85B19] text-right">
                       {order.tableOrAddress}
                     </span>
                   </div>
@@ -449,7 +449,7 @@ export const KdsOrderDrawer: React.FC<KdsOrderDrawerProps> = ({
                             {it.qty}× {it.name}
                           </div>
                           {it.variant && (
-                            <div className="text-[11px] font-mono text-[#EA580C] mt-0.5">
+                            <div className="text-[11px] font-mono text-[#E85B19] mt-0.5">
                               {it.variant}
                             </div>
                           )}
@@ -472,26 +472,26 @@ export const KdsOrderDrawer: React.FC<KdsOrderDrawerProps> = ({
                     <span className="font-mono tabular-nums">{formatIDR(order.subtotal)}</span>
                   </div>
                   {(order.bundleDiscount || 0) > 0 && (
-                    <div className="flex justify-between text-[#EA580C]">
+                    <div className="flex justify-between text-[#E85B19]">
                       <span>Diskon Bundle</span>
                       <span className="font-mono tabular-nums">-{formatIDR(order.bundleDiscount || 0)}</span>
                     </div>
                   )}
                   {(order.tierDiscountApplied || 0) > 0 && (
-                    <div className="flex justify-between text-[#EA580C]">
+                    <div className="flex justify-between text-[#E85B19]">
                       <span>Benefit Tier Koji</span>
                       <span className="font-mono tabular-nums">-{formatIDR(order.tierDiscountApplied || 0)}</span>
                     </div>
                   )}
                   {(order.appliedVoucherDiscount || 0) > 0 && (
-                    <div className="flex justify-between text-[#EA580C]">
+                    <div className="flex justify-between text-[#E85B19]">
                       <span>Voucher Koji People</span>
                       <span className="font-mono tabular-nums">-{formatIDR(order.appliedVoucherDiscount || 0)}</span>
                     </div>
                   )}
                   {order.discount > 0 &&
                     !(order.bundleDiscount || order.tierDiscountApplied || order.appliedVoucherDiscount) && (
-                      <div className="flex justify-between text-[#EA580C]">
+                      <div className="flex justify-between text-[#E85B19]">
                         <span>Diskon / Promo</span>
                         <span className="font-mono tabular-nums">-{formatIDR(order.discount)}</span>
                       </div>
@@ -523,7 +523,7 @@ export const KdsOrderDrawer: React.FC<KdsOrderDrawerProps> = ({
                         onClick={() =>
                           printKitchenTicket(order, storeConfig, products, loadThermalPaperWidth(), 'all')
                         }
-                        className="min-h-[44px] px-3 rounded-xl border border-[#EA580C]/40 bg-orange-50 dark:bg-orange-950/40 text-[#C2410C] dark:text-orange-300 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="min-h-[44px] px-3 rounded-xl border border-[#E85B19]/40 bg-orange-50 dark:bg-orange-950/40 text-[#C2410C] dark:text-orange-300 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <Printer className="w-4 h-4" />
                         Cetak Tiket
@@ -533,7 +533,7 @@ export const KdsOrderDrawer: React.FC<KdsOrderDrawerProps> = ({
                         onClick={() =>
                           printThermalReceipt(order, storeConfig, loadThermalPaperWidth(), staffName)
                         }
-                        className="min-h-[44px] px-3 rounded-xl border border-neutral-300 dark:border-white/15 bg-white dark:bg-[#1A2E23] text-[#14261C] dark:text-[#F7F6F2] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="min-h-[44px] px-3 rounded-xl border border-neutral-300 dark:border-white/15 bg-white dark:bg-[#1A2E23] text-[#181B1D] dark:text-[#F7F6F2] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <Printer className="w-4 h-4" />
                         Cetak Struk
@@ -684,7 +684,7 @@ export const KdsOrderDrawer: React.FC<KdsOrderDrawerProps> = ({
                 <div className="rounded-xl border border-amber-300/70 dark:border-amber-500/30 bg-amber-50/60 dark:bg-[#1A2E23] p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-amber-950 dark:text-amber-200">
-                      <ShieldAlert className="w-3.5 h-3.5 text-[#EA580C]" />
+                      <ShieldAlert className="w-3.5 h-3.5 text-[#E85B19]" />
                       <span>Mode 2 · Catatan Internal Staf</span>
                     </div>
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-200/70 dark:bg-amber-500/20 text-amber-950 dark:text-amber-200 text-[11px] font-mono font-semibold">
@@ -732,12 +732,12 @@ export const KdsOrderDrawer: React.FC<KdsOrderDrawerProps> = ({
                       value={noteInput}
                       onChange={(e) => setNoteInput(e.target.value)}
                       placeholder="Tulis koordinasi dapur/bar (misal: ganti oat milk)..."
-                      className="flex-1 min-h-[42px] px-3 rounded-lg bg-white dark:bg-[#122117] border border-amber-300/70 dark:border-white/15 text-xs focus:outline-none focus:border-[#EA580C]"
+                      className="flex-1 min-h-[42px] px-3 rounded-lg bg-white dark:bg-[#122117] border border-amber-300/70 dark:border-white/15 text-xs focus:outline-none focus:border-[#E85B19]"
                     />
                     <button
                       type="submit"
                       disabled={!noteInput.trim() || sendingNote}
-                      className="min-h-[42px] px-3.5 rounded-lg bg-[#14261C] dark:bg-[#EA580C] text-[#F7F6F2] dark:text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-45 shrink-0"
+                      className="min-h-[42px] px-3.5 rounded-lg bg-[#181B1D] dark:bg-[#E85B19] text-[#F7F6F2] dark:text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-45 shrink-0"
                     >
                       <Send className="w-3.5 h-3.5" />
                     </button>

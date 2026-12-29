@@ -8,11 +8,27 @@ export interface PlatformFeatureDto {
 
 export interface PlatformHealthDto {
   ok: boolean;
-  storageMode: 'postgres-configured' | 'local-json-fallback';
+  storageMode: 'postgres-connected' | 'postgres-error-fallback' | 'local-json-fallback';
   catalogCount: number;
   tenantCount: number;
   entitlementCount: number;
   rndProjectCount: number;
+}
+
+export interface NavBuilderItemDto {
+  id: string;
+  label: string;
+  routeKey: string;
+  featureKey: string;
+  visible: boolean;
+  order: number;
+}
+
+export interface FormFieldSchemaDto {
+  id: string;
+  label: string;
+  fieldType: 'text' | 'number' | 'currency' | 'photo' | 'select' | 'textarea';
+  required: boolean;
 }
 
 export interface PlatformTenantDto {
@@ -192,4 +208,54 @@ export async function releaseRndProject(
     body: JSON.stringify({ tenantId }),
   });
   return parseJsonOrThrow(res, 'Failed to release R&D project');
+}
+
+export async function fetchNavigationConfig(
+  tenantId = 'tenant-koji-space',
+  resolveBearer?: () => Promise<string | null>
+): Promise<{ items: NavBuilderItemDto[] }> {
+  const res = await fetch(`/api/platform/builders/navigation?tenantId=${encodeURIComponent(tenantId)}`, {
+    credentials: 'include',
+    headers: await authHeaders(resolveBearer),
+  });
+  return parseJsonOrThrow(res, 'Failed to load navigation config');
+}
+
+export async function saveNavigationConfig(
+  items: NavBuilderItemDto[],
+  tenantId = 'tenant-koji-space',
+  resolveBearer?: () => Promise<string | null>
+): Promise<{ items: NavBuilderItemDto[] }> {
+  const res = await fetch('/api/platform/builders/navigation', {
+    method: 'PUT',
+    credentials: 'include',
+    headers: await authHeaders(resolveBearer),
+    body: JSON.stringify({ tenantId, items }),
+  });
+  return parseJsonOrThrow(res, 'Failed to save navigation config');
+}
+
+export async function fetchFormSchema(
+  tenantId = 'tenant-koji-space',
+  resolveBearer?: () => Promise<string | null>
+): Promise<{ fields: FormFieldSchemaDto[] }> {
+  const res = await fetch(`/api/platform/builders/forms?tenantId=${encodeURIComponent(tenantId)}`, {
+    credentials: 'include',
+    headers: await authHeaders(resolveBearer),
+  });
+  return parseJsonOrThrow(res, 'Failed to load form schema');
+}
+
+export async function saveFormSchema(
+  fields: FormFieldSchemaDto[],
+  tenantId = 'tenant-koji-space',
+  resolveBearer?: () => Promise<string | null>
+): Promise<{ fields: FormFieldSchemaDto[] }> {
+  const res = await fetch('/api/platform/builders/forms', {
+    method: 'PUT',
+    credentials: 'include',
+    headers: await authHeaders(resolveBearer),
+    body: JSON.stringify({ tenantId, fields }),
+  });
+  return parseJsonOrThrow(res, 'Failed to save form schema');
 }

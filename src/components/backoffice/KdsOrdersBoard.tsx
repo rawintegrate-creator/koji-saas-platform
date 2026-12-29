@@ -225,7 +225,7 @@ const KdsTicketCardContent: React.FC<
           label: !order.posConfirmed ? 'Tarik ke POS & Mulai Buat' : 'Mulai Racik',
           patch: { status: 'preparing' as OrderStatus, confirmToPos: true },
           btnClass:
-            'bg-[#EA580C] hover:bg-[#C2410C] text-white',
+            'bg-[#E85B19] hover:bg-[#C2410C] text-white',
           icon: <ArrowDownToLine className="w-4 h-4 shrink-0" />,
         }
       : order.status === 'preparing'
@@ -250,8 +250,8 @@ const KdsTicketCardContent: React.FC<
     <div
       className={`rounded-xl border transition-colors ${
         isOverlay
-          ? 'bg-white dark:bg-[#14261C] border-[#14261C] dark:border-emerald-500 shadow-2xl ring-2 ring-[#14261C]/20 dark:ring-emerald-500/30'
-          : 'bg-white dark:bg-[#14261C] border-neutral-200 dark:border-[#243E2F] shadow-xs'
+          ? 'bg-white dark:bg-[#181B1D] border-[#181B1D] dark:border-emerald-500 shadow-2xl ring-2 ring-[#181B1D]/20 dark:ring-emerald-500/30'
+          : 'bg-white dark:bg-[#181B1D] border-neutral-200 dark:border-[#243E2F] shadow-xs'
       } p-3.5 space-y-3 select-none`}
     >
       {/* Top Drag Header + Elapsed Timer */}
@@ -405,7 +405,7 @@ const KdsTicketCardContent: React.FC<
             <button
               type="button"
               onClick={() => onPrintTicket(order)}
-              className="min-h-[44px] px-2.5 py-2 rounded-lg border border-[#EA580C]/40 bg-orange-50 dark:bg-orange-950/35 text-[#C2410C] dark:text-orange-300 text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+              className="min-h-[44px] px-2.5 py-2 rounded-lg border border-[#E85B19]/40 bg-orange-50 dark:bg-orange-950/35 text-[#C2410C] dark:text-orange-300 text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
               title="Cetak Tiket Bar/Dapur"
             >
               <Printer className="w-4 h-4 shrink-0" />
@@ -511,7 +511,7 @@ const DroppableKdsColumn: React.FC<DroppableKdsColumnProps> = ({
   return (
     <section
       ref={setNodeRef}
-      className={`rounded-xl border border-neutral-200 dark:border-[#243E2F] bg-neutral-100/80 dark:bg-[#14261C]/90 p-3 flex flex-col min-h-[300px] md:min-h-[460px] transition-colors ${
+      className={`rounded-xl border border-neutral-200 dark:border-[#243E2F] bg-neutral-100/80 dark:bg-[#181B1D]/90 p-3 flex flex-col min-h-[300px] md:min-h-[460px] transition-colors ${
         isOver ? dropRing : ''
       }`}
     >
@@ -810,13 +810,13 @@ export const KdsOrdersBoard: React.FC<KdsOrdersBoardWithTableProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2">
               {/* View Switcher */}
-              <div className="inline-flex items-center p-1 rounded-lg bg-neutral-100 dark:bg-[#14261C] border border-neutral-200 dark:border-[#243E2F]">
+              <div className="inline-flex items-center p-1 rounded-lg bg-neutral-100 dark:bg-[#181B1D] border border-neutral-200 dark:border-[#243E2F]">
                 <button
                   type="button"
                   onClick={() => setViewMode('pipeline')}
                   className={`min-h-[38px] px-3 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
                     viewMode === 'pipeline'
-                      ? 'bg-[#14261C] dark:bg-emerald-600 text-white shadow-xs'
+                      ? 'bg-[#181B1D] dark:bg-emerald-600 text-white shadow-xs'
                       : 'text-neutral-600 dark:text-slate-300 hover:text-neutral-900 dark:hover:text-white'
                   }`}
                 >
@@ -828,7 +828,7 @@ export const KdsOrdersBoard: React.FC<KdsOrdersBoardWithTableProps> = ({
                   onClick={() => setViewMode('table')}
                   className={`min-h-[38px] px-3 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
                     viewMode === 'table'
-                      ? 'bg-[#14261C] dark:bg-emerald-600 text-white shadow-xs'
+                      ? 'bg-[#181B1D] dark:bg-emerald-600 text-white shadow-xs'
                       : 'text-neutral-600 dark:text-slate-300 hover:text-neutral-900 dark:hover:text-white'
                   }`}
                 >
@@ -839,7 +839,7 @@ export const KdsOrdersBoard: React.FC<KdsOrdersBoardWithTableProps> = ({
 
               {/* Station Filter */}
               {viewMode === 'pipeline' && (
-                <div className="inline-flex items-center p-1 rounded-lg bg-neutral-100 dark:bg-[#14261C] border border-neutral-200 dark:border-[#243E2F]">
+                <div className="inline-flex items-center p-1 rounded-lg bg-neutral-100 dark:bg-[#181B1D] border border-neutral-200 dark:border-[#243E2F]">
                   {(
                     [
                       { id: 'all', label: 'Semua Station' },
@@ -868,7 +868,7 @@ export const KdsOrdersBoard: React.FC<KdsOrdersBoardWithTableProps> = ({
               <button
                 type="button"
                 onClick={onToggleKdsDark}
-                className="min-h-[44px] px-3.5 py-2 rounded-lg border border-neutral-200 dark:border-[#2D4D3B] bg-neutral-50 dark:bg-[#14261C] text-neutral-700 dark:text-slate-200 hover:bg-neutral-100 dark:hover:bg-[#233E2E] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                className="min-h-[44px] px-3.5 py-2 rounded-lg border border-neutral-200 dark:border-[#2D4D3B] bg-neutral-50 dark:bg-[#181B1D] text-neutral-700 dark:text-slate-200 hover:bg-neutral-100 dark:hover:bg-[#233E2E] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                 title={kdsDark ? 'Ganti ke KDS Terang' : 'Ganti ke KDS Gelap'}
               >
                 {kdsDark ? (
@@ -888,7 +888,7 @@ export const KdsOrdersBoard: React.FC<KdsOrdersBoardWithTableProps> = ({
                 <button
                   type="button"
                   onClick={onToggleFocusMode}
-                  className="min-h-[44px] px-3.5 py-2 rounded-lg border border-neutral-200 dark:border-[#2D4D3B] bg-neutral-50 dark:bg-[#14261C] text-neutral-700 dark:text-slate-200 hover:bg-neutral-100 dark:hover:bg-[#233E2E] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                  className="min-h-[44px] px-3.5 py-2 rounded-lg border border-neutral-200 dark:border-[#2D4D3B] bg-neutral-50 dark:bg-[#181B1D] text-neutral-700 dark:text-slate-200 hover:bg-neutral-100 dark:hover:bg-[#233E2E] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                   title={focusMode ? 'Tampilkan sidebar & header' : 'Layar penuh fokus barista'}
                 >
                   {focusMode ? (
@@ -908,7 +908,7 @@ export const KdsOrdersBoard: React.FC<KdsOrdersBoardWithTableProps> = ({
               <button
                 type="button"
                 onClick={() => setHistoryOpen(true)}
-                className="min-h-[44px] px-3.5 py-2 rounded-lg border border-neutral-200 dark:border-[#2D4D3B] bg-neutral-50 dark:bg-[#14261C] text-neutral-700 dark:text-slate-200 hover:bg-neutral-100 dark:hover:bg-[#233E2E] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                className="min-h-[44px] px-3.5 py-2 rounded-lg border border-neutral-200 dark:border-[#2D4D3B] bg-neutral-50 dark:bg-[#181B1D] text-neutral-700 dark:text-slate-200 hover:bg-neutral-100 dark:hover:bg-[#233E2E] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <History className="w-4 h-4 shrink-0" />
                 <span>Riwayat</span>
@@ -958,7 +958,7 @@ export const KdsOrdersBoard: React.FC<KdsOrdersBoardWithTableProps> = ({
                 <select
                   value={channelFilter}
                   onChange={(e) => onChannelFilterChange(e.target.value as 'all' | OrderChannel)}
-                  className="min-h-[40px] px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-[#2D4D3B] bg-white dark:bg-[#14261C] text-neutral-800 dark:text-slate-100 text-xs font-medium"
+                  className="min-h-[40px] px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-[#2D4D3B] bg-white dark:bg-[#181B1D] text-neutral-800 dark:text-slate-100 text-xs font-medium"
                 >
                   <option value="all">Semua Channel</option>
                   {ORDER_CHANNELS.map((ch) => (
@@ -974,7 +974,7 @@ export const KdsOrdersBoard: React.FC<KdsOrdersBoardWithTableProps> = ({
                     value={searchQuery}
                     onChange={(e) => onSearchQueryChange(e.target.value)}
                     placeholder="Cari order / pelanggan / meja..."
-                    className="min-h-[40px] pl-8 pr-3 py-1.5 rounded-lg border border-neutral-200 dark:border-[#2D4D3B] bg-white dark:bg-[#14261C] text-neutral-900 dark:text-slate-100 text-xs w-56 focus:outline-none focus:border-[#14261C] dark:focus:border-emerald-500"
+                    className="min-h-[40px] pl-8 pr-3 py-1.5 rounded-lg border border-neutral-200 dark:border-[#2D4D3B] bg-white dark:bg-[#181B1D] text-neutral-900 dark:text-slate-100 text-xs w-56 focus:outline-none focus:border-[#181B1D] dark:focus:border-emerald-500"
                   />
                 </div>
               </div>
@@ -990,7 +990,7 @@ export const KdsOrdersBoard: React.FC<KdsOrdersBoardWithTableProps> = ({
             {PIPELINE_COLUMNS.map((col) => (
               <div
                 key={col.status}
-                className="rounded-xl border border-neutral-200 dark:border-[#243E2F] bg-neutral-100/80 dark:bg-[#14261C]/90 p-3 h-[460px] animate-pulse"
+                className="rounded-xl border border-neutral-200 dark:border-[#243E2F] bg-neutral-100/80 dark:bg-[#181B1D]/90 p-3 h-[460px] animate-pulse"
               />
             ))}
           </div>
@@ -1017,8 +1017,8 @@ export const KdsOrdersBoard: React.FC<KdsOrdersBoardWithTableProps> = ({
                   onClick={() => setMobileStage(st.id)}
                   className={`min-h-[42px] px-2 rounded-lg text-[11px] font-bold flex flex-col items-center justify-center leading-tight border cursor-pointer transition-colors ${
                     mobileStage === st.id
-                      ? 'bg-[#14261C] text-[#F7F6F2] border-[#14261C] dark:bg-emerald-600 dark:border-emerald-600'
-                      : 'bg-neutral-50 text-neutral-700 border-neutral-200 dark:bg-[#14261C] dark:text-slate-300 dark:border-[#243E2F]'
+                      ? 'bg-[#181B1D] text-[#F7F6F2] border-[#181B1D] dark:bg-emerald-600 dark:border-emerald-600'
+                      : 'bg-neutral-50 text-neutral-700 border-neutral-200 dark:bg-[#181B1D] dark:text-slate-300 dark:border-[#243E2F]'
                   }`}
                 >
                   <span>{st.label}</span>
@@ -1103,7 +1103,7 @@ export const KdsOrdersBoard: React.FC<KdsOrdersBoardWithTableProps> = ({
             </div>
 
             <div className="px-5 py-3 border-b border-neutral-200 dark:border-[#243E2F] flex items-center justify-between gap-2">
-              <div className="inline-flex items-center p-1 rounded-lg bg-neutral-100 dark:bg-[#14261C] border border-neutral-200 dark:border-[#243E2F]">
+              <div className="inline-flex items-center p-1 rounded-lg bg-neutral-100 dark:bg-[#181B1D] border border-neutral-200 dark:border-[#243E2F]">
                 {(
                   [
                     { id: 'all', label: 'Semua' },
@@ -1143,7 +1143,7 @@ export const KdsOrdersBoard: React.FC<KdsOrdersBoardWithTableProps> = ({
                       key={ord.id}
                       type="button"
                       onClick={() => onOpenOrder(ord, 'detail')}
-                      className="w-full text-left rounded-xl border border-neutral-200 dark:border-[#243E2F] bg-neutral-50/70 dark:bg-[#14261C] hover:bg-neutral-100 dark:hover:bg-[#233E2E] p-3.5 space-y-1.5 cursor-pointer transition-colors"
+                      className="w-full text-left rounded-xl border border-neutral-200 dark:border-[#243E2F] bg-neutral-50/70 dark:bg-[#181B1D] hover:bg-neutral-100 dark:hover:bg-[#233E2E] p-3.5 space-y-1.5 cursor-pointer transition-colors"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">

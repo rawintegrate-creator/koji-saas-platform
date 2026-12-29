@@ -59,11 +59,20 @@ export interface ResolvedStaffCaller {
   role: PortalStaffRole;
   account: SafeStaffAccount;
   authSource: 'bearer' | 'cookie';
+  tenantId?: string;
 }
 
 const STAFF_COOKIE_NAME = 'koji_staff_session';
 
-const OWNER_BOOTSTRAP_EMAILS = new Set(['kojispace@gmail.com','adhibbagusnf009@gmail.com','cultureterate@gmail.com']);
+const DEFAULT_TENANT_ID = (process.env.KOJI_DEFAULT_TENANT_ID || 'tenant-koji-space').trim();
+
+const OWNER_BOOTSTRAP_EMAILS = new Set(
+  (process.env.KOJI_BOOTSTRAP_OWNER_EMAILS ||
+    'kojispace@gmail.com,adhibbagusnf009@gmail.com,cultureterate@gmail.com')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean)
+);
 
 const VALID_REQUEST_ROLES = new Set<PortalStaffRole>([
   'barista',

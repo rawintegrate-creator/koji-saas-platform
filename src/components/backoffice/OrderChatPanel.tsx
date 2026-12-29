@@ -240,12 +240,12 @@ export function OrderChatPanel({
       className={`rounded-xl border p-3 space-y-2.5 ${
         darkTheme
           ? 'bg-black/30 border-[#F7F6F2]/15 text-[#F7F6F2]'
-          : 'bg-[#F7F6F2]/60 border-[#14261C]/12 text-[#14261C]'
+          : 'bg-[#F7F6F2]/60 border-[#181B1D]/12 text-[#181B1D]'
       }`}
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-xs font-bold">
-          <MessageCircle className="w-3.5 h-3.5 text-[#EA580C]" />
+          <MessageCircle className="w-3.5 h-3.5 text-[#E85B19]" />
           <span>Chat Order {orderNumber}</span>
         </div>
         {isActiveChat ? (
@@ -269,7 +269,7 @@ export function OrderChatPanel({
       <div
         ref={scrollRef}
         className={`max-h-52 overflow-y-auto space-y-2 rounded-lg p-2.5 ${
-          darkTheme ? 'bg-black/30' : 'bg-white/80 border border-[#14261C]/8'
+          darkTheme ? 'bg-black/30' : 'bg-white/80 border border-[#181B1D]/8'
         }`}
       >
         {messages.length === 0 ? (
@@ -293,10 +293,10 @@ export function OrderChatPanel({
                     isMine
                       ? m.status === 'failed'
                         ? 'bg-red-700 text-white rounded-br-xs'
-                        : 'bg-[#14261C] text-[#F7F6F2] rounded-br-xs'
+                        : 'bg-[#181B1D] text-[#F7F6F2] rounded-br-xs'
                       : darkTheme
                       ? 'bg-white/15 text-[#F7F6F2] rounded-bl-xs'
-                      : 'bg-white text-[#14261C] border border-[#14261C]/10 rounded-bl-xs'
+                      : 'bg-white text-[#181B1D] border border-[#181B1D]/10 rounded-bl-xs'
                   }`}
                 >
                   <div className="text-[11px] font-mono opacity-70 mb-0.5">
@@ -341,7 +341,7 @@ export function OrderChatPanel({
                 className={`text-[11px] px-2.5 py-1 rounded-full border cursor-pointer transition-colors ${
                   darkTheme
                     ? 'border-[#F7F6F2]/20 bg-white/8 hover:bg-white/15 text-[#F7F6F2]'
-                    : 'border-[#14261C]/20 bg-white hover:bg-[#14261C] hover:text-[#F7F6F2] text-[#14261C]'
+                    : 'border-[#181B1D]/20 bg-white hover:bg-[#181B1D] hover:text-[#F7F6F2] text-[#181B1D]'
                 }`}
               >
                 {qr}
@@ -369,13 +369,13 @@ export function OrderChatPanel({
               className={`flex-1 px-3 py-2 rounded-full text-xs focus:outline-none ${
                 darkTheme
                   ? 'bg-black/40 border border-[#F7F6F2]/20 text-[#F7F6F2] placeholder:text-[#F7F6F2]/40'
-                  : 'bg-white border border-[#14261C]/15 text-[#14261C]'
+                  : 'bg-white border border-[#181B1D]/15 text-[#181B1D]'
               }`}
             />
             <button
               type="submit"
               disabled={!text.trim() || sending}
-              className="px-3.5 py-2 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-45 shrink-0"
+              className="px-3.5 py-2 rounded-full bg-[#E85B19] hover:bg-[#C2410C] text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-45 shrink-0"
             >
               <Send className="w-3.5 h-3.5" />
             </button>

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { LanguageToggle } from '../shared/LanguageToggle';
 import {
   AlertOctagon,
   AlertTriangle,
@@ -1731,6 +1732,7 @@ export function CommandHeader(props: CommandHeaderProps) {
       </div>
 
       <div className="cc-topbar-right">
+        <LanguageToggle />
         {props.onOpenSearch ? (
           <button
             type="button"

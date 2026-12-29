@@ -20,6 +20,8 @@ export type LiveEventName =
 interface LiveClient {
   id: number;
   res: Response;
+  tenantId: string;
+  branchId: string | null;
   connectedAt: number;
 }
 
@@ -67,11 +69,17 @@ export function closeAllLiveClients(): void {
   }
 }
 
-export function broadcastLiveEvent(event: LiveEventName, payload: Record<string, unknown> = {}): void {
+export function broadcastLiveEvent(
+  event: LiveEventName,
+  payload: Record<string, unknown> = {},
+  scope?: { tenantId?: string; branchId?: string | null }
+): void {
   if (clients.size === 0) return;
   const serialized = JSON.stringify({ ...payload, ts: Date.now() });
   const frame = `event: ${event}\ndata: ${serialized}\n\n`;
   for (const [id, client] of clients.entries()) {
+    if (scope?.tenantId && client.tenantId !== scope.tenantId) continue;
+    if (scope?.branchId && client.branchId && client.branchId !== scope.branchId) continue;
     try {
       client.res.write(frame);
     } catch {
@@ -90,12 +98,20 @@ export function registerLiveStreamRoute(app: Express): void {
       res.flushHeaders();
     }
 
+    const tenantId = String(req.query.tenantId || process.env.KOJI_DEFAULT_TENANT_ID || 'tenant-koji-space').trim();
+    const branchIdRaw = req.query.branchId ? String(req.query.branchId).trim() : '';
     const id = nextClientId++;
-    clients.set(id, { id, res, connectedAt: Date.now() });
+    clients.set(id, {
+      id,
+      res,
+      tenantId,
+      branchId: branchIdRaw || null,
+      connectedAt: Date.now(),
+    });
     ensureHeartbeat();
 
     // Instruct browser EventSource default retry interval (3s)
-    res.write(`retry: 3000\nevent: connected\ndata: ${JSON.stringify({ ok: true, clientId: id, ts: Date.now() })}\n\n`);
+    res.write(`retry: 3000\nevent: connected\ndata: ${JSON.stringify({ ok: true, clientId: id, tenantId, ts: Date.now() })}\n\n`);
 
     req.on('close', () => {
       clients.delete(id);

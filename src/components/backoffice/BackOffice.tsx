@@ -203,6 +203,7 @@ import { KdsOrdersBoard } from './KdsOrdersBoard';
 import { KnowledgeBaseTab } from './KnowledgeBaseTab';
 import { PlatformControlTab } from './PlatformControlTab';
 import { KojiRndStudioTab } from './KojiRndStudioTab';
+import { DynamicBuildersTab } from './DynamicBuildersTab';
 import { KojiLogoMark } from '../shared/KojiBrand';
 import { NotificationSettingsPanel } from './NotificationSettingsPanel';
 import { PosConsole } from './PosConsole';
@@ -363,6 +364,7 @@ type AdminTab =
   | 'knowledge'
   | 'platform'
   | 'rnd'
+  | 'builders'
   | 'settings'
   | 'staff';
 
@@ -1072,8 +1074,8 @@ export function BackOffice({
       return;
     }
     const roleAllowed: Record<StaffRole, AdminTab[]> = {
-      owner: ['overview', 'nerve', 'reports', 'pos', 'orders', 'floor', 'service', 'products', 'staff', 'attendance', 'shifts', 'checklists', 'discipline', 'warning_letters', 'payroll', 'warehouse', 'stock_check', 'stock_audit', 'central_warehouse', 'suppliers', 'procurement', 'cashbook', 'members', 'growth', 'channels', 'automation', 'knowledge', 'platform', 'rnd', 'settings'],
-      manager: ['overview', 'nerve', 'reports', 'pos', 'orders', 'floor', 'service', 'products', 'attendance', 'shifts', 'checklists', 'discipline', 'warning_letters', 'payroll', 'warehouse', 'stock_check', 'stock_audit', 'central_warehouse', 'suppliers', 'procurement', 'cashbook', 'members', 'growth', 'channels', 'knowledge', 'rnd'],
+      owner: ['overview', 'nerve', 'reports', 'pos', 'orders', 'floor', 'service', 'products', 'staff', 'attendance', 'shifts', 'checklists', 'discipline', 'warning_letters', 'payroll', 'warehouse', 'stock_check', 'stock_audit', 'central_warehouse', 'suppliers', 'procurement', 'cashbook', 'members', 'growth', 'channels', 'automation', 'knowledge', 'platform', 'rnd', 'builders', 'settings'],
+      manager: ['overview', 'nerve', 'reports', 'pos', 'orders', 'floor', 'service', 'products', 'attendance', 'shifts', 'checklists', 'discipline', 'warning_letters', 'payroll', 'warehouse', 'stock_check', 'stock_audit', 'central_warehouse', 'suppliers', 'procurement', 'cashbook', 'members', 'growth', 'channels', 'knowledge', 'rnd', 'builders'],
       admin: ['overview', 'reports', 'attendance', 'shifts', 'discipline', 'warning_letters', 'payroll', 'suppliers', 'procurement', 'cashbook', 'central_warehouse', 'knowledge'],
       warehouse: ['attendance', 'shifts', 'checklists', 'warehouse', 'stock_check', 'central_warehouse', 'suppliers', 'procurement', 'knowledge'],
       kasir: ['pos', 'orders', 'floor', 'service', 'attendance', 'shifts', 'checklists', 'stock_check', 'knowledge'],
@@ -2534,7 +2536,7 @@ export function BackOffice({
       : editingProd.id;
     const cleanColor = /^#[0-9a-fA-F]{6}$/.test(editingProd.color)
       ? editingProd.color
-      : '#14261C';
+      : '#181B1D';
 
     const cleanImageUrl = (editingProd.imageUrl || '').trim().slice(0, 500);
     const payload = {
@@ -3947,8 +3949,8 @@ export function BackOffice({
   // =========================================================
   if (!hasAnyStaffSession) {
     return (
-      <div className="min-h-[100dvh] w-full bg-[#14261C] text-[#F7F6F2] flex flex-col items-center justify-center p-6">
-        <div className="w-full max-w-md bg-[#F7F6F2] text-[#14261C] rounded-2xl border border-[#14261C]/15 p-8 space-y-6 shadow-2xl">
+      <div className="min-h-[100dvh] w-full bg-[#181B1D] text-[#F7F6F2] flex flex-col items-center justify-center p-6">
+        <div className="w-full max-w-md bg-[#F7F6F2] text-[#181B1D] rounded-2xl border border-[#181B1D]/15 p-8 space-y-6 shadow-2xl">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <KojiLogoMark className="w-10 h-10" />
@@ -3964,7 +3966,7 @@ export function BackOffice({
             <button
               type="button"
               onClick={onBackToStorefront}
-              className="text-xs font-semibold px-3 py-1.5 rounded-full border border-[#14261C]/20 hover:bg-[#14261C]/5 cursor-pointer inline-flex items-center gap-1.5"
+              className="text-xs font-semibold px-3 py-1.5 rounded-full border border-[#181B1D]/20 hover:bg-[#181B1D]/5 cursor-pointer inline-flex items-center gap-1.5"
             >
               <Store className="w-3.5 h-3.5" /> Lihat Toko
             </button>
@@ -3978,7 +3980,7 @@ export function BackOffice({
               <button
                 type="button"
                 onClick={handleGateSignIn}
-                className="w-full py-3 rounded-full bg-[#14261C] hover:bg-[#233D2B] text-[#F7F6F2] font-semibold text-sm transition-colors cursor-pointer"
+                className="w-full py-3 rounded-full bg-[#181B1D] hover:bg-[#233D2B] text-[#F7F6F2] font-semibold text-sm transition-colors cursor-pointer"
               >
                 Masuk dengan Google (Live Sync)
               </button>
@@ -4000,14 +4002,14 @@ export function BackOffice({
                 <button
                   type="button"
                   onClick={() => signOut(auth)}
-                  className="flex-1 py-2.5 rounded-full border border-[#14261C]/25 font-semibold text-xs hover:bg-[#14261C]/5 cursor-pointer"
+                  className="flex-1 py-2.5 rounded-full border border-[#181B1D]/25 font-semibold text-xs hover:bg-[#181B1D]/5 cursor-pointer"
                 >
                   Ganti Akun Google
                 </button>
                 <button
                   type="button"
                   onClick={onBackToStorefront}
-                  className="flex-1 py-2.5 rounded-full bg-[#14261C] text-[#F7F6F2] font-semibold text-xs cursor-pointer"
+                  className="flex-1 py-2.5 rounded-full bg-[#181B1D] text-[#F7F6F2] font-semibold text-xs cursor-pointer"
                 >
                   Lihat Toko
                 </button>
@@ -4079,6 +4081,7 @@ export function BackOffice({
     knowledge: 'Knowledge Base',
     platform: 'Platform Control Center',
     rnd: 'KOJI R&D Studio',
+    builders: 'Dynamic Builders',
     settings: 'Pengaturan',
   };
 
@@ -4126,6 +4129,12 @@ export function BackOffice({
       id: 'rnd',
       label: 'KOJI R&D Studio',
       icon: <Sparkles className="w-4 h-4" />,
+      roles: ['owner', 'manager'],
+    },
+    {
+      id: 'builders',
+      label: 'Dynamic Builders',
+      icon: <Wand2 className="w-4 h-4" />,
       roles: ['owner', 'manager'],
     },
     {
@@ -4234,8 +4243,8 @@ export function BackOffice({
             onClick={() => setTab(item.id)}
             className={`px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
               active
-                ? 'bg-[#14261C] text-[#F7F6F2]'
-                : 'text-neutral-600 hover:bg-neutral-200/60 hover:text-[#14261C]'
+                ? 'bg-[#181B1D] text-[#F7F6F2]'
+                : 'text-neutral-600 hover:bg-neutral-200/60 hover:text-[#181B1D]'
             }`}
           >
             {item.icon}
@@ -4243,7 +4252,7 @@ export function BackOffice({
             {item.badge !== undefined && item.badge > 0 && (
               <span
                 className={`font-mono text-[11px] tabular-nums px-1.5 py-0.5 rounded-md leading-none ${
-                  active ? 'bg-[#EA580C] text-white' : 'bg-neutral-200 text-neutral-700'
+                  active ? 'bg-[#E85B19] text-white' : 'bg-neutral-200 text-neutral-700'
                 }`}
               >
                 {item.badge}
@@ -4256,14 +4265,14 @@ export function BackOffice({
   );
 
   return (
-    <div className="cc-root h-[100dvh] w-full overflow-hidden bg-[#F7F6F2] text-[#14261C] flex flex-col md:flex-row">
+    <div className="cc-root h-[100dvh] w-full overflow-hidden bg-[#F7F6F2] text-[#181B1D] flex flex-col md:flex-row">
       {/* ================= MOBILE DRAWER BACKDROP ================= */}
       {!focusMode && mobileNavOpen && (
         <button
           type="button"
           aria-label="Tutup menu"
           onClick={() => setMobileNavOpen(false)}
-          className="fixed inset-0 z-40 bg-[#14261C]/50 backdrop-blur-[2px] md:hidden cursor-default"
+          className="fixed inset-0 z-40 bg-[#181B1D]/50 backdrop-blur-[2px] md:hidden cursor-default"
         />
       )}
 
@@ -4273,12 +4282,12 @@ export function BackOffice({
         ref={asideRef}
         aria-label="Navigasi Back Office"
         className={[
-          'bg-[#14261C] text-[#F7F6F2] flex flex-col',
+          'bg-[#181B1D] text-[#F7F6F2] flex flex-col',
           'fixed inset-y-0 left-0 z-50 w-[264px] shadow-2xl',
           'transition-transform duration-200 ease-out',
           mobileNavOpen ? 'translate-x-0' : '-translate-x-full',
           'md:relative md:h-full md:z-30 md:translate-x-0 md:shadow-none',
-          'md:border-r md:border-[#14261C]/15 md:shrink-0',
+          'md:border-r md:border-[#181B1D]/15 md:shrink-0',
           'md:transition-[width] md:duration-200 md:ease-out',
           isRail ? 'md:w-[72px]' : 'md:w-[248px]',
         ].join(' ')}
@@ -4293,13 +4302,13 @@ export function BackOffice({
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <KojiLogoMark
               className="w-9 h-9 shrink-0"
-              colors={['#F7F6F2', '#EA580C', '#F7F6F2', '#FFB27A']}
+              colors={['#F7F6F2', '#E85B19', '#F7F6F2', '#FFB27A']}
             />
             <div className={`min-w-0 ${isRail ? 'md:hidden' : ''}`}>
               <div className="koji-cond text-xl tracking-wide leading-none truncate">
                 KOJI SPACE
               </div>
-              <div className="text-[11px] font-mono text-[#EA580C] mt-0.5 truncate">
+              <div className="text-[11px] font-mono text-[#E85B19] mt-0.5 truncate">
                 {ROLE_LABELS[effectiveRole]}
               </div>
             </div>
@@ -4381,7 +4390,7 @@ export function BackOffice({
                           : 'justify-between px-3 gap-3',
                         'min-h-[38px] py-1.5',
                         active
-                          ? 'bg-[#F7F6F2] text-[#14261C] font-semibold'
+                          ? 'bg-[#F7F6F2] text-[#181B1D] font-semibold'
                           : 'text-[#F7F6F2]/82 hover:bg-white/10 hover:text-[#F7F6F2]',
                       ].join(' ')}
                     >
@@ -4401,7 +4410,7 @@ export function BackOffice({
                           className={[
                             'font-mono text-[11px] tabular-nums px-1.5 py-0.5 rounded shrink-0',
                             isRail ? 'md:hidden' : '',
-                            active ? 'bg-[#14261C]/12 text-[#14261C]' : 'bg-white/10 text-[#F7F6F2]',
+                            active ? 'bg-[#181B1D]/12 text-[#181B1D]' : 'bg-white/10 text-[#F7F6F2]',
                           ].join(' ')}
                         >
                           {item.count}
@@ -4409,7 +4418,7 @@ export function BackOffice({
                       )}
 
                       {item.count !== undefined && isRail && (
-                        <span className="hidden md:block absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#EA580C]" />
+                        <span className="hidden md:block absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#E85B19]" />
                       )}
                     </button>
                   );
@@ -4437,7 +4446,7 @@ export function BackOffice({
                   ? 'md:justify-center md:px-0 justify-between px-3 gap-3'
                   : 'justify-between px-3 gap-3',
                 activeNavId === 'settings'
-                  ? 'bg-[#EA580C] text-white font-semibold'
+                  ? 'bg-[#E85B19] text-white font-semibold'
                   : 'bg-white/5 text-[#F7F6F2]/85 hover:bg-white/12 hover:text-[#F7F6F2]',
               ].join(' ')}
             >
@@ -4450,14 +4459,14 @@ export function BackOffice({
                   className={[
                     'font-mono text-[11px] tabular-nums px-1.5 py-0.5 rounded shrink-0',
                     isRail ? 'md:hidden' : '',
-                    activeNavId === 'settings' ? 'bg-white/25 text-white' : 'bg-[#EA580C] text-white',
+                    activeNavId === 'settings' ? 'bg-white/25 text-white' : 'bg-[#E85B19] text-white',
                   ].join(' ')}
                 >
                   {pendingStaffCount}
                 </span>
               )}
               {pendingStaffCount > 0 && isRail && (
-                <span className="hidden md:block absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#EA580C]" />
+                <span className="hidden md:block absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#E85B19]" />
               )}
             </button>
           )}
@@ -4472,10 +4481,10 @@ export function BackOffice({
                 alt={activeStaffName}
                 referrerPolicy="no-referrer"
                 loading="lazy"
-                className="w-9 h-9 rounded-full object-cover ring-2 ring-[#EA580C]/60 shrink-0"
+                className="w-9 h-9 rounded-full object-cover ring-2 ring-[#E85B19]/60 shrink-0"
               />
             ) : (
-              <span className="w-9 h-9 rounded-full bg-white/15 ring-2 ring-[#EA580C]/60 inline-flex items-center justify-center shrink-0">
+              <span className="w-9 h-9 rounded-full bg-white/15 ring-2 ring-[#E85B19]/60 inline-flex items-center justify-center shrink-0">
                 <CircleUserRound className="w-5 h-5 text-[#F7F6F2]/80" />
               </span>
             )}
@@ -4484,7 +4493,7 @@ export function BackOffice({
                 {activeStaffName}
               </div>
               <div className="font-mono text-[11px] opacity-65 truncate">{activeStaffEmail}</div>
-              <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-mono px-1.5 py-0.5 rounded bg-[#EA580C]/20 text-[#EA580C]">
+              <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-mono px-1.5 py-0.5 rounded bg-[#E85B19]/20 text-[#E85B19]">
                 <ShieldCheck className="w-3 h-3" />
                 {ROLE_LABELS[effectiveRole]}
               </div>
@@ -4530,7 +4539,7 @@ export function BackOffice({
           <button
             type="button"
             onClick={() => setFocusMode(false)}
-            className="fixed top-3 right-3 z-[80] min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#14261C] text-[#F7F6F2] text-xs font-semibold shadow-lg inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#233D2B]"
+            className="fixed top-3 right-3 z-[80] min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#181B1D] text-[#F7F6F2] text-xs font-semibold shadow-lg inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#233D2B]"
           >
             <Minimize2 className="w-3.5 h-3.5" />
             <span>Keluar Fokus</span>
@@ -4562,7 +4571,7 @@ export function BackOffice({
                 onClick={() => setMobileNavOpen(true)}
                 aria-label="Buka menu"
                 title="Buka menu"
-                className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border border-neutral-200 bg-white text-[#14261C] hover:bg-neutral-50 cursor-pointer shrink-0"
+                className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border border-neutral-200 bg-white text-[#181B1D] hover:bg-neutral-50 cursor-pointer shrink-0"
               >
                 <PanelLeft className="w-4 h-4" />
               </button>
@@ -4572,7 +4581,7 @@ export function BackOffice({
               type="button"
               onClick={onBackToStorefront}
               title="Buka Storefront / Toko"
-              className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-semibold text-[#14261C] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-semibold text-[#181B1D] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
               <Store className="w-3.5 h-3.5" />
               <span>Toko</span>
@@ -4594,7 +4603,7 @@ export function BackOffice({
         )}
 
         {toast && (
-          <div className="mx-4 sm:mx-6 mt-3 px-4 py-2.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-medium flex items-center justify-between shrink-0">
+          <div className="mx-4 sm:mx-6 mt-3 px-4 py-2.5 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-xs font-medium flex items-center justify-between shrink-0">
             <span>{toast}</span>
             <button type="button" onClick={() => setToast(null)} className="cursor-pointer">
               <X className="w-3.5 h-3.5" />
@@ -4842,7 +4851,7 @@ export function BackOffice({
                   <div className="text-[11px] font-mono uppercase text-neutral-500">
                     Omzet Hari Ini · All-Time
                   </div>
-                  <div className="text-2xl font-bold tabular-nums text-[#14261C]">
+                  <div className="text-2xl font-bold tabular-nums text-[#181B1D]">
                     {formatIDR(metrics.todayRevenue)}
                   </div>
                   <div className="text-xs text-neutral-600 flex items-center justify-between">
@@ -4857,7 +4866,7 @@ export function BackOffice({
                   <div className="text-[11px] font-mono uppercase text-neutral-500">
                     Avg Order Value &amp; Gross Margin
                   </div>
-                  <div className="text-2xl font-bold tabular-nums text-[#14261C]">
+                  <div className="text-2xl font-bold tabular-nums text-[#181B1D]">
                     {formatIDR(metrics.aov)}
                   </div>
                   <div className="text-xs text-neutral-600 flex items-center justify-between">
@@ -4872,7 +4881,7 @@ export function BackOffice({
                   <div className="text-[11px] font-mono uppercase text-neutral-500">
                     Split Pembayaran (QRIS vs Tunai)
                   </div>
-                  <div className="text-lg font-bold tabular-nums text-[#EA580C]">
+                  <div className="text-lg font-bold tabular-nums text-[#E85B19]">
                     QRIS {formatIDR(metrics.qrisRevenue)}
                   </div>
                   <div className="text-xs text-neutral-600 flex items-center justify-between">
@@ -4896,7 +4905,7 @@ export function BackOffice({
                     <button
                       type="button"
                       onClick={() => setTab('pos')}
-                      className="text-[11px] font-bold text-[#14261C] underline cursor-pointer bg-transparent border-0 p-0"
+                      className="text-[11px] font-bold text-[#181B1D] underline cursor-pointer bg-transparent border-0 p-0"
                     >
                       Buka POS Kasir →
                     </button>
@@ -4930,7 +4939,7 @@ export function BackOffice({
                   <div className="bg-white border border-neutral-200 rounded-xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
                     <div className="space-y-1">
                       <div className="text-[11px] font-mono uppercase tracking-wider text-neutral-500 flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-[#EA580C]" />
+                        <Sparkles className="w-3.5 h-3.5 text-[#E85B19]" />
                         Kesiapan Kebersihan 2 Sesi &amp; Checklist Hari Ini ({tk})
                       </div>
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-neutral-700">
@@ -4938,13 +4947,13 @@ export function BackOffice({
                           Foto Masuk: <strong className="font-mono text-emerald-700">{inAreas.size}/{CLEANING_AREAS.length}</strong>
                         </span>
                         <span>
-                          Foto Pulang: <strong className="font-mono text-[#EA580C]">{outAreas.size}/{CLEANING_AREAS.length}</strong>
+                          Foto Pulang: <strong className="font-mono text-[#E85B19]">{outAreas.size}/{CLEANING_AREAS.length}</strong>
                         </span>
                         <span>
-                          Checklist Terkirim: <strong className="font-mono text-[#14261C]">{todayChecks.length}</strong>
+                          Checklist Terkirim: <strong className="font-mono text-[#181B1D]">{todayChecks.length}</strong>
                         </span>
                         <span>
-                          Kendala Terbuka: <strong className={`font-mono ${openIssuesCount > 0 ? 'text-red-700' : 'text-[#14261C]'}`}>{openIssuesCount}</strong>
+                          Kendala Terbuka: <strong className={`font-mono ${openIssuesCount > 0 ? 'text-red-700' : 'text-[#181B1D]'}`}>{openIssuesCount}</strong>
                         </span>
                       </div>
                     </div>
@@ -4959,7 +4968,7 @@ export function BackOffice({
                       <button
                         type="button"
                         onClick={() => setTab('checklists')}
-                        className="px-3 py-1.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-semibold cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-xs font-semibold cursor-pointer"
                       >
                         Checklist Jobdesk
                       </button>
@@ -4978,12 +4987,12 @@ export function BackOffice({
                 <div className="xl:col-span-7 min-w-0 bg-white border border-neutral-200 rounded-xl p-4 sm:p-5 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h2 className="font-bold text-sm m-0 text-[#14261C]">
+                      <h2 className="font-bold text-sm m-0 text-[#181B1D]">
                         Grafik Pendapatan Harian
                       </h2>
                       <p className="text-[11px] text-neutral-500 m-0 mt-0.5">
                         Total {analyticsDays} hari:{' '}
-                        <span className="font-mono font-semibold text-[#14261C] tabular-nums">
+                        <span className="font-mono font-semibold text-[#181B1D] tabular-nums">
                           {formatIDR(dailyRevenueChart.reduce((sum, d) => sum + d.revenue, 0))}
                         </span>
                       </p>
@@ -4996,8 +5005,8 @@ export function BackOffice({
                           onClick={() => setAnalyticsDays(days)}
                           className={`px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer transition-colors ${
                             analyticsDays === days
-                              ? 'bg-[#14261C] text-white shadow-xs'
-                              : 'text-neutral-600 hover:text-[#14261C]'
+                              ? 'bg-[#181B1D] text-white shadow-xs'
+                              : 'text-neutral-600 hover:text-[#181B1D]'
                           }`}
                         >
                           {days}H
@@ -5013,8 +5022,8 @@ export function BackOffice({
                       >
                         <defs>
                           <linearGradient id="kojiRevenueGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#14261C" stopOpacity={0.28} />
-                            <stop offset="95%" stopColor="#14261C" stopOpacity={0.02} />
+                            <stop offset="5%" stopColor="#181B1D" stopOpacity={0.28} />
+                            <stop offset="95%" stopColor="#181B1D" stopOpacity={0.02} />
                           </linearGradient>
                         </defs>
                         <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" vertical={false} />
@@ -5059,11 +5068,11 @@ export function BackOffice({
                         <Area
                           type="monotone"
                           dataKey="revenue"
-                          stroke="#14261C"
+                          stroke="#181B1D"
                           strokeWidth={2.5}
                           fillOpacity={1}
                           fill="url(#kojiRevenueGrad)"
-                          activeDot={{ r: 5, fill: '#EA580C', stroke: '#fff', strokeWidth: 2 }}
+                          activeDot={{ r: 5, fill: '#E85B19', stroke: '#fff', strokeWidth: 2 }}
                         />
                       </AreaChart>
                     </ResponsiveContainer>
@@ -5073,7 +5082,7 @@ export function BackOffice({
                 <div className="xl:col-span-5 min-w-0 bg-white border border-neutral-200 rounded-xl p-4 sm:p-5 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h2 className="font-bold text-sm m-0 text-[#14261C]">
+                      <h2 className="font-bold text-sm m-0 text-[#181B1D]">
                         Grafik Produk Terlaris
                       </h2>
                       <p className="text-[11px] text-neutral-500 m-0 mt-0.5">
@@ -5086,8 +5095,8 @@ export function BackOffice({
                         onClick={() => setTopProdMetric('qty')}
                         className={`px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
                           topProdMetric === 'qty'
-                            ? 'bg-[#EA580C] text-white'
-                            : 'text-neutral-600 hover:text-[#14261C]'
+                            ? 'bg-[#E85B19] text-white'
+                            : 'text-neutral-600 hover:text-[#181B1D]'
                         }`}
                       >
                         Qty
@@ -5097,8 +5106,8 @@ export function BackOffice({
                         onClick={() => setTopProdMetric('rev')}
                         className={`px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
                           topProdMetric === 'rev'
-                            ? 'bg-[#EA580C] text-white'
-                            : 'text-neutral-600 hover:text-[#14261C]'
+                            ? 'bg-[#E85B19] text-white'
+                            : 'text-neutral-600 hover:text-[#181B1D]'
                         }`}
                       >
                         Omzet
@@ -5135,7 +5144,7 @@ export function BackOffice({
                             type="category"
                             dataKey="shortName"
                             width={108}
-                            tick={{ fontSize: 11, fill: '#14261C' }}
+                            tick={{ fontSize: 11, fill: '#181B1D' }}
                             axisLine={false}
                             tickLine={false}
                           />
@@ -5168,7 +5177,7 @@ export function BackOffice({
                             {topProductsChart.map((_, idx) => (
                               <Cell
                                 key={idx}
-                                fill={idx === 0 ? '#EA580C' : idx === 1 ? '#14261C' : '#2E5A40'}
+                                fill={idx === 0 ? '#E85B19' : idx === 1 ? '#181B1D' : '#2E5A40'}
                               />
                             ))}
                           </Bar>
@@ -5200,7 +5209,7 @@ export function BackOffice({
                         return (
                           <div key={tp.name} className="space-y-1">
                             <div className="flex items-center justify-between text-xs">
-                              <span className="font-semibold text-[#14261C]">
+                              <span className="font-semibold text-[#181B1D]">
                                 {idx + 1}. {tp.name}
                               </span>
                               <span className="font-mono text-neutral-600 tabular-nums">
@@ -5209,7 +5218,7 @@ export function BackOffice({
                             </div>
                             <div className="h-2 rounded-full bg-neutral-100 overflow-hidden">
                               <div
-                                className="h-full rounded-full bg-[#14261C]"
+                                className="h-full rounded-full bg-[#181B1D]"
                                 style={{ width: `${widthPct}%` }}
                               />
                             </div>
@@ -5226,20 +5235,20 @@ export function BackOffice({
                     <button
                       type="button"
                       onClick={() => setTab('warehouse')}
-                      className="text-xs font-semibold text-[#14261C] underline cursor-pointer bg-transparent border-0 p-0"
+                      className="text-xs font-semibold text-[#181B1D] underline cursor-pointer bg-transparent border-0 p-0"
                     >
                       Kelola Gudang →
                     </button>
                   </div>
                   <div className="grid grid-cols-3 gap-2 text-center">
                     <div className="p-2.5 rounded-lg bg-[#F7F6F2] border border-neutral-200">
-                      <div className="text-lg font-bold tabular-nums text-[#14261C]">
+                      <div className="text-lg font-bold tabular-nums text-[#181B1D]">
                         {warehouseItems.length}
                       </div>
                       <div className="text-[11px] text-neutral-500">Bahan Gudang</div>
                     </div>
                     <div className="p-2.5 rounded-lg bg-[#F7F6F2] border border-neutral-200">
-                      <div className="text-lg font-bold tabular-nums text-[#EA580C]">
+                      <div className="text-lg font-bold tabular-nums text-[#E85B19]">
                         {metrics.memberCount}
                       </div>
                       <div className="text-[11px] text-neutral-500">Koji People</div>
@@ -5274,10 +5283,10 @@ export function BackOffice({
               </div>
 
               {/* Action-First Owner Brief (replaces duplicated full live order table) */}
-              <div className="bg-white border border-[#14261C]/10 rounded-xl p-5 space-y-3">
+              <div className="bg-white border border-[#181B1D]/10 rounded-xl p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="font-bold text-base m-0 text-[#14261C]">Perlu Keputusan Anda</h2>
+                    <h2 className="font-bold text-base m-0 text-[#181B1D]">Perlu Keputusan Anda</h2>
                     <p className="text-xs text-neutral-500 m-0 mt-0.5">
                       Ringkasan hal mendesak hari ini — klik langsung untuk menyelesaikan.
                     </p>
@@ -5287,7 +5296,7 @@ export function BackOffice({
                       <button
                         type="button"
                         onClick={() => void openReadinessModal(storeConfig.isOpen ? 'close' : 'open')}
-                        className="min-h-[38px] px-3 py-2 rounded-lg border border-[#14261C]/20 bg-white hover:bg-[#F7F6F2] text-[#14261C] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                        className="min-h-[38px] px-3 py-2 rounded-lg border border-[#181B1D]/20 bg-white hover:bg-[#F7F6F2] text-[#181B1D] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <ClipboardCheck className="w-3.5 h-3.5" />
                         <span>Checklist {storeConfig.isOpen ? 'Tutup' : 'Buka'}</span>
@@ -5296,7 +5305,7 @@ export function BackOffice({
                     <button
                       type="button"
                       onClick={() => setTab('orders')}
-                      className="min-h-[38px] px-3.5 py-2 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#233D2B]"
+                      className="min-h-[38px] px-3.5 py-2 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#233D2B]"
                     >
                       <ShoppingBag className="w-3.5 h-3.5" />
                       <span>Buka Dapur &amp; Bar ({metrics.activeQueue})</span>
@@ -5308,10 +5317,10 @@ export function BackOffice({
                   <button
                     type="button"
                     onClick={() => setTab('pos')}
-                    className="text-left p-3.5 rounded-xl border border-[#14261C]/10 bg-[#F7F6F2]/70 hover:bg-[#F7F6F2] transition-colors cursor-pointer space-y-1"
+                    className="text-left p-3.5 rounded-xl border border-[#181B1D]/10 bg-[#F7F6F2]/70 hover:bg-[#F7F6F2] transition-colors cursor-pointer space-y-1"
                   >
                     <div className="text-xs font-medium text-neutral-600">Order Web / QR</div>
-                    <div className="text-xl font-bold tabular-nums text-[#14261C]">
+                    <div className="text-xl font-bold tabular-nums text-[#181B1D]">
                       {metrics.pendingPosGate}
                     </div>
                     <div className="text-xs font-semibold text-[#C2410C]">
@@ -5322,10 +5331,10 @@ export function BackOffice({
                   <button
                     type="button"
                     onClick={() => setTab('warehouse')}
-                    className="text-left p-3.5 rounded-xl border border-[#14261C]/10 bg-[#F7F6F2]/70 hover:bg-[#F7F6F2] transition-colors cursor-pointer space-y-1"
+                    className="text-left p-3.5 rounded-xl border border-[#181B1D]/10 bg-[#F7F6F2]/70 hover:bg-[#F7F6F2] transition-colors cursor-pointer space-y-1"
                   >
                     <div className="text-xs font-medium text-neutral-600">Bahan Menipis</div>
-                    <div className="text-xl font-bold tabular-nums text-[#14261C]">
+                    <div className="text-xl font-bold tabular-nums text-[#181B1D]">
                       {metrics.lowStockWarehouse.length}
                     </div>
                     <div className="text-xs font-semibold text-[#C2410C]">
@@ -5336,10 +5345,10 @@ export function BackOffice({
                   <button
                     type="button"
                     onClick={() => setTab('service')}
-                    className="text-left p-3.5 rounded-xl border border-[#14261C]/10 bg-[#F7F6F2]/70 hover:bg-[#F7F6F2] transition-colors cursor-pointer space-y-1"
+                    className="text-left p-3.5 rounded-xl border border-[#181B1D]/10 bg-[#F7F6F2]/70 hover:bg-[#F7F6F2] transition-colors cursor-pointer space-y-1"
                   >
                     <div className="text-xs font-medium text-neutral-600">Panggilan Meja</div>
-                    <div className="text-xl font-bold tabular-nums text-[#14261C]">
+                    <div className="text-xl font-bold tabular-nums text-[#181B1D]">
                       {pendingServiceCount}
                     </div>
                     <div className="text-xs font-semibold text-[#C2410C]">
@@ -5351,10 +5360,10 @@ export function BackOffice({
                     <button
                       type="button"
                       onClick={() => navigateTab('staff')}
-                      className="text-left p-3.5 rounded-xl border border-[#14261C]/10 bg-[#F7F6F2]/70 hover:bg-[#F7F6F2] transition-colors cursor-pointer space-y-1"
+                      className="text-left p-3.5 rounded-xl border border-[#181B1D]/10 bg-[#F7F6F2]/70 hover:bg-[#F7F6F2] transition-colors cursor-pointer space-y-1"
                     >
                       <div className="text-xs font-medium text-neutral-600">Pengajuan Staf</div>
-                      <div className="text-xl font-bold tabular-nums text-[#14261C]">
+                      <div className="text-xl font-bold tabular-nums text-[#181B1D]">
                         {pendingStaffCount}
                       </div>
                       <div className="text-xs font-semibold text-[#C2410C]">
@@ -5415,6 +5424,15 @@ export function BackOffice({
           {/* ================= KOJI R&D — PRODUCT DEVELOPMENT STUDIO ================= */}
           {tab === 'rnd' && (
             <KojiRndStudioTab
+              effectiveRole={effectiveRole}
+              resolveBearer={resolvePortalBearer}
+              onToast={showToast}
+            />
+          )}
+
+          {/* ================= DYNAMIC NAVIGATION & FORM BUILDERS ================= */}
+          {tab === 'builders' && (
+            <DynamicBuildersTab
               effectiveRole={effectiveRole}
               resolveBearer={resolvePortalBearer}
               onToast={showToast}
@@ -5499,7 +5517,7 @@ export function BackOffice({
                             onClick={() => setOrderStatusFilter(st)}
                             className={`px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
                               orderStatusFilter === st
-                                ? 'bg-[#14261C] text-[#F7F6F2] border-[#14261C]'
+                                ? 'bg-[#181B1D] text-[#F7F6F2] border-[#181B1D]'
                                 : 'bg-white text-neutral-700 border-neutral-200 hover:bg-neutral-50'
                             }`}
                           >
@@ -5529,7 +5547,7 @@ export function BackOffice({
                           value={orderSearch}
                           onChange={(e) => setOrderSearch(e.target.value)}
                           placeholder="Cari order / pelanggan / meja..."
-                          className="pl-8 pr-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs w-52 focus:outline-none focus:border-[#14261C]"
+                          className="pl-8 pr-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs w-52 focus:outline-none focus:border-[#181B1D]"
                         />
                       </div>
                     </div>
@@ -5570,7 +5588,7 @@ export function BackOffice({
                               <tr key={ord.id} className="hover:bg-neutral-50/70">
                                 <td className="py-3 px-4 align-top">
                                   <div className="font-mono font-bold text-xs">{ord.orderNumber}</div>
-                                  <div className="text-[11px] font-semibold text-[#14261C] mt-0.5">
+                                  <div className="text-[11px] font-semibold text-[#181B1D] mt-0.5">
                                     {ord.orderChannel || ord.orderType}
                                   </div>
                                   <div className="text-[11px] text-neutral-500">
@@ -5626,7 +5644,7 @@ export function BackOffice({
                                       onClick={() =>
                                         handleUpdateOrder(ord, { status: 'preparing', confirmToPos: true })
                                       }
-                                      className="px-2.5 py-1.5 rounded-lg bg-[#EA580C] text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                                      className="px-2.5 py-1.5 rounded-lg bg-[#E85B19] text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
                                     >
                                       <ArrowDownToLine className="w-3 h-3" />
                                       Tarik ke POS
@@ -5704,7 +5722,7 @@ export function BackOffice({
                     onClick={() => setProductsSubTab('menu')}
                     className={`flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
                       productsSubTab === 'menu'
-                        ? 'bg-[#14261C] text-[#F7F6F2]'
+                        ? 'bg-[#181B1D] text-[#F7F6F2]'
                         : 'text-neutral-600 hover:bg-neutral-100'
                     }`}
                   >
@@ -5716,7 +5734,7 @@ export function BackOffice({
                     onClick={() => setProductsSubTab('options')}
                     className={`flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
                       productsSubTab === 'options'
-                        ? 'bg-[#14261C] text-[#F7F6F2]'
+                        ? 'bg-[#181B1D] text-[#F7F6F2]'
                         : 'text-neutral-600 hover:bg-neutral-100'
                     }`}
                   >
@@ -5735,7 +5753,7 @@ export function BackOffice({
                         id: 'all' as const,
                         label: 'Semua Menu',
                         count: products.length,
-                        cls: 'border-neutral-200 bg-white text-[#14261C]',
+                        cls: 'border-neutral-200 bg-white text-[#181B1D]',
                       },
                       {
                         id: 'available' as const,
@@ -5764,7 +5782,7 @@ export function BackOffice({
                           onClick={() => setProdStockFilter(stat.id)}
                           className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
                             stat.cls
-                          } ${active ? 'ring-2 ring-[#14261C] shadow-xs' : 'hover:opacity-90'}`}
+                          } ${active ? 'ring-2 ring-[#181B1D] shadow-xs' : 'hover:opacity-90'}`}
                         >
                           <div className="text-[11px] font-mono uppercase opacity-75">
                             {stat.label}
@@ -5786,7 +5804,7 @@ export function BackOffice({
                           value={prodSearch}
                           onChange={(e) => setProdSearch(e.target.value)}
                           placeholder="Cari menu atau biji kopi..."
-                          className="pl-8 pr-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs w-full sm:w-56 focus:outline-none focus:border-[#14261C]"
+                          className="pl-8 pr-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs w-full sm:w-56 focus:outline-none focus:border-[#181B1D]"
                         />
                       </div>
                       <select
@@ -5810,7 +5828,7 @@ export function BackOffice({
                           onClick={() => setProductsSubTab('options')}
                           className="px-3.5 py-2 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                         >
-                          <SlidersHorizontal className="w-3.5 h-3.5 text-[#EA580C]" />
+                          <SlidersHorizontal className="w-3.5 h-3.5 text-[#E85B19]" />
                           <span>Kelola Grup Opsi</span>
                         </button>
                         <button
@@ -5825,7 +5843,7 @@ export function BackOffice({
                               price: 25000,
                               description: '',
                               ingredients: '',
-                              color: '#14261C',
+                              color: '#181B1D',
                               badge: 'New',
                               featured3D: false,
                               available: true,
@@ -5833,7 +5851,7 @@ export function BackOffice({
                               sortOrder: products.length + 1,
                             });
                           }}
-                          className="px-4 py-2 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                          className="px-4 py-2 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                         >
                           <Plus className="w-3.5 h-3.5" /> Tambah Menu Baru
                         </button>
@@ -5862,7 +5880,7 @@ export function BackOffice({
                                 className="w-11 h-11 rounded-lg object-contain p-0.5 shrink-0 bg-neutral-100"
                               />
                               <div className="min-w-0">
-                                <div className="font-semibold text-sm text-[#14261C] truncate">
+                                <div className="font-semibold text-sm text-[#181B1D] truncate">
                                   {p.name}
                                 </div>
                                 <div className="text-[11px] font-mono text-neutral-500">
@@ -5895,7 +5913,7 @@ export function BackOffice({
                               attachedGroups.map((g) => (
                                 <span
                                   key={g.id}
-                                  className="px-2 py-0.5 rounded-md bg-[#F3ECDC] text-[#14261C] border border-[#14261C]/15 text-[11px] font-semibold"
+                                  className="px-2 py-0.5 rounded-md bg-[#F3ECDC] text-[#181B1D] border border-[#181B1D]/15 text-[11px] font-semibold"
                                 >
                                   {g.name}
                                 </span>
@@ -5959,7 +5977,7 @@ export function BackOffice({
                                   }
                                 }}
                                 className={`w-12 h-8 text-center rounded border border-neutral-200 font-mono text-xs tabular-nums font-bold ${
-                                  p.stock < 15 ? 'text-[#DC2626]' : 'text-[#14261C]'
+                                  p.stock < 15 ? 'text-[#DC2626]' : 'text-[#181B1D]'
                                 }`}
                               />
                               <button
@@ -6059,7 +6077,7 @@ export function BackOffice({
                                     attachedGroups.map((g) => (
                                       <span
                                         key={g.id}
-                                        className="px-2 py-0.5 rounded bg-[#F3ECDC] text-[#14261C] border border-[#14261C]/15 text-[11px] font-semibold"
+                                        className="px-2 py-0.5 rounded bg-[#F3ECDC] text-[#181B1D] border border-[#181B1D]/15 text-[11px] font-semibold"
                                       >
                                         {g.name}
                                       </span>
@@ -6263,7 +6281,7 @@ export function BackOffice({
                       <div className="text-[11px] font-mono uppercase text-neutral-500">
                         Total Grup Opsi
                       </div>
-                      <div className="text-xl font-bold tabular-nums text-[#14261C] mt-0.5">
+                      <div className="text-xl font-bold tabular-nums text-[#181B1D] mt-0.5">
                         {activeOptionGroups.length}
                       </div>
                     </div>
@@ -6271,7 +6289,7 @@ export function BackOffice({
                       <div className="text-[11px] font-mono uppercase text-neutral-500">
                         Total Pilihan Item
                       </div>
-                      <div className="text-xl font-bold tabular-nums text-[#14261C] mt-0.5">
+                      <div className="text-xl font-bold tabular-nums text-[#181B1D] mt-0.5">
                         {activeOptionGroups.reduce((sum, g) => sum + g.options.length, 0)}
                       </div>
                     </div>
@@ -6310,14 +6328,14 @@ export function BackOffice({
                         value={optionGroupSearch}
                         onChange={(e) => setOptionGroupSearch(e.target.value)}
                         placeholder="Cari grup opsi (mis. Level Pedas, Es, Topping)..."
-                        className="pl-8 pr-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs w-full sm:w-72 focus:outline-none focus:border-[#14261C]"
+                        className="pl-8 pr-3 py-2 rounded-lg border border-neutral-200 bg-white text-xs w-full sm:w-72 focus:outline-none focus:border-[#181B1D]"
                       />
                     </div>
                     {isManagerOrOwner && (
                       <button
                         type="button"
                         onClick={openCreateOptionGroupModal}
-                        className="px-4 py-2 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                        className="px-4 py-2 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                       >
                         <Plus className="w-3.5 h-3.5" /> Buat Grup Opsi Baru
                       </button>
@@ -6347,7 +6365,7 @@ export function BackOffice({
                             <div className="space-y-2.5">
                               <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0">
-                                  <h4 className="font-bold text-sm text-[#14261C] truncate">
+                                  <h4 className="font-bold text-sm text-[#181B1D] truncate">
                                     {group.name}
                                   </h4>
                                   <div className="flex flex-wrap items-center gap-1.5 mt-1">
@@ -6407,11 +6425,11 @@ export function BackOffice({
                                 {group.options.map((opt) => (
                                   <span
                                     key={opt.id}
-                                    className="px-2.5 py-1 rounded-lg bg-neutral-50 border border-neutral-200 text-[11px] font-medium text-[#14261C] inline-flex items-center gap-1"
+                                    className="px-2.5 py-1 rounded-lg bg-neutral-50 border border-neutral-200 text-[11px] font-medium text-[#181B1D] inline-flex items-center gap-1"
                                   >
                                     <span>{opt.label}</span>
                                     {opt.priceDelta !== 0 && (
-                                      <span className="font-mono text-[11px] text-[#EA580C] font-bold">
+                                      <span className="font-mono text-[11px] text-[#E85B19] font-bold">
                                         {opt.priceDelta > 0
                                           ? `+${formatIDR(opt.priceDelta)}`
                                           : formatIDR(opt.priceDelta)}
@@ -6458,7 +6476,7 @@ export function BackOffice({
                   <div className="bg-white border border-neutral-200 rounded-xl p-4 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <h4 className="font-bold text-xs sm:text-sm text-[#14261C] m-0">
+                        <h4 className="font-bold text-xs sm:text-sm text-[#181B1D] m-0">
                           Menu Tanpa Opsi Tambahan (0 Grup Opsi)
                         </h4>
                         <p className="text-[11px] text-neutral-500 m-0 mt-0.5">
@@ -6479,7 +6497,7 @@ export function BackOffice({
                               setEditingProdGroupIds([]);
                               setEditingProd({ ...p });
                             }}
-                            className="px-2.5 py-1 rounded-lg bg-neutral-100 hover:bg-[#F3ECDC] border border-neutral-200 text-[11px] font-medium text-[#14261C] inline-flex items-center gap-1.5 cursor-pointer disabled:cursor-default"
+                            className="px-2.5 py-1 rounded-lg bg-neutral-100 hover:bg-[#F3ECDC] border border-neutral-200 text-[11px] font-medium text-[#181B1D] inline-flex items-center gap-1.5 cursor-pointer disabled:cursor-default"
                           >
                             <span>{p.name}</span>
                             <span className="text-[11px] text-neutral-500">({p.category})</span>
@@ -6547,10 +6565,10 @@ export function BackOffice({
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-bold text-sm">{m.name}</span>
-                            <span className="font-mono text-xs px-2 py-0.5 rounded bg-[#14261C] text-[#F7F6F2]">
+                            <span className="font-mono text-xs px-2 py-0.5 rounded bg-[#181B1D] text-[#F7F6F2]">
                               {m.memberCode}
                             </span>
-                            <span className="text-xs font-semibold text-[#EA580C]">
+                            <span className="text-xs font-semibold text-[#E85B19]">
                               {m.tier}
                             </span>
                             {m.googleVerified ? (
@@ -6610,7 +6628,7 @@ export function BackOffice({
                               <button
                                 type="button"
                                 onClick={() => handleAdjustMemberPoints(m, 10)}
-                                className="px-2.5 py-1 rounded bg-[#14261C] text-[#F7F6F2] text-xs font-semibold cursor-pointer"
+                                className="px-2.5 py-1 rounded bg-[#181B1D] text-[#F7F6F2] text-xs font-semibold cursor-pointer"
                               >
                                 +10
                               </button>
@@ -6667,7 +6685,7 @@ export function BackOffice({
                 </div>
                 <button
                   type="submit"
-                  className="w-full py-2.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-sm font-semibold cursor-pointer"
+                  className="w-full py-2.5 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-sm font-semibold cursor-pointer"
                 >
                   Buat Kartu Koji People
                 </button>
@@ -6702,7 +6720,7 @@ export function BackOffice({
                   </div>
                 </div>
                 <div className="bg-white border border-neutral-200 rounded-xl p-4 space-y-1">
-                  <div className="text-xs font-mono text-[#14261C] font-bold flex items-center gap-1">
+                  <div className="text-xs font-mono text-[#181B1D] font-bold flex items-center gap-1">
                     <CreditCard className="w-3.5 h-3.5" /> PAYMENT GATEWAY
                   </div>
                   <div className="text-xs text-neutral-800 font-semibold truncate">
@@ -6727,7 +6745,7 @@ export function BackOffice({
                 <button
                   type="button"
                   onClick={() => setPrintModal({ open: true, tableId: null })}
-                  className="px-4 py-2 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-bold inline-flex items-center gap-2 cursor-pointer"
+                  className="px-4 py-2 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-xs font-bold inline-flex items-center gap-2 cursor-pointer"
                 >
                   <Printer className="w-4 h-4" />
                   Preview &amp; Cetak Semua QR Aktif
@@ -6757,7 +6775,7 @@ export function BackOffice({
                             <button
                               type="button"
                               onClick={() => setPrintModal({ open: true, tableId: tbl.id })}
-                              className="px-2.5 py-1 rounded bg-[#14261C] text-[#F7F6F2] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                              className="px-2.5 py-1 rounded bg-[#181B1D] text-[#F7F6F2] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                             >
                               <Printer className="w-3 h-3" /> Cetak QR
                             </button>
@@ -6813,10 +6831,10 @@ export function BackOffice({
                     {editingTable && (
                       <form
                         onSubmit={handleSaveEditedTable}
-                        className="bg-[#F7F6F2] border-2 border-[#EA580C] rounded-xl p-5 space-y-3"
+                        className="bg-[#F7F6F2] border-2 border-[#E85B19] rounded-xl p-5 space-y-3"
                       >
                         <div className="flex items-center justify-between">
-                          <h2 className="font-bold text-sm m-0 text-[#14261C]">
+                          <h2 className="font-bold text-sm m-0 text-[#181B1D]">
                             Edit Meja ({editingTable.tableCode})
                           </h2>
                           <button
@@ -6894,7 +6912,7 @@ export function BackOffice({
                         </div>
                         <button
                           type="submit"
-                          className="w-full py-2 rounded-lg bg-[#EA580C] text-white text-xs font-bold cursor-pointer"
+                          className="w-full py-2 rounded-lg bg-[#E85B19] text-white text-xs font-bold cursor-pointer"
                         >
                           Simpan Perubahan Meja
                         </button>
@@ -6962,7 +6980,7 @@ export function BackOffice({
                       </div>
                       <button
                         type="submit"
-                        className="w-full py-2.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-sm font-semibold cursor-pointer"
+                        className="w-full py-2.5 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-sm font-semibold cursor-pointer"
                       >
                         Generate QR Meja
                       </button>
@@ -7039,7 +7057,7 @@ export function BackOffice({
                               onClick={() =>
                                 setPrintModal({ open: true, tableId: null, entryId: ent.id })
                               }
-                              className="px-2.5 py-1 rounded bg-[#14261C] text-[#F7F6F2] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                              className="px-2.5 py-1 rounded bg-[#181B1D] text-[#F7F6F2] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                             >
                               <Printer className="w-3 h-3" /> Cetak QR
                             </button>
@@ -7093,10 +7111,10 @@ export function BackOffice({
                     {editingQrEntry && (
                       <form
                         onSubmit={handleSaveEditedQrEntry}
-                        className="bg-[#F7F6F2] border-2 border-[#EA580C] rounded-xl p-5 space-y-3"
+                        className="bg-[#F7F6F2] border-2 border-[#E85B19] rounded-xl p-5 space-y-3"
                       >
                         <div className="flex items-center justify-between">
-                          <h2 className="font-bold text-sm m-0 text-[#14261C]">
+                          <h2 className="font-bold text-sm m-0 text-[#181B1D]">
                             Edit QR Venue ({editingQrEntry.slug})
                           </h2>
                           <button
@@ -7268,7 +7286,7 @@ export function BackOffice({
                         </label>
                         <button
                           type="submit"
-                          className="w-full py-2 rounded-lg bg-[#EA580C] text-white text-xs font-bold cursor-pointer"
+                          className="w-full py-2 rounded-lg bg-[#E85B19] text-white text-xs font-bold cursor-pointer"
                         >
                           Simpan Perubahan QR
                         </button>
@@ -7438,7 +7456,7 @@ export function BackOffice({
                       </div>
                       <button
                         type="submit"
-                        className="w-full py-2.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-sm font-semibold cursor-pointer"
+                        className="w-full py-2.5 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-sm font-semibold cursor-pointer"
                       >
                         Generate QR Venue
                       </button>
@@ -7722,8 +7740,8 @@ export function BackOffice({
                       onClick={() => setSettingsSubTab(item.id)}
                       className={`px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                         active
-                          ? 'bg-[#14261C] text-[#F7F6F2]'
-                          : 'text-neutral-600 hover:bg-neutral-200/60 hover:text-[#14261C]'
+                          ? 'bg-[#181B1D] text-[#F7F6F2]'
+                          : 'text-neutral-600 hover:bg-neutral-200/60 hover:text-[#181B1D]'
                       }`}
                     >
                       {item.icon}
@@ -7731,7 +7749,7 @@ export function BackOffice({
                       {item.badge !== undefined && item.badge > 0 && (
                         <span
                           className={`font-mono text-[11px] tabular-nums px-1.5 py-0.5 rounded-md leading-none ${
-                            active ? 'bg-[#EA580C] text-white' : 'bg-[#EA580C]/15 text-[#EA580C]'
+                            active ? 'bg-[#E85B19] text-white' : 'bg-[#E85B19]/15 text-[#E85B19]'
                           }`}
                         >
                           {item.badge}
@@ -7761,7 +7779,7 @@ export function BackOffice({
                           type="checkbox"
                           checked={cfgForm.isOpen}
                           onChange={(e) => setCfgForm({ ...cfgForm, isOpen: e.target.checked })}
-                          className="w-4 h-4 accent-[#14261C]"
+                          className="w-4 h-4 accent-[#181B1D]"
                         />
                         Toko Buka
                       </label>
@@ -7769,7 +7787,7 @@ export function BackOffice({
                         type="button"
                         onClick={() => handleSeedDefaults(false)}
                         disabled={seeding}
-                        className="px-3 py-1.5 rounded-lg border border-[#14261C]/12 bg-white hover:bg-neutral-50 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        className="px-3 py-1.5 rounded-lg border border-[#181B1D]/12 bg-white hover:bg-neutral-50 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                       >
                         <RefreshCw className={`w-3.5 h-3.5 ${seeding ? 'animate-spin' : ''}`} />
                         <span>Sinkronkan Data</span>
@@ -7859,8 +7877,8 @@ export function BackOffice({
 
                   {/* Hero Video URLs */}
                   <div className="p-4 rounded-xl bg-[#F7F6F2] border border-neutral-200 space-y-3">
-                    <div className="text-xs font-bold text-[#14261C] flex items-center gap-1.5">
-                      <Video className="w-3.5 h-3.5 text-[#EA580C]" />
+                    <div className="text-xs font-bold text-[#181B1D] flex items-center gap-1.5">
+                      <Video className="w-3.5 h-3.5 text-[#E85B19]" />
                       Video Hero (Landing &amp; My Koji)
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -7891,8 +7909,8 @@ export function BackOffice({
 
                   {/* Wi-Fi Tamu & QR */}
                   <div className="p-4 rounded-xl bg-[#F7F6F2] border border-neutral-200 space-y-3">
-                    <div className="text-xs font-bold text-[#14261C] flex items-center gap-1.5">
-                      <Wifi className="w-3.5 h-3.5 text-[#EA580C]" />
+                    <div className="text-xs font-bold text-[#181B1D] flex items-center gap-1.5">
+                      <Wifi className="w-3.5 h-3.5 text-[#E85B19]" />
                       Wi-Fi Tamu &amp; QR (Popup QR)
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -7957,7 +7975,7 @@ export function BackOffice({
                         )}
                       </div>
                       <div className="flex-1 min-w-[200px] space-y-1.5">
-                        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-semibold cursor-pointer">
+                        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-xs font-semibold cursor-pointer">
                           {wifiQrUploading ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
                           ) : (
@@ -7996,8 +8014,8 @@ export function BackOffice({
                   <div className="p-4 rounded-xl bg-[#F7F6F2] border border-neutral-200 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <div className="text-xs font-bold text-[#14261C] flex items-center gap-1.5">
-                          <MapPin className="w-3.5 h-3.5 text-[#EA580C]" />
+                        <div className="text-xs font-bold text-[#181B1D] flex items-center gap-1.5">
+                          <MapPin className="w-3.5 h-3.5 text-[#E85B19]" />
                           Koordinat GPS Outlet &amp; Radius Absensi
                         </div>
                         <p className="text-[11px] text-neutral-500 m-0 mt-0.5">
@@ -8008,7 +8026,7 @@ export function BackOffice({
                         type="button"
                         disabled={gpsCapturing}
                         onClick={handleCaptureStoreGps}
-                        className="px-3 py-1.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        className="px-3 py-1.5 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                       >
                         <LocateFixed className="w-3.5 h-3.5" />
                         {gpsCapturing ? 'Mengambil GPS...' : 'Ambil Lokasi GPS Saat Ini'}
@@ -8054,7 +8072,7 @@ export function BackOffice({
                   <button
                     type="submit"
                     disabled={savingCfg}
-                    className="px-5 py-2.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-sm font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                    className="px-5 py-2.5 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-sm font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     <Check className="w-4 h-4" />
                     {savingCfg ? 'Menyimpan...' : 'Simpan Pengaturan'}
@@ -8124,8 +8142,8 @@ export function BackOffice({
 
                   {/* Payment Mode */}
                   <div className="p-4 rounded-xl bg-[#F7F6F2] border border-neutral-200 space-y-3">
-                    <div className="text-xs font-bold text-[#14261C] flex items-center gap-1.5">
-                      <CreditCard className="w-3.5 h-3.5 text-[#EA580C]" />
+                    <div className="text-xs font-bold text-[#181B1D] flex items-center gap-1.5">
+                      <CreditCard className="w-3.5 h-3.5 text-[#E85B19]" />
                       Mode Pembayaran (QRIS Statis / Midtrans)
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -8180,7 +8198,7 @@ export function BackOffice({
                         )}
                       </div>
                       <div className="flex-1 min-w-[200px] space-y-1.5">
-                        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-semibold cursor-pointer">
+                        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-xs font-semibold cursor-pointer">
                           {qrisUploading ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
                           ) : (
@@ -8322,7 +8340,7 @@ export function BackOffice({
                   <button
                     type="submit"
                     disabled={savingCfg}
-                    className="px-5 py-2.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-sm font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                    className="px-5 py-2.5 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-sm font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     <Check className="w-4 h-4" />
                     {savingCfg ? 'Menyimpan...' : 'Simpan Pengaturan'}
@@ -8404,8 +8422,8 @@ export function BackOffice({
                   />
                   <div className="bg-white border border-neutral-200 rounded-xl p-5 space-y-4">
                   <div>
-                    <h2 className="font-bold text-base m-0 text-[#14261C] flex items-center gap-2">
-                      <ShieldCheck className="w-4 h-4 text-[#EA580C]" />
+                    <h2 className="font-bold text-base m-0 text-[#181B1D] flex items-center gap-2">
+                      <ShieldCheck className="w-4 h-4 text-[#E85B19]" />
                       Backup &amp; Pemulihan Data Server
                     </h2>
                     <p className="text-xs text-neutral-500 m-0 mt-1">
@@ -8441,13 +8459,13 @@ export function BackOffice({
                           setBackupBusy(false);
                         }
                       }}
-                      className="px-4 py-2 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                      className="px-4 py-2 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
                     >
                       <ArrowDownToLine className="w-4 h-4" />
                       {backupBusy ? 'Memproses...' : 'Unduh Backup JSON'}
                     </button>
 
-                    <label className="px-4 py-2 rounded-lg border border-neutral-300 bg-[#F7F6F2] hover:bg-neutral-100 text-[#14261C] text-xs font-semibold inline-flex items-center gap-2 cursor-pointer">
+                    <label className="px-4 py-2 rounded-lg border border-neutral-300 bg-[#F7F6F2] hover:bg-neutral-100 text-[#181B1D] text-xs font-semibold inline-flex items-center gap-2 cursor-pointer">
                       <Upload className="w-4 h-4" />
                       Pulihkan dari Backup
                       <input
@@ -8576,7 +8594,7 @@ export function BackOffice({
                   <input
                     type="color"
                     value={
-                      /^#[0-9a-fA-F]{6}$/.test(editingProd.color) ? editingProd.color : '#14261C'
+                      /^#[0-9a-fA-F]{6}$/.test(editingProd.color) ? editingProd.color : '#181B1D'
                     }
                     onChange={(e) => setEditingProd({ ...editingProd, color: e.target.value })}
                     className="w-10 h-9 rounded border border-neutral-200 cursor-pointer"
@@ -8619,14 +8637,14 @@ export function BackOffice({
             <div className="rounded-xl border border-neutral-200 bg-neutral-50/80 p-3.5 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <label className="block text-xs font-bold text-[#14261C]">
+                  <label className="block text-xs font-bold text-[#181B1D]">
                     Foto Menu PNG Transparan (Full HD Auto-Cutout)
                   </label>
                   <p className="text-[11px] text-neutral-500 m-0">
                     Upload foto menu biasa — sistem otomatis menghapus background menjadi PNG Full HD tanpa kotak.
                   </p>
                 </div>
-                <label className="px-3 py-2 rounded-lg bg-[#14261C] hover:bg-[#233D2B] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0">
+                <label className="px-3 py-2 rounded-lg bg-[#181B1D] hover:bg-[#233D2B] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0">
                   {pngProcessing ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   ) : (
@@ -8663,7 +8681,7 @@ export function BackOffice({
 
                 <div className="flex-1 min-w-0 space-y-2">
                   {pngStage && (
-                    <div className="text-[11px] font-medium text-[#14261C] flex items-center gap-1.5">
+                    <div className="text-[11px] font-medium text-[#181B1D] flex items-center gap-1.5">
                       <Loader2 className="w-3 h-3 animate-spin shrink-0" />
                       <span>{pngStage}</span>
                     </div>
@@ -8690,7 +8708,7 @@ export function BackOffice({
                           max={60}
                           value={pngTolerance}
                           onChange={(e) => setPngTolerance(Number(e.target.value))}
-                          className="w-24 accent-[#14261C]"
+                          className="w-24 accent-[#181B1D]"
                         />
                       </label>
                       <button
@@ -8699,7 +8717,7 @@ export function BackOffice({
                         onClick={() => processMenuPhotoToPng(lastUploadedDataUrl, pngTolerance, false)}
                         className="px-2.5 py-1 rounded-md border border-neutral-300 bg-white hover:bg-neutral-100 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                       >
-                        <Wand2 className="w-3 h-3 text-[#EA580C]" /> Proses Ulang
+                        <Wand2 className="w-3 h-3 text-[#E85B19]" /> Proses Ulang
                       </button>
                     </div>
                   )}
@@ -8744,7 +8762,7 @@ export function BackOffice({
             <div className="rounded-xl border border-neutral-200 bg-neutral-50/70 p-3.5 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <label className="block text-xs font-bold text-[#14261C]">
+                  <label className="block text-xs font-bold text-[#181B1D]">
                     Grup Opsi / Modifier Menu (Bisa 0, 1, atau Lebih)
                   </label>
                   <p className="text-[11px] text-neutral-500 m-0">
@@ -8784,10 +8802,10 @@ export function BackOffice({
                             checked ? prev.filter((id) => id !== g.id) : [...prev, g.id]
                           )
                         }
-                        className="mt-0.5 w-4 h-4 accent-[#14261C]"
+                        className="mt-0.5 w-4 h-4 accent-[#181B1D]"
                       />
                       <div className="min-w-0 flex-1">
-                        <div className="text-xs font-semibold text-[#14261C] truncate">
+                        <div className="text-xs font-semibold text-[#181B1D] truncate">
                           {g.name}
                         </div>
                         <div className="text-[11px] text-neutral-500 truncate">
@@ -8808,7 +8826,7 @@ export function BackOffice({
                   type="checkbox"
                   checked={editingProd.available}
                   onChange={(e) => setEditingProd({ ...editingProd, available: e.target.checked })}
-                  className="w-4 h-4 accent-[#14261C]"
+                  className="w-4 h-4 accent-[#181B1D]"
                 />
                 Tersedia untuk Dipesan
               </label>
@@ -8817,7 +8835,7 @@ export function BackOffice({
                   type="checkbox"
                   checked={editingProd.featured3D}
                   onChange={(e) => setEditingProd({ ...editingProd, featured3D: e.target.checked })}
-                  className="w-4 h-4 accent-[#EA580C]"
+                  className="w-4 h-4 accent-[#E85B19]"
                 />
                 Tampilkan di 3D Hero Carousel
               </label>
@@ -8833,7 +8851,7 @@ export function BackOffice({
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-semibold cursor-pointer"
+                className="px-5 py-2 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-xs font-semibold cursor-pointer"
               >
                 Simpan Produk
               </button>
@@ -8850,7 +8868,7 @@ export function BackOffice({
             className="bg-white rounded-2xl border border-neutral-200 w-full max-w-xl max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4 shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-neutral-200 pb-3">
-              <h3 className="font-bold text-base m-0 text-[#14261C]">
+              <h3 className="font-bold text-base m-0 text-[#181B1D]">
                 {isNewOptionGroup
                   ? 'Buat Grup Opsi / Modifier Baru'
                   : `Edit Grup Opsi: ${editingOptionGroup.name}`}
@@ -8910,7 +8928,7 @@ export function BackOffice({
                         required: e.target.checked,
                       })
                     }
-                    className="w-4 h-4 accent-[#14261C]"
+                    className="w-4 h-4 accent-[#181B1D]"
                   />
                   <span>Wajib Dipilih Customer</span>
                 </label>
@@ -8921,7 +8939,7 @@ export function BackOffice({
             <div className="space-y-2 rounded-xl border border-neutral-200 bg-neutral-50/70 p-3.5">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <p className="text-xs font-bold text-[#14261C] m-0">Daftar Pilihan</p>
+                  <p className="text-xs font-bold text-[#181B1D] m-0">Daftar Pilihan</p>
                   <p className="text-[11px] text-neutral-500 m-0">
                     Isi label pilihan &amp; harga tambahan (0 jika gratis).
                   </p>
@@ -8941,7 +8959,7 @@ export function BackOffice({
                       ],
                     })
                   }
-                  className="px-3 py-1.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                 >
                   <Plus className="w-3 h-3" /> Tambah Pilihan
                 </button>
@@ -9011,7 +9029,7 @@ export function BackOffice({
             <div className="space-y-2 rounded-xl border border-neutral-200 bg-white p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-xs font-bold text-[#14261C] m-0">
+                  <p className="text-xs font-bold text-[#181B1D] m-0">
                     Pasang ke Menu ({editingOptionGroupLinkedProductIds.length} terpilih)
                   </p>
                   <p className="text-[11px] text-neutral-500 m-0">
@@ -9075,7 +9093,7 @@ export function BackOffice({
                               checked ? prev.filter((id) => id !== p.id) : [...prev, p.id]
                             )
                           }
-                          className="w-3.5 h-3.5 accent-[#14261C]"
+                          className="w-3.5 h-3.5 accent-[#181B1D]"
                         />
                         <span className="truncate font-medium flex-1">{p.name}</span>
                         <span className="text-[11px] text-neutral-500 shrink-0">
@@ -9098,7 +9116,7 @@ export function BackOffice({
               <button
                 type="submit"
                 disabled={savingOptionGroup}
-                className="px-5 py-2 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="px-5 py-2 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 {savingOptionGroup && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>Simpan Grup Opsi</span>
@@ -9212,7 +9230,7 @@ export function BackOffice({
       {/* ================= INLINE MODAL FOR NON-BLOCKING ACTIONS ================= */}
       {inlinePrompt && (
         <div className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-2xl bg-[#F7F6F2] text-[#14261C] border border-[#14261C]/15 p-5 shadow-2xl space-y-4">
+          <div className="w-full max-w-sm rounded-2xl bg-[#F7F6F2] text-[#181B1D] border border-[#181B1D]/15 p-5 shadow-2xl space-y-4">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h4 className="font-bold text-sm m-0">{inlinePrompt.title}</h4>
@@ -9236,8 +9254,8 @@ export function BackOffice({
                     onClick={() => setInlinePrompt({ ...inlinePrompt, value: choice })}
                     className={`px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold border cursor-pointer ${
                       inlinePrompt.value === choice
-                        ? 'bg-[#14261C] text-[#F7F6F2] border-[#14261C]'
-                        : 'bg-white text-[#14261C] border-neutral-300'
+                        ? 'bg-[#181B1D] text-[#F7F6F2] border-[#181B1D]'
+                        : 'bg-white text-[#181B1D] border-neutral-300'
                     }`}
                   >
                     {choice}
@@ -9267,7 +9285,7 @@ export function BackOffice({
                   setInlinePrompt(null);
                   target.onConfirm(target.value);
                 }}
-                className="px-4 py-1.5 rounded-lg bg-[#EA580C] text-white text-xs font-bold cursor-pointer"
+                className="px-4 py-1.5 rounded-lg bg-[#E85B19] text-white text-xs font-bold cursor-pointer"
               >
                 Terapkan
               </button>

@@ -115,15 +115,15 @@ Glassmorphism provides tactile depth and contextual spatial awareness without sa
 
 ---
 
-## 5. WCAG 2.2 AA Contrast Verification
+## 5. WCAG 2.2 AA Contrast Verification (Computed)
 
 | Foreground | Background | Ratio | Compliance | Usage Rule |
 |---|---|---|---|---|
-| `#17181B` (Primary Text) | `#FFFFFF` (Surface) | `17.7 : 1` | AAA | Headings, body copy, financial numbers |
-| `#17181B` (Primary Text) | `#F5F6F8` (Canvas) | `16.4 : 1` | AAA | Canvas titles, breadcrumbs |
-| `#64676D` (Secondary Text) | `#FFFFFF` (Surface) | `5.7 : 1` | AA | Subtitles, metadata, descriptions |
-| `#FFFFFF` (Pure White) | `#CE480F` (Deep Orange) | `5.0 : 1` | AA | Small white text inside orange buttons/badges |
-| `#CE480F` (Deep Orange) | `#FFFFFF` (Surface) | `5.0 : 1` | AA | Orange text links & active labels on white |
-| `#A9360C` (Orange 700) | `#FFF1E8` (Soft Orange) | `6.1 : 1` | AA | Active nav pill text on Soft Orange |
-| `#FFFFFF` (Pure White) | `#E85B19` (Signature Orange) | `3.5 : 1` | AA Large | Bold `≥14px` semibold CTA labels, icons, app icon mark |
-| `#FAFAF7` (Dark Primary) | `#181B1D` (Deep Charcoal) | `16.5 : 1` | AAA | Dark mode primary headings & body |
+| `#17181B` (Primary Text) | `#FFFFFF` (Surface) | `17.75 : 1` | AAA | Headings, body copy, financial numbers |
+| `#17181B` (Primary Text) | `#F5F6F8` (Canvas) | `16.42 : 1` | AAA | Canvas titles, breadcrumbs |
+| `#64676D` (Secondary Text) | `#FFFFFF` (Surface) | `5.67 : 1` | AA | Subtitles, metadata, descriptions |
+| `#FFFFFF` (Pure White) | `#CE480F` (Deep Orange) | `4.61 : 1` | AA | Small white text inside orange buttons/badges |
+| `#CE480F` (Deep Orange) | `#FFFFFF` (Surface) | `4.61 : 1` | AA | Orange text links & active labels on white |
+| `#A9360C` (Orange 700) | `#FFF1E8` (Soft Orange) | `5.90 : 1` | AA | Active nav pill text on Soft Orange |
+| `#FFFFFF` (Pure White) | `#E85B19` (Signature Orange) | `3.53 : 1` | AA Large | Bold `≥14px` semibold CTA labels, icons, app icon mark |
+| `#FAFAF7` (Dark Primary) | `#181B1D` (Deep Charcoal) | `16.55 : 1` | AAA | Dark mode primary headings & body |
