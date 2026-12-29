@@ -1,5 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { motion } from 'motion/react';
+import type { ColumnDef } from '@tanstack/react-table';
 import { Building2, Database, KeyRound, Layers, Plus, RefreshCw, ShieldCheck } from 'lucide-react';
+import { useI18n } from '../../context/I18nContext';
+import { KojiDataGrid } from '../ui/KojiDataGrid';
 import {
   createTenant,
   fetchAuditEvents,
@@ -24,6 +28,7 @@ export function PlatformControlTab({
   resolveBearer: () => Promise<string | null>;
   onToast: (msg: string, tone?: 'success' | 'error' | 'info') => void;
 }) {
+  const { t } = useI18n();
   const [health, setHealth] = useState<PlatformHealthDto | null>(null);
   const [catalog, setCatalog] = useState<PlatformFeatureDto[]>([]);
   const [tenants, setTenants] = useState<PlatformTenantDto[]>([]);
@@ -74,7 +79,7 @@ export function PlatformControlTab({
       const slug = newTenantName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
       await createTenant({ name: newTenantName.trim(), slug, plan: newTenantPlan }, resolveBearer);
       setNewTenantName('');
-      onToast('Tenant provisioned.', 'success');
+      onToast(t('Tenant provisioned.', 'Tenant berhasil dibuat.'), 'success');
       await loadAll();
     } catch (err) {
       onToast((err as Error).message, 'error');
@@ -84,7 +89,7 @@ export function PlatformControlTab({
   const handleEntitlementSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!grantReason.trim()) {
-      onToast('Audit reason is mandatory.', 'error');
+      onToast(t('Audit reason is mandatory.', 'Alasan audit wajib diisi.'), 'error');
       return;
     }
     try {
@@ -94,30 +99,86 @@ export function PlatformControlTab({
         resolveBearer
       );
       setGrantReason('');
-      onToast('Entitlement updated & audited.', 'success');
+      onToast(t('Entitlement updated & audited.', 'Hak fitur diperbarui & diaudit.'), 'success');
       await loadAll();
     } catch (err) {
       onToast((err as Error).message, 'error');
     }
   };
 
+  const catalogColumns = useMemo<ColumnDef<PlatformFeatureDto, unknown>[]>(
+    () => [
+      {
+        accessorKey: 'moduleNumber',
+        header: '#',
+        cell: (info) => <span className="font-mono text-[#64676D]">{String(info.getValue())}</span>,
+      },
+      {
+        accessorKey: 'name',
+        header: t('Module Name', 'Nama Modul'),
+        cell: (info) => <span className="font-semibold text-[#17181B]">{String(info.getValue())}</span>,
+      },
+      {
+        accessorKey: 'key',
+        header: t('Machine Key', 'Kunci Mesin'),
+        cell: (info) => <span className="font-mono text-[#64676D]">{String(info.getValue())}</span>,
+      },
+      {
+        accessorKey: 'category',
+        header: t('Category', 'Kategori'),
+        cell: (info) => (
+          <span className="uppercase text-[10px] font-semibold text-[#64676D]">
+            {String(info.getValue())}
+          </span>
+        ),
+      },
+      {
+        id: 'status',
+        header: `${t('Status', 'Status')} (${selectedTenantId})`,
+        cell: ({ row }) => {
+          const ent = entitlements.find((e) => e.featureKey === row.original.key);
+          return ent?.isEnabled ? (
+            <span className="px-2 py-0.5 rounded-full bg-[#ECFDF3] text-[#16834A] font-semibold text-[10px]">
+              {t('Enabled', 'Aktif')} ({ent.source})
+            </span>
+          ) : (
+            <span className="px-2 py-0.5 rounded-full bg-[#F0F1F3] text-[#64676D] font-semibold text-[10px]">
+              {t('Not granted', 'Belum diberikan')}
+            </span>
+          );
+        },
+      },
+    ],
+    [entitlements, selectedTenantId, t]
+  );
+
   return (
-    <div className="space-y-5">
+    <motion.div
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.18 }}
+      className="space-y-5"
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-[#17181B]">Platform Superadmin · Control Center</h2>
+          <h2 className="text-lg font-bold text-[#17181B]">
+            {t('Platform Superadmin · Control Center', 'Platform Superadmin · Pusat Kontrol')}
+          </h2>
           <p className="text-xs text-[#64676D]">
-            Connected directly to <code>/api/platform/*</code> — 35-module feature catalog, tenant entitlements &amp; audit trail.
+            {t(
+              'Connected to /api/platform/* — 35-module feature catalog (TanStack Table), tenant entitlements & audit trail.',
+              'Terhubung ke /api/platform/* — katalog 35 modul (TanStack Table), hak fitur tenant & jejak audit.'
+            )}
           </p>
         </div>
         <button
           type="button"
           onClick={loadAll}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 bg-white text-xs font-semibold hover:bg-neutral-50 cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E3E5E8] bg-white text-xs font-semibold hover:bg-[#F5F6F8] cursor-pointer"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
+          {t('Refresh', 'Muat Ulang')}
         </button>
       </div>
 
@@ -129,18 +190,18 @@ export function PlatformControlTab({
 
       {/* Health Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white border border-neutral-200 rounded-xl p-4">
-          <div className="flex items-center gap-2 text-[11px] font-semibold text-neutral-500">
-            <Database className="w-3.5 h-3.5" /> Storage Mode
+        <div className="bg-white border border-[#E3E5E8] rounded-xl p-4">
+          <div className="flex items-center gap-2 text-[11px] font-semibold text-[#64676D]">
+            <Database className="w-3.5 h-3.5 text-[#E85B19]" /> {t('Storage Mode', 'Mode Penyimpanan')}
           </div>
-          <div className="mt-1.5 text-sm font-bold text-neutral-900">
+          <div className="mt-1.5 text-sm font-bold text-[#17181B]">
             {health?.storageMode === 'postgres-connected'
               ? 'PostgreSQL (Connected)'
               : health?.storageMode === 'postgres-error-fallback'
               ? 'PostgreSQL Error (Fallback)'
               : 'Local JSON Fallback'}
           </div>
-          <div className="text-[11px] text-neutral-500 mt-0.5">
+          <div className="text-[11px] text-[#64676D] mt-0.5">
             {health?.storageMode === 'postgres-connected'
               ? 'DATABASE_URL active & migrated'
               : health?.storageMode === 'postgres-error-fallback'
@@ -148,68 +209,68 @@ export function PlatformControlTab({
               : 'Set DATABASE_URL for Postgres'}
           </div>
         </div>
-        <div className="bg-white border border-neutral-200 rounded-xl p-4">
-          <div className="flex items-center gap-2 text-[11px] font-semibold text-neutral-500">
-            <Layers className="w-3.5 h-3.5" /> Feature Catalog
+        <div className="bg-white border border-[#E3E5E8] rounded-xl p-4">
+          <div className="flex items-center gap-2 text-[11px] font-semibold text-[#64676D]">
+            <Layers className="w-3.5 h-3.5 text-[#E85B19]" /> {t('Feature Catalog', 'Katalog Fitur')}
           </div>
           <div className="mt-1.5 text-2xl font-bold tabular-nums">{health?.catalogCount ?? catalog.length}</div>
-          <div className="text-[11px] text-neutral-500">Master blueprint modules</div>
+          <div className="text-[11px] text-[#64676D]">{t('Master blueprint modules', 'Modul blueprint master')}</div>
         </div>
-        <div className="bg-white border border-neutral-200 rounded-xl p-4">
-          <div className="flex items-center gap-2 text-[11px] font-semibold text-neutral-500">
-            <Building2 className="w-3.5 h-3.5" /> Tenants
+        <div className="bg-white border border-[#E3E5E8] rounded-xl p-4">
+          <div className="flex items-center gap-2 text-[11px] font-semibold text-[#64676D]">
+            <Building2 className="w-3.5 h-3.5 text-[#E85B19]" /> {t('Tenants', 'Tenant')}
           </div>
           <div className="mt-1.5 text-2xl font-bold tabular-nums">{health?.tenantCount ?? tenants.length}</div>
-          <div className="text-[11px] text-neutral-500">Isolated boundaries</div>
+          <div className="text-[11px] text-[#64676D]">{t('Isolated boundaries', 'Batas isolasi data')}</div>
         </div>
-        <div className="bg-white border border-neutral-200 rounded-xl p-4">
-          <div className="flex items-center gap-2 text-[11px] font-semibold text-neutral-500">
-            <KeyRound className="w-3.5 h-3.5" /> Active Entitlements
+        <div className="bg-white border border-[#E3E5E8] rounded-xl p-4">
+          <div className="flex items-center gap-2 text-[11px] font-semibold text-[#64676D]">
+            <KeyRound className="w-3.5 h-3.5 text-[#E85B19]" /> {t('Active Entitlements', 'Hak Fitur Aktif')}
           </div>
           <div className="mt-1.5 text-2xl font-bold tabular-nums">{health?.entitlementCount ?? entitlements.length}</div>
-          <div className="text-[11px] text-neutral-500">Server-enforced grants</div>
+          <div className="text-[11px] text-[#64676D]">{t('Server-enforced grants', 'Ditegakkan server')}</div>
         </div>
       </div>
 
       {effectiveRole === 'owner' ? (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {/* Tenants + Provision Form */}
-          <div className="bg-white border border-neutral-200 rounded-xl p-4 space-y-4">
+          <div className="bg-white border border-[#E3E5E8] rounded-xl p-4 space-y-4">
             <h3 className="text-sm font-bold flex items-center gap-2">
-              <Building2 className="w-4 h-4" /> Tenants &amp; Provisioning
+              <Building2 className="w-4 h-4 text-[#E85B19]" /> {t('Tenants & Provisioning', 'Tenant & Penyediaan')}
             </h3>
             <div className="space-y-2 max-h-56 overflow-y-auto">
-              {tenants.map((t) => (
+              {tenants.map((tn) => (
                 <button
-                  key={t.id}
+                  key={tn.id}
                   type="button"
-                  onClick={() => setSelectedTenantId(t.id)}
+                  onClick={() => setSelectedTenantId(tn.id)}
                   className={`w-full text-left p-3 rounded-lg border flex items-center justify-between text-xs cursor-pointer ${
-                    selectedTenantId === t.id ? 'border-orange-500 bg-orange-50' : 'border-neutral-200 hover:bg-neutral-50'
+                    selectedTenantId === tn.id ? 'border-[#E85B19] bg-[#FFF1E8]' : 'border-[#E3E5E8] hover:bg-[#F5F6F8]'
                   }`}
                 >
                   <div>
-                    <div className="font-bold text-neutral-900">{t.name}</div>
-                    <div className="font-mono text-[11px] text-neutral-500">{t.id} · {t.outlets} outlet(s)</div>
+                    <div className="font-bold text-[#17181B]">{tn.name}</div>
+                    <div className="font-mono text-[11px] text-[#64676D]">{tn.id} · {tn.outlets} outlet(s)</div>
                   </div>
-                  <span className="px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-700 font-semibold uppercase text-[10px]">
-                    {t.plan}
+                  <span className="px-2 py-0.5 rounded-full bg-[#F0F1F3] text-[#17181B] font-semibold uppercase text-[10px]">
+                    {tn.plan}
                   </span>
                 </button>
               ))}
             </div>
 
-            <form onSubmit={handleCreateTenant} className="pt-3 border-t border-neutral-200 flex flex-wrap gap-2">
+            <form onSubmit={handleCreateTenant} className="pt-3 border-t border-[#E3E5E8] flex flex-wrap gap-2">
               <input
                 value={newTenantName}
                 onChange={(e) => setNewTenantName(e.target.value)}
-                placeholder="New tenant name…"
-                className="flex-1 min-w-[160px] h-9 px-3 rounded-lg border border-neutral-200 text-xs"
+                placeholder={t('New tenant name…', 'Nama tenant baru…')}
+                className="flex-1 min-w-[160px] h-9 px-3 rounded-lg border border-[#E3E5E8] text-xs"
               />
               <select
                 value={newTenantPlan}
                 onChange={(e) => setNewTenantPlan(e.target.value as PlatformTenantDto['plan'])}
-                className="h-9 px-2.5 rounded-lg border border-neutral-200 text-xs"
+                className="h-9 px-2.5 rounded-lg border border-[#E3E5E8] text-xs"
               >
                 <option value="starter">Starter</option>
                 <option value="professional">Professional</option>
@@ -217,23 +278,23 @@ export function PlatformControlTab({
               </select>
               <button
                 type="submit"
-                className="h-9 px-3 rounded-lg bg-[#E85B19] text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                className="h-9 px-3 rounded-lg bg-[#E85B19] hover:bg-[#CE480F] text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" /> Add
+                <Plus className="w-3.5 h-3.5" /> {t('Add', 'Tambah')}
               </button>
             </form>
           </div>
 
           {/* Entitlement Override Form */}
-          <div className="bg-white border border-neutral-200 rounded-xl p-4 space-y-4">
+          <div className="bg-white border border-[#E3E5E8] rounded-xl p-4 space-y-4">
             <h3 className="text-sm font-bold flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4" /> Entitlement Override ({selectedTenantId})
+              <ShieldCheck className="w-4 h-4 text-[#E85B19]" /> {t('Entitlement Override', 'Override Hak Fitur')} ({selectedTenantId})
             </h3>
             <form onSubmit={handleEntitlementSubmit} className="space-y-3">
               <select
                 value={grantKey}
                 onChange={(e) => setGrantKey(e.target.value)}
-                className="w-full h-9 px-3 rounded-lg border border-neutral-200 text-xs"
+                className="w-full h-9 px-3 rounded-lg border border-[#E3E5E8] text-xs"
               >
                 {catalog.map((f) => (
                   <option key={f.key} value={f.key}>
@@ -243,89 +304,58 @@ export function PlatformControlTab({
               </select>
               <div className="flex items-center gap-4 text-xs">
                 <label className="flex items-center gap-1.5 cursor-pointer">
-                  <input type="radio" checked={grantEnabled} onChange={() => setGrantEnabled(true)} /> Enable (Grant)
+                  <input type="radio" checked={grantEnabled} onChange={() => setGrantEnabled(true)} className="accent-[#E85B19]" />
+                  {t('Enable (Grant)', 'Aktifkan (Berikan)')}
                 </label>
                 <label className="flex items-center gap-1.5 cursor-pointer">
-                  <input type="radio" checked={!grantEnabled} onChange={() => setGrantEnabled(false)} /> Disable (Revoke)
+                  <input type="radio" checked={!grantEnabled} onChange={() => setGrantEnabled(false)} className="accent-[#E85B19]" />
+                  {t('Disable (Revoke)', 'Nonaktifkan (Cabut)')}
                 </label>
               </div>
               <input
                 value={grantReason}
                 onChange={(e) => setGrantReason(e.target.value)}
-                placeholder="Mandatory audit reason…"
-                className="w-full h-9 px-3 rounded-lg border border-neutral-200 text-xs"
+                placeholder={t('Mandatory audit reason…', 'Alasan audit wajib…')}
+                className="w-full h-9 px-3 rounded-lg border border-[#E3E5E8] text-xs"
               />
               <button
                 type="submit"
-                className="h-9 px-4 rounded-lg bg-[#E85B19] text-white text-xs font-semibold cursor-pointer"
+                className="h-9 px-4 rounded-lg bg-[#E85B19] hover:bg-[#CE480F] text-white text-xs font-semibold cursor-pointer"
               >
-                Apply Override &amp; Record Audit
+                {t('Apply Override & Record Audit', 'Terapkan Override & Catat Audit')}
               </button>
             </form>
 
-            <div className="pt-2 border-t border-neutral-200">
-              <div className="text-[11px] font-bold text-neutral-500 uppercase mb-1.5">Recent Audit Events ({audit.length})</div>
+            <div className="pt-2 border-t border-[#E3E5E8]">
+              <div className="text-[11px] font-bold text-[#64676D] uppercase mb-1.5">
+                {t('Recent Audit Events', 'Event Audit Terbaru')} ({audit.length})
+              </div>
               <div className="space-y-1.5 max-h-36 overflow-y-auto text-[11px]">
                 {audit.slice(0, 8).map((ev) => (
-                  <div key={ev.id} className="p-2 rounded bg-neutral-50 border border-neutral-100 flex justify-between gap-2">
-                    <span className="font-mono text-neutral-800">{ev.action} · {ev.targetId}</span>
-                    <span className="text-neutral-500 truncate">{ev.reason}</span>
+                  <div key={ev.id} className="p-2 rounded bg-[#F5F6F8] border border-[#EDF0F4] flex justify-between gap-2">
+                    <span className="font-mono text-[#17181B]">{ev.action} · {ev.targetId}</span>
+                    <span className="text-[#64676D] truncate">{ev.reason}</span>
                   </div>
                 ))}
-                {audit.length === 0 && <div className="text-neutral-400">No audit mutations yet.</div>}
+                {audit.length === 0 && <div className="text-[#858992]">{t('No audit mutations yet.', 'Belum ada mutasi audit.')}</div>}
               </div>
             </div>
           </div>
         </div>
       ) : (
-        <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
-          Tenant provisioning, entitlement overrides, and global audit require Owner role.
+        <div className="p-4 rounded-xl bg-[#FFF8EB] border border-[#F5D799] text-xs text-[#A96500]">
+          {t('Tenant provisioning, entitlement overrides, and global audit require Owner role.', 'Penyediaan tenant, override hak fitur, dan audit global memerlukan role Owner.')}
         </div>
       )}
 
-      {/* 35-Module Feature Catalog Table */}
-      <div className="bg-white border border-neutral-200 rounded-xl overflow-hidden">
-        <div className="px-4 py-3 border-b border-neutral-200 text-xs font-bold text-neutral-700">
-          Master Feature Catalog — {catalog.length} Module Groups (6.1 – 6.35)
-        </div>
-        <div className="overflow-x-auto max-h-80">
-          <table className="w-full text-xs">
-            <thead className="bg-neutral-50 text-left">
-              <tr>
-                <th className="px-4 py-2 font-semibold">#</th>
-                <th className="px-4 py-2 font-semibold">Module Name</th>
-                <th className="px-4 py-2 font-semibold">Machine Key</th>
-                <th className="px-4 py-2 font-semibold">Category</th>
-                <th className="px-4 py-2 font-semibold">Status ({selectedTenantId})</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-100">
-              {catalog.map((f) => {
-                const ent = entitlements.find((e) => e.featureKey === f.key);
-                return (
-                  <tr key={f.key} className="hover:bg-neutral-50">
-                    <td className="px-4 py-2 font-mono text-neutral-500">{f.moduleNumber}</td>
-                    <td className="px-4 py-2 font-semibold text-neutral-900">{f.name}</td>
-                    <td className="px-4 py-2 font-mono text-neutral-600">{f.key}</td>
-                    <td className="px-4 py-2 uppercase text-[10px] font-semibold text-neutral-500">{f.category}</td>
-                    <td className="px-4 py-2">
-                      {ent?.isEnabled ? (
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold text-[10px]">
-                          Enabled ({ent.source})
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-500 font-semibold text-[10px]">
-                          Not granted
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
+      {/* 35-Module Feature Catalog powered by @tanstack/react-table */}
+      <KojiDataGrid
+        title={`${t('Master Feature Catalog', 'Katalog Fitur Master')} — ${catalog.length} ${t('Module Groups (6.1 – 6.35)', 'Kelompok Modul (6.1 – 6.35)')}`}
+        data={catalog}
+        columns={catalogColumns}
+        searchPlaceholder={t('Filter modules by name, key, or category…', 'Filter modul berdasarkan nama, kunci, atau kategori…')}
+        pageSize={12}
+      />
+    </motion.div>
   );
 }
