@@ -15,22 +15,181 @@ export interface PlatformHealthDto {
   rndProjectCount: number;
 }
 
+export interface PlatformTenantDto {
+  id: string;
+  slug: string;
+  name: string;
+  plan: 'starter' | 'professional' | 'enterprise';
+  status: 'trial' | 'active' | 'suspended' | 'cancelled';
+  defaultLocale: 'EN' | 'ID';
+  outlets: number;
+  createdAt: string;
+}
+
+export interface TenantEntitlementDto {
+  tenantId: string;
+  featureKey: string;
+  source: 'plan' | 'addon' | 'override' | 'trial';
+  isEnabled: boolean;
+  effectiveFrom: number;
+  effectiveUntil?: number | null;
+}
+
+export interface AuditEventDto {
+  id: string;
+  actorUserId: string;
+  actorRole: string;
+  tenantId?: string | null;
+  action: string;
+  targetType: string;
+  targetId?: string | null;
+  reason?: string | null;
+  createdAt: string;
+}
+
+export interface RndProjectDto {
+  id: string;
+  tenantId: string;
+  code: string;
+  name: string;
+  stage: 'concept' | 'formula' | 'trial' | 'evaluation' | 'approval' | 'released';
+  version: string;
+  targetPriceIdr: number;
+  estimatedHppIdr: number;
+  allergens: string[];
+  releasedSnapshot: { releasedAt: string; version: string; hppIdr: number } | null;
+  createdAt: string;
+}
+
+async function authHeaders(resolveBearer?: () => Promise<string | null>): Promise<HeadersInit> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (resolveBearer) {
+    const token = await resolveBearer();
+    if (token) headers.Authorization = `Bearer ${token}`;
+  }
+  return headers;
+}
+
+async function parseJsonOrThrow<T>(res: Response, fallback: string): Promise<T> {
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data as { error?: string }).error || fallback);
+  return data as T;
+}
+
 export async function fetchPlatformHealth(): Promise<PlatformHealthDto> {
   const res = await fetch('/api/platform/health', { credentials: 'include' });
-  if (!res.ok) throw new Error('Failed to load platform health');
-  return res.json();
+  return parseJsonOrThrow(res, 'Failed to load platform health');
 }
 
 export async function fetchFeatureCatalog(): Promise<{ features: PlatformFeatureDto[]; total: number }> {
   const res = await fetch('/api/platform/catalog', { credentials: 'include' });
-  if (!res.ok) throw new Error('Failed to load feature catalog');
-  return res.json();
+  return parseJsonOrThrow(res, 'Failed to load feature catalog');
 }
 
-export async function fetchRndProjects(tenantId = 'tenant-koji-space') {
+export async function fetchTenants(resolveBearer?: () => Promise<string | null>): Promise<{ tenants: PlatformTenantDto[] }> {
+  const res = await fetch('/api/platform/tenants', {
+    credentials: 'include',
+    headers: await authHeaders(resolveBearer),
+  });
+  return parseJsonOrThrow(res, 'Failed to load tenants');
+}
+
+export async function createTenant(
+  payload: { name: string; slug: string; plan: PlatformTenantDto['plan'] },
+  resolveBearer?: () => Promise<string | null>
+): Promise<{ tenant: PlatformTenantDto }> {
+  const res = await fetch('/api/platform/tenants', {
+    method: 'POST',
+    credentials: 'include',
+    headers: await authHeaders(resolveBearer),
+    body: JSON.stringify(payload),
+  });
+  return parseJsonOrThrow(res, 'Failed to create tenant');
+}
+
+export async function fetchTenantEntitlements(
+  tenantId: string,
+  resolveBearer?: () => Promise<string | null>
+): Promise<{ entitlements: TenantEntitlementDto[] }> {
+  const res = await fetch(`/api/platform/tenants/${encodeURIComponent(tenantId)}/entitlements`, {
+    credentials: 'include',
+    headers: await authHeaders(resolveBearer),
+  });
+  return parseJsonOrThrow(res, 'Failed to load entitlements');
+}
+
+export async function updateTenantEntitlement(
+  tenantId: string,
+  payload: {
+    featureKey: string;
+    source: TenantEntitlementDto['source'];
+    isEnabled: boolean;
+    reason: string;
+  },
+  resolveBearer?: () => Promise<string | null>
+): Promise<{ entitlement: TenantEntitlementDto }> {
+  const res = await fetch(`/api/platform/tenants/${encodeURIComponent(tenantId)}/entitlements`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: await authHeaders(resolveBearer),
+    body: JSON.stringify(payload),
+  });
+  return parseJsonOrThrow(res, 'Failed to update entitlement');
+}
+
+export async function fetchAuditEvents(
+  tenantId?: string,
+  resolveBearer?: () => Promise<string | null>
+): Promise<{ events: AuditEventDto[] }> {
+  const qs = tenantId ? `?tenantId=${encodeURIComponent(tenantId)}` : '';
+  const res = await fetch(`/api/platform/audit${qs}`, {
+    credentials: 'include',
+    headers: await authHeaders(resolveBearer),
+  });
+  return parseJsonOrThrow(res, 'Failed to load audit events');
+}
+
+export async function fetchRndProjects(
+  tenantId = 'tenant-koji-space',
+  resolveBearer?: () => Promise<string | null>
+): Promise<{ projects: RndProjectDto[] }> {
   const res = await fetch(`/api/rnd/projects?tenantId=${encodeURIComponent(tenantId)}`, {
     credentials: 'include',
+    headers: await authHeaders(resolveBearer),
   });
-  if (!res.ok) throw new Error('Failed to load R&D projects');
-  return res.json();
+  return parseJsonOrThrow(res, 'Failed to load R&D projects');
+}
+
+export async function createRndProject(
+  payload: {
+    tenantId?: string;
+    code: string;
+    name: string;
+    targetPriceIdr: number;
+    estimatedHppIdr: number;
+    allergens: string[];
+  },
+  resolveBearer?: () => Promise<string | null>
+): Promise<{ project: RndProjectDto }> {
+  const res = await fetch('/api/rnd/projects', {
+    method: 'POST',
+    credentials: 'include',
+    headers: await authHeaders(resolveBearer),
+    body: JSON.stringify({ tenantId: 'tenant-koji-space', ...payload }),
+  });
+  return parseJsonOrThrow(res, 'Failed to create R&D project');
+}
+
+export async function releaseRndProject(
+  projectId: string,
+  tenantId = 'tenant-koji-space',
+  resolveBearer?: () => Promise<string | null>
+): Promise<{ project: RndProjectDto }> {
+  const res = await fetch(`/api/rnd/projects/${encodeURIComponent(projectId)}/release`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: await authHeaders(resolveBearer),
+    body: JSON.stringify({ tenantId }),
+  });
+  return parseJsonOrThrow(res, 'Failed to release R&D project');
 }

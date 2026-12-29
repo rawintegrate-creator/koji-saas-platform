@@ -201,6 +201,8 @@ import { GrowthFlywheelTab } from './GrowthFlywheelTab';
 import { KdsDrawerTab, KdsOrderDrawer } from './KdsOrderDrawer';
 import { KdsOrdersBoard } from './KdsOrdersBoard';
 import { KnowledgeBaseTab } from './KnowledgeBaseTab';
+import { PlatformControlTab } from './PlatformControlTab';
+import { KojiRndStudioTab } from './KojiRndStudioTab';
 import { KojiLogoMark } from '../shared/KojiBrand';
 import { NotificationSettingsPanel } from './NotificationSettingsPanel';
 import { PosConsole } from './PosConsole';
@@ -359,6 +361,8 @@ type AdminTab =
   | 'reports'
   | 'automation'
   | 'knowledge'
+  | 'platform'
+  | 'rnd'
   | 'settings'
   | 'staff';
 
@@ -1068,8 +1072,8 @@ export function BackOffice({
       return;
     }
     const roleAllowed: Record<StaffRole, AdminTab[]> = {
-      owner: ['overview', 'nerve', 'reports', 'pos', 'orders', 'floor', 'service', 'products', 'staff', 'attendance', 'shifts', 'checklists', 'discipline', 'warning_letters', 'payroll', 'warehouse', 'stock_check', 'stock_audit', 'central_warehouse', 'suppliers', 'procurement', 'cashbook', 'members', 'growth', 'channels', 'automation', 'knowledge', 'settings'],
-      manager: ['overview', 'nerve', 'reports', 'pos', 'orders', 'floor', 'service', 'products', 'attendance', 'shifts', 'checklists', 'discipline', 'warning_letters', 'payroll', 'warehouse', 'stock_check', 'stock_audit', 'central_warehouse', 'suppliers', 'procurement', 'cashbook', 'members', 'growth', 'channels', 'knowledge'],
+      owner: ['overview', 'nerve', 'reports', 'pos', 'orders', 'floor', 'service', 'products', 'staff', 'attendance', 'shifts', 'checklists', 'discipline', 'warning_letters', 'payroll', 'warehouse', 'stock_check', 'stock_audit', 'central_warehouse', 'suppliers', 'procurement', 'cashbook', 'members', 'growth', 'channels', 'automation', 'knowledge', 'platform', 'rnd', 'settings'],
+      manager: ['overview', 'nerve', 'reports', 'pos', 'orders', 'floor', 'service', 'products', 'attendance', 'shifts', 'checklists', 'discipline', 'warning_letters', 'payroll', 'warehouse', 'stock_check', 'stock_audit', 'central_warehouse', 'suppliers', 'procurement', 'cashbook', 'members', 'growth', 'channels', 'knowledge', 'rnd'],
       admin: ['overview', 'reports', 'attendance', 'shifts', 'discipline', 'warning_letters', 'payroll', 'suppliers', 'procurement', 'cashbook', 'central_warehouse', 'knowledge'],
       warehouse: ['attendance', 'shifts', 'checklists', 'warehouse', 'stock_check', 'central_warehouse', 'suppliers', 'procurement', 'knowledge'],
       kasir: ['pos', 'orders', 'floor', 'service', 'attendance', 'shifts', 'checklists', 'stock_check', 'knowledge'],
@@ -4073,6 +4077,8 @@ export function BackOffice({
     channels: 'Koji People · QR Meja',
     automation: 'Pengaturan · Automation',
     knowledge: 'Knowledge Base',
+    platform: 'Platform Control Center',
+    rnd: 'KOJI R&D Studio',
     settings: 'Pengaturan',
   };
 
@@ -4109,6 +4115,18 @@ export function BackOffice({
       label: 'Reports',
       icon: <BarChart3 className="w-4 h-4" />,
       roles: ['owner', 'manager', 'admin'],
+    },
+    {
+      id: 'platform',
+      label: 'Platform Control',
+      icon: <ShieldCheck className="w-4 h-4" />,
+      roles: ['owner'],
+    },
+    {
+      id: 'rnd',
+      label: 'KOJI R&D Studio',
+      icon: <Sparkles className="w-4 h-4" />,
+      roles: ['owner', 'manager'],
     },
     {
       id: 'pos',
@@ -5381,6 +5399,24 @@ export function BackOffice({
             <KnowledgeBaseTab
               effectiveRole={effectiveRole}
               staffEmail={activeStaffEmail}
+              onToast={showToast}
+            />
+          )}
+
+          {/* ================= PLATFORM SUPERADMIN CONTROL CENTER ================= */}
+          {tab === 'platform' && (
+            <PlatformControlTab
+              effectiveRole={effectiveRole}
+              resolveBearer={resolvePortalBearer}
+              onToast={showToast}
+            />
+          )}
+
+          {/* ================= KOJI R&D — PRODUCT DEVELOPMENT STUDIO ================= */}
+          {tab === 'rnd' && (
+            <KojiRndStudioTab
+              effectiveRole={effectiveRole}
+              resolveBearer={resolvePortalBearer}
               onToast={showToast}
             />
           )}
