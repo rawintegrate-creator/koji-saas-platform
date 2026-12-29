@@ -1,7 +1,7 @@
 import React from 'react';
 import { OFFICIAL_ASSETS } from '../../data/kojiData';
 
-export type KojiLogoVariant = 'tri-color' | 'amber' | 'forest' | 'cream' | 'vermilion' | 'amber-tile' | 'orange' | 'dark' | 'mono-white' | 'mono-black';
+export type KojiLogoVariant = 'tri-color' | 'amber' | 'forest' | 'cream' | 'vermilion' | 'amber-tile';
 
 const MK_PATHS = (
   <>
@@ -33,7 +33,7 @@ const AC_PATH = <path d="M2036 135L2086 81H2130L2079 135Z" />;
  */
 export function KojiLogoMark({
   className = 'w-8 h-8',
-  variant = 'orange',
+  variant = 'amber',
   colors,
   customLogoUrl,
   darkLogoUrl,
@@ -77,9 +77,9 @@ export function KojiLogoMark({
       ? colors
       : Array.isArray(colors)
       ? colors[0]
-      : variant === 'mono-white' || variant === 'cream'
+      : variant === 'cream'
       ? '#FFFFFF'
-      : variant === 'mono-black' || variant === 'forest'
+      : variant === 'forest'
       ? darkMode
         ? '#FFFFFF'
         : '#17181B'
@@ -126,13 +126,15 @@ export function KojiHorizontalWordmark({
   className = '',
   heightPx = 28,
   showDescriptor = false,
+  color,
 }: {
   dark?: boolean;
   className?: string;
   heightPx?: number;
   showDescriptor?: boolean;
+  color?: string;
 }) {
-  const wordFill = dark ? '#FFFFFF' : '#17181B';
+  const wordFill = color || (dark ? '#FFFFFF' : '#17181B');
   return (
     <div className={`inline-flex flex-col ${className}`}>
       <svg
@@ -167,19 +169,49 @@ export function KojiMonogramGrid({ className = 'w-12 h-12', color = '#E85B19' }:
 
 export function ProductVisual({
   src,
+  image,
   alt,
+  name,
   className = 'w-full h-full object-cover',
 }: {
   src?: string;
-  alt: string;
+  image?: string;
+  alt?: string;
+  name?: string;
+  cupTint?: string;
+  cupSwirl?: string;
   className?: string;
 }) {
-  if (!src) {
+  const resolved = src || image;
+  if (!resolved) {
     return (
       <div className={`bg-[#F0F1F3] flex items-center justify-center text-[#858992] text-xs font-medium ${className}`}>
-        No Image
+        {name || 'No Image'}
       </div>
     );
   }
-  return <img src={src} alt={alt} className={className} loading="lazy" />;
+  return <img src={resolved} alt={alt || name || 'Product'} className={className} loading="lazy" />;
+}
+
+/* Legacy compatibility shims for unused reference views */
+export function BotanicalLeavesAccent({ className = '' }: { className?: string }) {
+  return <span className={className} aria-hidden="true" />;
+}
+export function CoffeeBreakSticker({ className = '' }: { className?: string; label?: string; sizeClass?: string }) {
+  return <span className={className} aria-hidden="true" />;
+}
+export function CoffeeBreakWordmark({ className = '' }: { className?: string; color?: string; tone?: string; leftLabel?: string; rightLabel?: string }) {
+  return <KojiHorizontalWordmark className={className} heightPx={24} />;
+}
+export function KojiTakeBreakPill({ className = '' }: { className?: string; label?: string; topText?: string; bottomText?: string; topBgHex?: string; bottomBgHex?: string }) {
+  return <span className={className} aria-hidden="true" />;
+}
+export function KojiStarburstBadge({ className = '' }: { className?: string; label?: string; sizeClass?: string }) {
+  return <span className={className} aria-hidden="true" />;
+}
+export function KojiPillarIcon({ className = '' }: { className?: string; pillar?: string; id?: string; imageUrl?: string; circleBgHex?: string; ringHex?: string }) {
+  return <KojiLogoMark className={className} heightPx={24} />;
+}
+export function QrCodeMatrix({ className = '' }: { className?: string; value?: string; size?: number }) {
+  return <div className={`bg-[#F0F1F3] rounded-lg ${className}`} aria-hidden="true" />;
 }
