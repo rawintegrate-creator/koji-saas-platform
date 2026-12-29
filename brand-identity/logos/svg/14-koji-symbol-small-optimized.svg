@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" role="img" aria-label="KOJI Small-Size Optimized Symbol">
+  <title>KOJI Small-Size Optimized Symbol</title>
+  <desc>Optical weight-adjusted symbol for 16px to 24px UI placements.</desc>
+  <g transform="translate(1.2, 2.2) scale(0.033)" fill="#E85B19" stroke="#E85B19" stroke-width="20" stroke-linejoin="round">
+  <path d="M48 179L191 39H289V94L116 272L289 441V499H191L48 361Z"/>
+  <path d="M275 221L451 39H598L414 235H275Z"/>
+  <path d="M275 310H414L594 499H451L275 324Z"/>
+  </g>
+</svg>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="KOJI Favicon">
+  <title>KOJI Favicon</title>
+  <desc>KOJI browser favicon optimized for 16-64px tabs.</desc>
+  <rect width="64" height="64" rx="15" fill="#E85B19"/>
+  <g transform="translate(9.5, 13.5) scale(0.068)" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="16" stroke-linejoin="round">
+  <path d="M48 179L191 39H289V94L116 272L289 441V499H191L48 361Z"/>
+  <path d="M275 221L451 39H598L414 235H275Z"/>
+  <path d="M275 310H414L594 499H451L275 324Z"/>
+  </g>
+</svg>
