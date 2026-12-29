@@ -7,12 +7,16 @@ import { Loader2 } from 'lucide-react';
 import { KojiOfficialMarketingSite } from './components/marketing/KojiOfficialMarketingSite';
 import { ErrorBoundary } from './components/backoffice/ErrorBoundary';
 import { PortalSessionProvider } from './context/PortalSessionContext';
+import { KojiQueryProvider } from './context/QueryProvider';
+import { KojiMotionRoot } from './design-system/motion';
 
-// Route-level code splitting: keeps public marketing bundle fast & isolates heavy portals
+// Route-level code splitting across all 6 KOJI product experiences
 const AuthPortal = lazy(() => import('./portals/AuthPortal'));
 const PlatformSuperadminPortal = lazy(() => import('./portals/PlatformSuperadminPortal'));
 const RndPortalShell = lazy(() => import('./portals/RndPortalShell'));
 const StaffPortalShell = lazy(() => import('./portals/StaffPortalShell'));
+const OperationsHubPortal = lazy(() => import('./portals/OperationsHubPortal'));
+const KioskDisplayPortal = lazy(() => import('./portals/KioskDisplayPortal'));
 const LegacyTenantAppShell = lazy(() => import('./portals/LegacyTenantAppShell'));
 
 function isTenantStorefrontHost(): boolean {
@@ -30,6 +34,10 @@ type PortalRoute =
   | 'app'
   | 'rnd'
   | 'staff'
+  | 'builders'
+  | 'enterprise'
+  | 'kiosk'
+  | 'display'
   | 'tenant_storefront';
 
 function resolvePortalRoute(pathname: string): PortalRoute {
@@ -38,6 +46,10 @@ function resolvePortalRoute(pathname: string): PortalRoute {
   if (p === '/platform' || p.startsWith('/platform/')) return 'platform';
   if (p === '/rnd' || p.startsWith('/rnd/')) return 'rnd';
   if (p === '/staff' || p.startsWith('/staff/')) return 'staff';
+  if (p === '/builders' || p.startsWith('/builders/')) return 'builders';
+  if (p === '/enterprise' || p.startsWith('/enterprise/')) return 'enterprise';
+  if (p === '/kiosk' || p.startsWith('/kiosk/')) return 'kiosk';
+  if (p === '/display' || p.startsWith('/display/')) return 'display';
   if (
     p === '/app' ||
     p.startsWith('/app/') ||
@@ -78,7 +90,7 @@ export default function App() {
     try {
       window.history.pushState({}, '', nextPath);
     } catch {
-      // ignore history errors in sandboxed iframes
+      // ignore history errors
     }
     const cleanPath = nextPath.split('?')[0] || '/';
     setPathname(cleanPath);
@@ -87,44 +99,42 @@ export default function App() {
 
   const portal = resolvePortalRoute(pathname);
 
-  if (portal === 'marketing') {
-    return (
-      <ErrorBoundary>
-        <KojiOfficialMarketingSite onEnterBackOffice={() => navigatePortal('/auth')} />
-      </ErrorBoundary>
-    );
-  }
-
-  if (portal === 'tenant_storefront') {
-    return (
-      <ErrorBoundary>
-        <Suspense fallback={<PortalLoadingFallback label="Tenant Storefront" />}>
-          <LegacyTenantAppShell forceBackOffice={false} />
-        </Suspense>
-      </ErrorBoundary>
-    );
-  }
-
-  if (portal === 'app') {
-    return (
-      <ErrorBoundary>
-        <Suspense fallback={<PortalLoadingFallback label="Tenant Back Office" />}>
-          <LegacyTenantAppShell forceBackOffice={true} />
-        </Suspense>
-      </ErrorBoundary>
-    );
-  }
-
   return (
-    <ErrorBoundary>
-      <PortalSessionProvider onNavigate={navigatePortal}>
-        <Suspense fallback={<PortalLoadingFallback label="KOJI Portal" />}>
-          {portal === 'auth' && <AuthPortal />}
-          {portal === 'platform' && <PlatformSuperadminPortal />}
-          {portal === 'rnd' && <RndPortalShell />}
-          {portal === 'staff' && <StaffPortalShell />}
-        </Suspense>
-      </PortalSessionProvider>
-    </ErrorBoundary>
+    <KojiMotionRoot>
+      <KojiQueryProvider>
+        <ErrorBoundary>
+          {portal === 'marketing' ? (
+            <KojiOfficialMarketingSite onEnterBackOffice={() => navigatePortal('/auth')} />
+          ) : portal === 'kiosk' ? (
+            <Suspense fallback={<PortalLoadingFallback label="Self-Ordering Kiosk" />}>
+              <KioskDisplayPortal mode="kiosk" />
+            </Suspense>
+          ) : portal === 'display' ? (
+            <Suspense fallback={<PortalLoadingFallback label="Customer Display" />}>
+              <KioskDisplayPortal mode="display" />
+            </Suspense>
+          ) : portal === 'tenant_storefront' ? (
+            <Suspense fallback={<PortalLoadingFallback label="Tenant Storefront" />}>
+              <LegacyTenantAppShell forceBackOffice={false} />
+            </Suspense>
+          ) : portal === 'app' ? (
+            <Suspense fallback={<PortalLoadingFallback label="Tenant Back Office" />}>
+              <LegacyTenantAppShell forceBackOffice={true} />
+            </Suspense>
+          ) : (
+            <PortalSessionProvider onNavigate={navigatePortal}>
+              <Suspense fallback={<PortalLoadingFallback label="KOJI Portal" />}>
+                {portal === 'auth' && <AuthPortal />}
+                {portal === 'platform' && <PlatformSuperadminPortal />}
+                {portal === 'rnd' && <RndPortalShell />}
+                {portal === 'staff' && <StaffPortalShell />}
+                {portal === 'builders' && <OperationsHubPortal mode="builders" />}
+                {portal === 'enterprise' && <OperationsHubPortal mode="enterprise" />}
+              </Suspense>
+            </PortalSessionProvider>
+          )}
+        </ErrorBoundary>
+      </KojiQueryProvider>
+    </KojiMotionRoot>
   );
 }

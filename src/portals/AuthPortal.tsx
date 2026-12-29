@@ -257,10 +257,38 @@ export default function AuthPortal() {
                 </div>
                 <h2 className="text-base font-bold text-[#181B1D] mt-3">Staff Experience</h2>
                 <p className="text-xs text-[#52585D] mt-1">
-                  Mobile and tablet task-first workspace for shift checklists, attendance, POS &amp; KDS.
+                  Mobile and tablet task-first workspace for shifts, photo inspections, POS &amp; KDS.
                 </p>
                 <span className="inline-block mt-2 font-mono text-[11px] text-[#64676D]">/staff</span>
               </button>
+
+              {context.capabilities?.canAccessBackOffice && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => navigatePortal('/builders')}
+                    className="p-5 rounded-2xl border border-[#DFE3DB] bg-white hover:border-[#E85B19] text-left transition-colors cursor-pointer group"
+                  >
+                    <h2 className="text-base font-bold text-[#181B1D]">Dynamic Builders Studio</h2>
+                    <p className="text-xs text-[#52585D] mt-1">
+                      Visual Operational Rules (React Flow), Shift Kanban (dnd-kit), Staff Roster (FullCalendar) &amp; Photo Reports.
+                    </p>
+                    <span className="inline-block mt-2 font-mono text-[11px] text-[#CE480F]">/builders</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => navigatePortal('/enterprise')}
+                    className="p-5 rounded-2xl border border-[#DFE3DB] bg-white hover:border-[#E85B19] text-left transition-colors cursor-pointer group"
+                  >
+                    <h2 className="text-base font-bold text-[#181B1D]">Enterprise Ops &amp; Channels</h2>
+                    <p className="text-xs text-[#52585D] mt-1">
+                      Table floor plan, Delivery Dispatch, Digital Screens, Multi-Tenant Storefront, Kiosk (/kiosk) &amp; Customer Display (/display).
+                    </p>
+                    <span className="inline-block mt-2 font-mono text-[11px] text-[#CE480F]">/enterprise</span>
+                  </button>
+                </>
+              )}
             </div>
           </div>
         ) : (

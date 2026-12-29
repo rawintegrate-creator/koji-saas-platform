@@ -1,12 +1,11 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { ArrowLeft, FlaskConical, Loader2, LogOut, ShieldAlert } from 'lucide-react';
-import { KojiRndStudioTab } from '../components/backoffice/KojiRndStudioTab';
 import { KojiSaasWordmark } from '../components/shared/KojiBrand';
 import { usePortalSession } from '../context/PortalSessionContext';
+import { KojiRndStudioWorkspace } from '../domains/rnd/KojiRndStudioWorkspace';
 
 export default function RndPortalShell() {
-  const { context, loading, signOut, navigatePortal } = usePortalSession();
-  const [toast, setToast] = useState<{ msg: string; tone: string } | null>(null);
+  const { context, activeTenantId, loading, signOut, navigatePortal } = usePortalSession();
 
   if (loading) {
     return (
@@ -41,7 +40,7 @@ export default function RndPortalShell() {
           <ShieldAlert className="w-10 h-10 text-amber-600 mx-auto" />
           <h1 className="text-xl font-extrabold text-[#181B1D]">KOJI R&amp;D Not Entitled or Unauthorized</h1>
           <p className="text-xs text-[#64676D]">
-            Either tenant <strong>{context.activeTenant?.name || context.activeTenantId}</strong> does not have an active `rnd.product_development` entitlement or your role lacks R&amp;D access.
+            Tenant <strong>{context.activeTenant?.name || activeTenantId}</strong> lacks active `rnd.product_development` entitlement or R&amp;D role permissions.
           </p>
           <button type="button" onClick={() => navigatePortal('/auth')} className="px-5 h-10 rounded-xl border border-[#DFE3DB] text-xs font-semibold cursor-pointer">
             Back to Workspace Switcher
@@ -70,16 +69,10 @@ export default function RndPortalShell() {
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto p-5 sm:p-8 space-y-4">
-        {toast && (
-          <div className={`p-3 rounded-xl text-xs font-semibold border ${toast.tone === 'error' ? 'bg-red-50 border-red-200 text-red-700' : 'bg-[#ECFDF3] border-[#16834A]/30 text-[#16834A]'}`}>
-            {toast.msg}
-          </div>
-        )}
-        <KojiRndStudioTab
+      <main className="max-w-7xl mx-auto p-5 sm:p-8">
+        <KojiRndStudioWorkspace
+          tenantId={activeTenantId || 'tenant-koji-space'}
           effectiveRole={context.actor.role}
-          resolveBearer={async () => null}
-          onToast={(msg, tone = 'info') => setToast({ msg, tone })}
         />
       </main>
     </div>

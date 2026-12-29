@@ -8,9 +8,11 @@ import {
   CheckCircle2,
   Database,
   FileClock,
+  Flag,
   Inbox,
   KeyRound,
   Layers,
+  LifeBuoy,
   Loader2,
   LogOut,
   Plus,
@@ -21,6 +23,20 @@ import {
 } from 'lucide-react';
 import { KojiSaasWordmark } from '../components/shared/KojiBrand';
 import { KojiDataGrid } from '../components/ui/KojiDataGrid';
+import { SpotlightCard } from '../components/ui/adopted/SpotlightCard';
+import { CountUpNumber } from '../components/ui/adopted/CountUpNumber';
+import { KojiPageTransition } from '../design-system/motion';
+import {
+  fetchFeatureFlags,
+  fetchSupportTickets,
+  fetchTenantQuota,
+  updateSupportTicket,
+  updateTenantQuota,
+  upsertFeatureFlag,
+  type PlatformFeatureFlag,
+  type PlatformSupportTicket,
+  type TenantQuotaRecord,
+} from '../services/ecosystemService';
 import { usePortalSession } from '../context/PortalSessionContext';
 import {
   createTenant,
@@ -42,7 +58,7 @@ import {
   type TenantEntitlementDto,
 } from '../services/platformService';
 
-type SuperadminSection = 'command' | 'tenants' | 'entitlements' | 'leads' | 'audit';
+type SuperadminSection = 'command' | 'tenants' | 'entitlements' | 'leads' | 'ops' | 'audit';
 
 const LEAD_STATUS_OPTIONS: LeadStatusDto[] = [
   'new',
@@ -65,6 +81,11 @@ export default function PlatformSuperadminPortal() {
   const [leads, setLeads] = useState<PlatformLeadDto[]>([]);
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [audit, setAudit] = useState<AuditEventDto[]>([]);
+  const [tickets, setTickets] = useState<PlatformSupportTicket[]>([]);
+  const [flags, setFlags] = useState<PlatformFeatureFlag[]>([]);
+  const [quota, setQuota] = useState<TenantQuotaRecord | null>(null);
+  const [flagKey, setFlagKey] = useState('');
+  const [flagRollout, setFlagRollout] = useState(50);
 
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; msg: string } | null>(null);
@@ -91,24 +112,32 @@ export default function PlatformSuperadminPortal() {
     if (!canAccess) return;
     setBusy(true);
     try {
-      const [h, c, tRes, lRes, aRes] = await Promise.all([
+      const [h, c, tRes, lRes, aRes, tktRes, flgRes] = await Promise.all([
         fetchPlatformHealth(),
         fetchFeatureCatalog(),
         fetchTenants(),
         fetchPlatformLeads(),
         fetchAuditEvents(),
+        fetchSupportTickets(),
+        fetchFeatureFlags(),
       ]);
       setHealth(h);
       setCatalog(c.features);
       setTenants(tRes.tenants);
       setLeads(lRes.leads);
       setAudit(aRes.events);
+      setTickets(tktRes.tickets);
+      setFlags(flgRes.flags);
 
       const targetTenant = selectedTenantId || tRes.tenants[0]?.id || '';
       if (targetTenant) {
         setSelectedTenantId(targetTenant);
-        const eRes = await fetchTenantEntitlements(targetTenant);
+        const [eRes, qRes] = await Promise.all([
+          fetchTenantEntitlements(targetTenant),
+          fetchTenantQuota(targetTenant),
+        ]);
         setEntitlements(eRes.entitlements);
+        setQuota(qRes.quota);
       }
       if (!selectedLeadId && lRes.leads[0]) {
         setSelectedLeadId(lRes.leads[0].id);
@@ -299,6 +328,7 @@ export default function PlatformSuperadminPortal() {
     { id: 'tenants', label: 'Tenant 360', icon: <Building2 className="w-4 h-4" />, badge: tenants.length },
     { id: 'entitlements', label: 'Catalog & Entitlements', icon: <KeyRound className="w-4 h-4" />, badge: catalog.length },
     { id: 'leads', label: 'Lead Inbox', icon: <Inbox className="w-4 h-4" />, badge: leads.filter((l) => l.status === 'new').length },
+    { id: 'ops', label: 'Flags, Quotas & Support', icon: <LifeBuoy className="w-4 h-4" />, badge: tickets.filter((t) => t.status === 'open').length },
     { id: 'audit', label: 'Audit Center', icon: <FileClock className="w-4 h-4" />, badge: audit.length },
   ];
 
@@ -403,23 +433,26 @@ export default function PlatformSuperadminPortal() {
           )}
 
           {/* COMMAND CENTER */}
+          <KojiPageTransition transitionKey={section}>
           {section === 'command' && (
             <div className="space-y-6">
               <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
                 {[
-                  { label: 'Storage Engine', val: health?.storageMode === 'postgres-connected' ? 'PostgreSQL' : 'Local JSON', icon: <Database className="w-4 h-4 text-[#E85B19]" /> },
-                  { label: 'Canonical Modules', val: String(health?.catalogCount ?? 35), icon: <Layers className="w-4 h-4 text-[#E85B19]" /> },
-                  { label: 'Provisioned Tenants', val: String(tenants.length), icon: <Building2 className="w-4 h-4 text-[#E85B19]" /> },
-                  { label: 'Incoming Leads', val: String(leads.length), icon: <Inbox className="w-4 h-4 text-[#E85B19]" /> },
-                  { label: 'Audit Events', val: String(audit.length), icon: <ShieldCheck className="w-4 h-4 text-[#E85B19]" /> },
+                  { label: 'Storage Engine', num: null as number | null, text: health?.storageMode === 'postgres-connected' ? 'PostgreSQL' : 'Local JSON', icon: <Database className="w-4 h-4 text-[#E85B19]" /> },
+                  { label: 'Canonical Modules', num: health?.catalogCount ?? 35, text: null, icon: <Layers className="w-4 h-4 text-[#E85B19]" /> },
+                  { label: 'Provisioned Tenants', num: tenants.length, text: null, icon: <Building2 className="w-4 h-4 text-[#E85B19]" /> },
+                  { label: 'Incoming Leads', num: leads.length, text: null, icon: <Inbox className="w-4 h-4 text-[#E85B19]" /> },
+                  { label: 'Audit Events', num: audit.length, text: null, icon: <ShieldCheck className="w-4 h-4 text-[#E85B19]" /> },
                 ].map((card) => (
-                  <div key={card.label} className="bg-white border border-[#DFE3DB] rounded-2xl p-4 space-y-1.5">
+                  <SpotlightCard key={card.label} className="p-4 space-y-1.5">
                     <div className="flex items-center justify-between text-[11px] font-semibold text-[#64676D]">
                       <span>{card.label}</span>
                       {card.icon}
                     </div>
-                    <p className="text-xl font-extrabold tabular-nums text-[#181B1D]">{card.val}</p>
-                  </div>
+                    <p className="text-xl font-extrabold tabular-nums text-[#181B1D]">
+                      {card.num !== null ? <CountUpNumber value={card.num} /> : card.text}
+                    </p>
+                  </SpotlightCard>
                 ))}
               </div>
 
@@ -776,6 +809,109 @@ export default function PlatformSuperadminPortal() {
             </div>
           )}
 
+          {/* PLATFORM OPS: FEATURE FLAGS, QUOTAS & SUPPORT TICKETS */}
+          {section === 'ops' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <div className="lg:col-span-6 bg-white border border-[#DFE3DB] rounded-2xl p-5 space-y-4">
+                <h2 className="text-sm font-bold flex items-center gap-2">
+                  <Flag className="w-4 h-4 text-[#E85B19]" /> Release Feature Flags ({flags.length})
+                </h2>
+                <div className="space-y-2">
+                  {flags.map((f) => (
+                    <div key={f.key} className="p-3 rounded-xl bg-[#F7F6F2] border border-[#DFE3DB] flex items-center justify-between text-xs">
+                      <div>
+                        <p className="font-mono font-bold text-[#181B1D]">{f.key}</p>
+                        <p className="text-[11px] text-[#64676D]">{f.notes} · Rollout {f.rolloutPercentage}%</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await upsertFeatureFlag({ key: f.key, enabled: !f.enabled, rolloutPercentage: f.rolloutPercentage, notes: f.notes });
+                          await loadAll();
+                        }}
+                        className={`px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer ${f.enabled ? 'bg-[#ECFDF3] text-[#16834A]' : 'bg-[#F0F1F3] text-[#64676D]'}`}
+                      >
+                        {f.enabled ? 'ENABLED' : 'DISABLED'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!flagKey.trim()) return;
+                    await upsertFeatureFlag({ key: flagKey.trim(), enabled: true, rolloutPercentage: flagRollout, notes: 'Managed via Platform Superadmin' });
+                    setFlagKey('');
+                    await loadAll();
+                  }}
+                  className="pt-3 border-t border-[#EDF0F4] flex gap-2"
+                >
+                  <input value={flagKey} onChange={(e) => setFlagKey(e.target.value)} placeholder="flag.key" className="flex-1 h-9 px-3 rounded-xl border border-[#DFE3DB] text-xs font-mono" />
+                  <input type="number" min={0} max={100} value={flagRollout} onChange={(e) => setFlagRollout(Number(e.target.value))} className="w-20 h-9 px-2 rounded-xl border border-[#DFE3DB] text-xs tabular-nums" />
+                  <button type="submit" className="px-3 h-9 rounded-xl bg-[#E85B19] text-white text-xs font-semibold cursor-pointer">Save</button>
+                </form>
+
+                {quota && (
+                  <div className="pt-4 border-t border-[#EDF0F4] space-y-2">
+                    <h3 className="text-xs font-bold uppercase text-[#64676D]">Quotas ({quota.tenantId})</h3>
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div className="p-2.5 rounded-xl bg-[#F7F6F2] border border-[#DFE3DB]">Max Outlets: <strong>{quota.maxOutlets}</strong></div>
+                      <div className="p-2.5 rounded-xl bg-[#F7F6F2] border border-[#DFE3DB]">Max Users: <strong>{quota.maxUsers}</strong></div>
+                      <div className="p-2.5 rounded-xl bg-[#F7F6F2] border border-[#DFE3DB]">Storage: <strong>{quota.maxStorageMb} MB</strong></div>
+                      <div className="p-2.5 rounded-xl bg-[#F7F6F2] border border-[#DFE3DB]">AI Quota: <strong>{quota.maxAiCallsMonthly}/mo</strong></div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await updateTenantQuota(quota.tenantId, { maxOutlets: quota.maxOutlets + 5, maxUsers: quota.maxUsers + 25 });
+                        setFeedback({ tone: 'success', msg: `Expanded quotas for ${quota.tenantId}.` });
+                        await loadAll();
+                      }}
+                      className="px-3.5 h-8 rounded-lg border border-[#DFE3DB] hover:border-[#E85B19] text-[11px] font-semibold cursor-pointer"
+                    >
+                      +5 Outlets / +25 Users Quota Bump
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="lg:col-span-6 bg-white border border-[#DFE3DB] rounded-2xl p-5 space-y-3">
+                <h2 className="text-sm font-bold flex items-center gap-2">
+                  <LifeBuoy className="w-4 h-4 text-[#E85B19]" /> Platform Support Tickets — Domain 3 ({tickets.length})
+                </h2>
+                <p className="text-[11px] text-[#64676D]">
+                  Strictly isolated from Tenant Customer Live Chat and Internal Staff Chat.
+                </p>
+                <div className="space-y-2">
+                  {tickets.map((t) => (
+                    <div key={t.id} className="p-3.5 rounded-xl bg-[#F7F6F2] border border-[#DFE3DB] text-xs space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono font-bold text-[#E85B19]">{t.id} · {t.tenantId}</span>
+                        <span className="px-2 py-0.5 rounded-full bg-white border border-[#DFE3DB] text-[10px] font-bold uppercase">{t.status}</span>
+                      </div>
+                      <p className="font-bold text-[#181B1D]">{t.subject}</p>
+                      <div className="flex items-center justify-between text-[10px] text-[#64676D]">
+                        <span>{t.category} · Priority: {t.priority}</span>
+                        {t.status !== 'resolved' && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await updateSupportTicket(t.id, 'resolved');
+                              await loadAll();
+                            }}
+                            className="text-[#16834A] font-bold hover:underline cursor-pointer"
+                          >
+                            Mark Resolved
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* AUDIT CENTER */}
           {section === 'audit' && (
             <div className="bg-white border border-[#DFE3DB] rounded-2xl p-5 space-y-3">
@@ -796,6 +932,7 @@ export default function PlatformSuperadminPortal() {
               </div>
             </div>
           )}
+          </KojiPageTransition>
         </main>
       </div>
     </div>

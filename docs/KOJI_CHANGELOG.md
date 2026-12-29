@@ -4,6 +4,14 @@ All notable verified changes on `feat/koji-platform-foundation` (branched from `
 
 ---
 
+## [2026-12-30] — Reference-Driven Full Ecosystem Implementation
+- **Adopted & Installed Verified MIT Libraries:** `@xyflow/react`, `zod`, `react-hook-form`, `@hookform/resolvers`, `@tanstack/react-query`, `@radix-ui/react-dialog`, `@radix-ui/react-tabs`, `@radix-ui/react-dropdown-menu`, `@fullcalendar/core@6.1.15`, `@fullcalendar/react@6.1.15`, `@fullcalendar/daygrid@6.1.15`, `@fullcalendar/timegrid@6.1.15`, `@fullcalendar/interaction@6.1.15`, `@formkit/auto-animate`.
+- **KOJI Motion System & Adopted UI Components:** Created centralized `src/design-system/motion/` calibrated to `KOJI_MASTER_FINAL.md` §28.8 (`80–350ms` + `<MotionConfig reducedMotion="user">`), `src/components/ui/KojiPrimitives.tsx` (Radix UI / shadcn pattern), `src/components/ui/adopted/` (3 React Bits + 3 Magic UI adapted components), and `src/context/QueryProvider.tsx` (`@tanstack/react-query`).
+- **Full Backend Ecosystem & Migration 003:** Added `shared/schemas/kojiSchemas.ts`, `server/db/migrations/003_rnd_builders_staff_enterprise.sql`, `server/platform/ecosystemStore.ts`, `server/platform/ecosystemRoutes.ts`, and `server/platform/ecosystemRoutes.test.ts`.
+- **All 6 Product Experiences Wired:** Expanded `/platform/*` (Support Tickets, Feature Flags, Quotas, Spotlight KPIs), built full `/rnd/*` (`KojiRndStudioWorkspace`: Portfolio, Ingredient DB, Formula Builder + Batch Scaling, Side-by-Side Diff, Trial Batches with zero stock deduction, Sensory RadarChart, Separation-of-Duties Approval → Controlled Release), built `/builders/*` (React Flow Visual Operational Rules with real server evaluator, dnd-kit Shift Kanban, FullCalendar Staff Roster, Supervisor Photo Reports), upgraded `/staff/*`, and added `/enterprise/*`, `/kiosk`, and `/display` (live tenant-scoped SSE Dual-Screen Customer Display).
+- **Governance Ledgers:** Added `docs/KOJI_MASTER_TRACEABILITY_MATRIX.md` and `docs/KOJI_REFERENCE_ADOPTION_LEDGER.md`.
+- **Verification:** `25 / 25` automated backend tests pass (`tenantContext`: 8/8, `platformRoutes`: 9/9, `ecosystemRoutes`: 8/8), `tsc --noEmit` 0 errors, `vite build` clean in 3.94s.
+
 ## [2026-12-30] — Phase 0 Audit & Phase 1 Architecture Foundation
 - **Documentation:** Updated `docs/KOJI_REPOSITORY_AUDIT.md` (with verified line counts, implementation status matrix, and 16-repository evaluation table) and authored `KOJI_TARGET_ARCHITECTURE.md`, `KOJI_IMPLEMENTATION_ROADMAP.md`, `KOJI_DATABASE_AND_TENANCY.md`, `KOJI_AUTH_RBAC_ENTITLEMENTS.md`, `KOJI_API_CONTRACTS.md`, `KOJI_TESTING_STRATEGY.md`, `KOJI_RELEASE_AND_ROLLBACK.md`, and `KOJI_CHANGELOG.md`.
 - **Database Migration 002:** Added `server/db/migrations/002_leads_and_platform_ops.sql` (`marketing_leads`, `lead_activities`, `tenant_navigation_configs`, `tenant_form_schemas`).

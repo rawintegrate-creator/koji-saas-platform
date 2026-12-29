@@ -15,7 +15,8 @@ export type LiveEventName =
   | 'notifications:event'
   | 'knowledge:updated'
   | 'knowledge:log_created'
-  | 'knowledge:log_updated';
+  | 'knowledge:log_updated'
+  | 'customer_display_updated';
 
 interface LiveClient {
   id: number;
