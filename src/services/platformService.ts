@@ -13,6 +13,78 @@ export interface PlatformHealthDto {
   tenantCount: number;
   entitlementCount: number;
   rndProjectCount: number;
+  leadCount?: number;
+}
+
+export type LeadStatusDto =
+  | 'new'
+  | 'contacted'
+  | 'qualified'
+  | 'proposal_sent'
+  | 'converted'
+  | 'archived';
+
+export interface LeadActivityDto {
+  id: string;
+  actorEmail: string;
+  action: string;
+  note: string;
+  createdAt: string;
+}
+
+export interface PlatformLeadDto {
+  id: string;
+  fullName: string;
+  workEmail: string;
+  businessName: string;
+  industry: string;
+  outlets: number;
+  brands: number;
+  requiredModules: string[];
+  operationalChallenges: string;
+  consultationMethod: 'video_call' | 'email_proposal' | 'guided_sandbox' | 'on_site_briefing';
+  recommendedTrack: 'STARTER' | 'GROWTH' | 'SCALE' | 'ENTERPRISE';
+  privacyConsent: boolean;
+  source: string;
+  status: LeadStatusDto;
+  assignedTo: string | null;
+  duplicateOf: string | null;
+  activities: LeadActivityDto[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PlatformMembershipDto {
+  tenantId: string;
+  tenantSlug: string;
+  tenantName: string;
+  tenantStatus: 'trial' | 'active' | 'suspended' | 'cancelled';
+  plan: 'starter' | 'professional' | 'enterprise';
+  outlets: number;
+  tenantRole: string;
+  allBranches: boolean;
+}
+
+export interface PlatformContextDto {
+  authenticated: boolean;
+  actor?: {
+    id: string;
+    name: string;
+    email: string;
+    role: string;
+    area: string;
+    platformRole: 'platform_owner' | 'tenant_user';
+  };
+  memberships?: PlatformMembershipDto[];
+  activeTenantId?: string | null;
+  activeTenant?: PlatformTenantDto | null;
+  activeFeatureKeys?: string[];
+  capabilities?: {
+    canAccessPlatform: boolean;
+    canAccessBackOffice: boolean;
+    canAccessRnd: boolean;
+    canAccessStaff: boolean;
+  };
 }
 
 export interface NavBuilderItemDto {
@@ -140,6 +212,7 @@ export async function updateTenantEntitlement(
     featureKey: string;
     source: TenantEntitlementDto['source'];
     isEnabled: boolean;
+    effectiveUntil?: number | null;
     reason: string;
   },
   resolveBearer?: () => Promise<string | null>
@@ -151,6 +224,57 @@ export async function updateTenantEntitlement(
     body: JSON.stringify(payload),
   });
   return parseJsonOrThrow(res, 'Failed to update entitlement');
+}
+
+export async function updateTenantStatus(
+  tenantId: string,
+  payload: { status: PlatformTenantDto['status']; reason: string },
+  resolveBearer?: () => Promise<string | null>
+): Promise<{ tenant: PlatformTenantDto }> {
+  const res = await fetch(`/api/platform/tenants/${encodeURIComponent(tenantId)}/status`, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: await authHeaders(resolveBearer),
+    body: JSON.stringify(payload),
+  });
+  return parseJsonOrThrow(res, 'Failed to update tenant status');
+}
+
+export async function fetchPlatformContext(
+  tenantId?: string,
+  resolveBearer?: () => Promise<string | null>
+): Promise<PlatformContextDto> {
+  const headers = (await authHeaders(resolveBearer)) as Record<string, string>;
+  if (tenantId) headers['X-Koji-Tenant-Id'] = tenantId;
+  const res = await fetch('/api/platform/context', {
+    credentials: 'include',
+    headers,
+  });
+  return parseJsonOrThrow(res, 'Failed to resolve platform context');
+}
+
+export async function fetchPlatformLeads(
+  resolveBearer?: () => Promise<string | null>
+): Promise<{ leads: PlatformLeadDto[] }> {
+  const res = await fetch('/api/platform/leads', {
+    credentials: 'include',
+    headers: await authHeaders(resolveBearer),
+  });
+  return parseJsonOrThrow(res, 'Failed to load Lead Inbox');
+}
+
+export async function updatePlatformLead(
+  leadId: string,
+  payload: { status?: LeadStatusDto; assignedTo?: string | null; note?: string },
+  resolveBearer?: () => Promise<string | null>
+): Promise<{ lead: PlatformLeadDto }> {
+  const res = await fetch(`/api/platform/leads/${encodeURIComponent(leadId)}`, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: await authHeaders(resolveBearer),
+    body: JSON.stringify(payload),
+  });
+  return parseJsonOrThrow(res, 'Failed to update lead');
 }
 
 export async function fetchAuditEvents(

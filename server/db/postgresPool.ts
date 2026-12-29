@@ -34,9 +34,14 @@ export async function runPlatformMigrations(
     return { applied: true, mode: 'postgres' };
   }
   try {
-    const sqlPath = path.resolve(rootDir, 'server', 'db', 'migrations', '001_multi_tenant_foundation.sql');
-    const sql = await fs.readFile(sqlPath, 'utf8');
-    await pgPool.query(sql);
+    const migrationsDir = path.resolve(rootDir, 'server', 'db', 'migrations');
+    const files = (await fs.readdir(migrationsDir))
+      .filter((f) => f.endsWith('.sql'))
+      .sort();
+    for (const file of files) {
+      const sql = await fs.readFile(path.join(migrationsDir, file), 'utf8');
+      await pgPool.query(sql);
+    }
     migrationApplied = true;
     return { applied: true, mode: 'postgres' };
   } catch (err) {

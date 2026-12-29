@@ -1,0 +1,803 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import type { ColumnDef } from '@tanstack/react-table';
+import {
+  Activity,
+  AlertCircle,
+  ArrowLeft,
+  Building2,
+  CheckCircle2,
+  Database,
+  FileClock,
+  Inbox,
+  KeyRound,
+  Layers,
+  Loader2,
+  LogOut,
+  Plus,
+  RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+  UserCheck,
+} from 'lucide-react';
+import { KojiSaasWordmark } from '../components/shared/KojiBrand';
+import { KojiDataGrid } from '../components/ui/KojiDataGrid';
+import { usePortalSession } from '../context/PortalSessionContext';
+import {
+  createTenant,
+  fetchAuditEvents,
+  fetchFeatureCatalog,
+  fetchPlatformHealth,
+  fetchPlatformLeads,
+  fetchTenantEntitlements,
+  fetchTenants,
+  updatePlatformLead,
+  updateTenantEntitlement,
+  updateTenantStatus,
+  type AuditEventDto,
+  type LeadStatusDto,
+  type PlatformFeatureDto,
+  type PlatformHealthDto,
+  type PlatformLeadDto,
+  type PlatformTenantDto,
+  type TenantEntitlementDto,
+} from '../services/platformService';
+
+type SuperadminSection = 'command' | 'tenants' | 'entitlements' | 'leads' | 'audit';
+
+const LEAD_STATUS_OPTIONS: LeadStatusDto[] = [
+  'new',
+  'contacted',
+  'qualified',
+  'proposal_sent',
+  'converted',
+  'archived',
+];
+
+export default function PlatformSuperadminPortal() {
+  const { context, loading: sessionLoading, signOut, navigatePortal } = usePortalSession();
+  const [section, setSection] = useState<SuperadminSection>('command');
+
+  const [health, setHealth] = useState<PlatformHealthDto | null>(null);
+  const [catalog, setCatalog] = useState<PlatformFeatureDto[]>([]);
+  const [tenants, setTenants] = useState<PlatformTenantDto[]>([]);
+  const [selectedTenantId, setSelectedTenantId] = useState<string>('');
+  const [entitlements, setEntitlements] = useState<TenantEntitlementDto[]>([]);
+  const [leads, setLeads] = useState<PlatformLeadDto[]>([]);
+  const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
+  const [audit, setAudit] = useState<AuditEventDto[]>([]);
+
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; msg: string } | null>(null);
+
+  // Forms
+  const [newTenantName, setNewTenantName] = useState('');
+  const [newTenantPlan, setNewTenantPlan] = useState<PlatformTenantDto['plan']>('starter');
+  const [statusReason, setStatusReason] = useState('');
+
+  const [grantKey, setGrantKey] = useState('rnd.product_development');
+  const [grantSource, setGrantSource] = useState<TenantEntitlementDto['source']>('override');
+  const [grantEnabled, setGrantEnabled] = useState(true);
+  const [grantExpiryDays, setGrantExpiryDays] = useState('');
+  const [grantReason, setGrantReason] = useState('');
+
+  const [leadFilterStatus, setLeadFilterStatus] = useState<'all' | LeadStatusDto>('all');
+  const [leadNote, setLeadNote] = useState('');
+  const [leadAssignee, setLeadAssignee] = useState('');
+  const [leadNextStatus, setLeadNextStatus] = useState<LeadStatusDto>('contacted');
+
+  const canAccess = Boolean(context?.authenticated && context.capabilities?.canAccessPlatform);
+
+  const loadAll = useCallback(async () => {
+    if (!canAccess) return;
+    setBusy(true);
+    try {
+      const [h, c, tRes, lRes, aRes] = await Promise.all([
+        fetchPlatformHealth(),
+        fetchFeatureCatalog(),
+        fetchTenants(),
+        fetchPlatformLeads(),
+        fetchAuditEvents(),
+      ]);
+      setHealth(h);
+      setCatalog(c.features);
+      setTenants(tRes.tenants);
+      setLeads(lRes.leads);
+      setAudit(aRes.events);
+
+      const targetTenant = selectedTenantId || tRes.tenants[0]?.id || '';
+      if (targetTenant) {
+        setSelectedTenantId(targetTenant);
+        const eRes = await fetchTenantEntitlements(targetTenant);
+        setEntitlements(eRes.entitlements);
+      }
+      if (!selectedLeadId && lRes.leads[0]) {
+        setSelectedLeadId(lRes.leads[0].id);
+        setLeadNextStatus(lRes.leads[0].status);
+        setLeadAssignee(lRes.leads[0].assignedTo || '');
+      }
+    } catch (err) {
+      setFeedback({ tone: 'error', msg: err instanceof Error ? err.message : 'Failed to load platform data.' });
+    } finally {
+      setBusy(false);
+    }
+  }, [canAccess, selectedLeadId, selectedTenantId]);
+
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  const handleSelectTenant = async (tenantId: string) => {
+    setSelectedTenantId(tenantId);
+    try {
+      const eRes = await fetchTenantEntitlements(tenantId);
+      setEntitlements(eRes.entitlements);
+    } catch (err) {
+      setFeedback({ tone: 'error', msg: (err as Error).message });
+    }
+  };
+
+  const handleCreateTenant = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTenantName.trim()) return;
+    setFeedback(null);
+    try {
+      const slug = newTenantName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      const res = await createTenant({ name: newTenantName.trim(), slug, plan: newTenantPlan });
+      setNewTenantName('');
+      setSelectedTenantId(res.tenant.id);
+      setFeedback({ tone: 'success', msg: `Provisioned tenant ${res.tenant.name} (${res.tenant.id}).` });
+      await loadAll();
+    } catch (err) {
+      setFeedback({ tone: 'error', msg: (err as Error).message });
+    }
+  };
+
+  const handleTenantLifecycle = async (nextStatus: PlatformTenantDto['status']) => {
+    if (!selectedTenantId) return;
+    if (!statusReason.trim()) {
+      setFeedback({ tone: 'error', msg: 'Provide a mandatory audit reason before changing tenant status.' });
+      return;
+    }
+    try {
+      await updateTenantStatus(selectedTenantId, { status: nextStatus, reason: statusReason.trim() });
+      setStatusReason('');
+      setFeedback({ tone: 'success', msg: `Tenant ${selectedTenantId} updated to ${nextStatus}.` });
+      await loadAll();
+    } catch (err) {
+      setFeedback({ tone: 'error', msg: (err as Error).message });
+    }
+  };
+
+  const handleApplyEntitlement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedTenantId || !grantReason.trim()) {
+      setFeedback({ tone: 'error', msg: 'Tenant and mandatory audit reason are required.' });
+      return;
+    }
+    const daysNum = Number(grantExpiryDays);
+    const effectiveUntil =
+      grantExpiryDays.trim() && Number.isFinite(daysNum) && daysNum > 0
+        ? Date.now() + daysNum * 24 * 60 * 60 * 1000
+        : null;
+    try {
+      await updateTenantEntitlement(selectedTenantId, {
+        featureKey: grantKey,
+        source: grantSource,
+        isEnabled: grantEnabled,
+        effectiveUntil,
+        reason: grantReason.trim(),
+      });
+      setGrantReason('');
+      setGrantExpiryDays('');
+      setFeedback({ tone: 'success', msg: `Entitlement ${grantKey} updated & audited.` });
+      await loadAll();
+    } catch (err) {
+      setFeedback({ tone: 'error', msg: (err as Error).message });
+    }
+  };
+
+  const handleUpdateLead = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedLeadId) return;
+    try {
+      await updatePlatformLead(selectedLeadId, {
+        status: leadNextStatus,
+        assignedTo: leadAssignee.trim() || null,
+        note: leadNote.trim() || undefined,
+      });
+      setLeadNote('');
+      setFeedback({ tone: 'success', msg: `Lead ${selectedLeadId} updated.` });
+      await loadAll();
+    } catch (err) {
+      setFeedback({ tone: 'error', msg: (err as Error).message });
+    }
+  };
+
+  const selectedTenant = tenants.find((t) => t.id === selectedTenantId) || null;
+  const filteredLeads =
+    leadFilterStatus === 'all' ? leads : leads.filter((l) => l.status === leadFilterStatus);
+  const selectedLead = leads.find((l) => l.id === selectedLeadId) || filteredLeads[0] || null;
+
+  const catalogColumns = useMemo<ColumnDef<PlatformFeatureDto, unknown>[]>(
+    () => [
+      { accessorKey: 'moduleNumber', header: '#', cell: (i) => <span className="font-mono text-[#64676D]">{String(i.getValue())}</span> },
+      { accessorKey: 'name', header: 'Module', cell: (i) => <span className="font-semibold text-[#181B1D]">{String(i.getValue())}</span> },
+      { accessorKey: 'key', header: 'Feature Key', cell: (i) => <span className="font-mono text-xs text-[#64676D]">{String(i.getValue())}</span> },
+      { accessorKey: 'category', header: 'Category', cell: (i) => <span className="uppercase text-[10px] font-bold text-[#64676D]">{String(i.getValue())}</span> },
+      {
+        id: 'tenantState',
+        header: `State (${selectedTenantId || 'Tenant'})`,
+        cell: ({ row }) => {
+          const ent = entitlements.find((e) => e.featureKey === row.original.key);
+          if (!ent) return <span className="px-2 py-0.5 rounded-full bg-[#F0F1F3] text-[#64676D] text-[10px] font-semibold">Not Granted</span>;
+          const expired = ent.effectiveUntil != null && ent.effectiveUntil <= Date.now();
+          if (expired) return <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-semibold">Expired</span>;
+          return ent.isEnabled ? (
+            <span className="px-2 py-0.5 rounded-full bg-[#ECFDF3] text-[#16834A] text-[10px] font-semibold">Active ({ent.source})</span>
+          ) : (
+            <span className="px-2 py-0.5 rounded-full bg-red-50 text-red-700 text-[10px] font-semibold">Revoked</span>
+          );
+        },
+      },
+    ],
+    [entitlements, selectedTenantId]
+  );
+
+  if (sessionLoading) {
+    return (
+      <div className="min-h-screen bg-[#F7F6F2] flex items-center justify-center gap-2 text-sm text-[#52585D]">
+        <Loader2 className="w-4 h-4 animate-spin text-[#E85B19]" />
+        <span>Loading Platform Superadmin...</span>
+      </div>
+    );
+  }
+
+  if (!context?.authenticated) {
+    return (
+      <div className="min-h-screen bg-[#F7F6F2] flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white border border-[#DFE3DB] rounded-3xl p-8 text-center space-y-4">
+          <ShieldAlert className="w-10 h-10 text-[#E85B19] mx-auto" />
+          <h1 className="text-xl font-extrabold text-[#181B1D]">Platform Authentication Required</h1>
+          <p className="text-xs text-[#64676D]">
+            `/platform` is restricted exclusively to authorized RAW DIGITAL TECH platform administrators.
+          </p>
+          <button
+            type="button"
+            onClick={() => navigatePortal('/auth')}
+            className="px-5 h-11 rounded-xl bg-[#E85B19] text-white text-sm font-semibold cursor-pointer"
+          >
+            Go to Centralized Sign In
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!canAccess) {
+    return (
+      <div className="min-h-screen bg-[#F7F6F2] flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white border border-[#DFE3DB] rounded-3xl p-8 text-center space-y-4">
+          <ShieldAlert className="w-10 h-10 text-red-600 mx-auto" />
+          <h1 className="text-xl font-extrabold text-[#181B1D]">Access Denied (403)</h1>
+          <p className="text-xs text-[#64676D]">
+            Your account ({context.actor?.email}) holds role <strong>{context.actor?.role}</strong> and does not have Platform Operator clearance.
+          </p>
+          <button
+            type="button"
+            onClick={() => navigatePortal('/auth')}
+            className="px-5 h-10 rounded-xl border border-[#DFE3DB] text-xs font-semibold cursor-pointer"
+          >
+            Return to Workspace Switcher
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const navItems: { id: SuperadminSection; label: string; icon: React.ReactNode; badge?: number }[] = [
+    { id: 'command', label: 'Command Center', icon: <Activity className="w-4 h-4" /> },
+    { id: 'tenants', label: 'Tenant 360', icon: <Building2 className="w-4 h-4" />, badge: tenants.length },
+    { id: 'entitlements', label: 'Catalog & Entitlements', icon: <KeyRound className="w-4 h-4" />, badge: catalog.length },
+    { id: 'leads', label: 'Lead Inbox', icon: <Inbox className="w-4 h-4" />, badge: leads.filter((l) => l.status === 'new').length },
+    { id: 'audit', label: 'Audit Center', icon: <FileClock className="w-4 h-4" />, badge: audit.length },
+  ];
+
+  return (
+    <div className="min-h-screen bg-[#F7F6F2] text-[#181B1D] flex flex-col lg:flex-row font-sans">
+      {/* Standalone Superadmin Sidebar (Completely separated from Tenant BackOffice) */}
+      <aside className="lg:w-64 shrink-0 bg-[#181B1D] text-white flex flex-col justify-between p-4">
+        <div className="space-y-6">
+          <div className="px-2 pt-1 space-y-1.5">
+            <KojiSaasWordmark dark heightPx={20} />
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#F2763A]">
+              Platform Superadmin · RAW DIGITAL TECH
+            </p>
+          </div>
+
+          <nav aria-label="Platform Superadmin navigation" className="space-y-1">
+            {navItems.map((item) => {
+              const active = section === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setSection(item.id)}
+                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#E85B19] text-white'
+                      : 'text-white/75 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </span>
+                  {item.badge !== undefined && (
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] tabular-nums ${active ? 'bg-white/20 text-white' : 'bg-white/10 text-white/80'}`}>
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="pt-6 border-t border-white/10 space-y-2 text-xs">
+          <button
+            type="button"
+            onClick={() => navigatePortal('/auth')}
+            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-white/75 hover:bg-white/10 cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> Switch Workspace
+          </button>
+          <button
+            type="button"
+            onClick={signOut}
+            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-white/75 hover:bg-white/10 cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" /> Sign Out
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Superadmin Workspace */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        <header className="sticky top-0 z-20 px-6 py-3.5 bg-white/85 backdrop-blur-md border-b border-[#DFE3DB] flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-base font-extrabold text-[#181B1D]">
+              {navItems.find((n) => n.id === section)?.label}
+            </h1>
+            <p className="text-[11px] text-[#64676D]">
+              Operator: {context.actor?.email} · Storage: <strong>{health?.storageMode || 'loading'}</strong>
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={loadAll}
+            disabled={busy}
+            className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-xl border border-[#DFE3DB] bg-white hover:bg-[#F5F6F8] text-xs font-semibold cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} />
+            <span>Sync Platform State</span>
+          </button>
+        </header>
+
+        <main className="p-5 sm:p-7 space-y-6 max-w-7xl w-full mx-auto">
+          {feedback && (
+            <div
+              className={`p-3.5 rounded-2xl border text-xs font-semibold flex items-center justify-between gap-2 ${
+                feedback.tone === 'success'
+                  ? 'bg-[#ECFDF3] border-[#16834A]/30 text-[#16834A]'
+                  : 'bg-red-50 border-red-200 text-red-700'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                {feedback.tone === 'success' ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
+                {feedback.msg}
+              </span>
+              <button type="button" onClick={() => setFeedback(null)} className="underline text-[11px] cursor-pointer">
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          {/* COMMAND CENTER */}
+          {section === 'command' && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+                {[
+                  { label: 'Storage Engine', val: health?.storageMode === 'postgres-connected' ? 'PostgreSQL' : 'Local JSON', icon: <Database className="w-4 h-4 text-[#E85B19]" /> },
+                  { label: 'Canonical Modules', val: String(health?.catalogCount ?? 35), icon: <Layers className="w-4 h-4 text-[#E85B19]" /> },
+                  { label: 'Provisioned Tenants', val: String(tenants.length), icon: <Building2 className="w-4 h-4 text-[#E85B19]" /> },
+                  { label: 'Incoming Leads', val: String(leads.length), icon: <Inbox className="w-4 h-4 text-[#E85B19]" /> },
+                  { label: 'Audit Events', val: String(audit.length), icon: <ShieldCheck className="w-4 h-4 text-[#E85B19]" /> },
+                ].map((card) => (
+                  <div key={card.label} className="bg-white border border-[#DFE3DB] rounded-2xl p-4 space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px] font-semibold text-[#64676D]">
+                      <span>{card.label}</span>
+                      {card.icon}
+                    </div>
+                    <p className="text-xl font-extrabold tabular-nums text-[#181B1D]">{card.val}</p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <div className="bg-white border border-[#DFE3DB] rounded-2xl p-5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-bold">Latest Consultation Leads</h2>
+                    <button type="button" onClick={() => setSection('leads')} className="text-xs font-semibold text-[#E85B19] hover:underline cursor-pointer">
+                      Open Lead Inbox →
+                    </button>
+                  </div>
+                  {leads.length === 0 ? (
+                    <p className="text-xs text-[#64676D] py-6 text-center">No leads submitted yet via usekoji.rawdigital.tech.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {leads.slice(0, 5).map((l) => (
+                        <div key={l.id} className="p-3 rounded-xl bg-[#F7F6F2] border border-[#DFE3DB] flex items-center justify-between text-xs">
+                          <div>
+                            <p className="font-bold text-[#181B1D]">{l.businessName} · {l.outlets} outlet(s)</p>
+                            <p className="text-[11px] text-[#64676D]">{l.fullName} ({l.workEmail})</p>
+                          </div>
+                          <span className="px-2 py-0.5 rounded-full bg-[#FFF1E8] text-[#CE480F] text-[10px] font-bold uppercase">{l.status}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-white border border-[#DFE3DB] rounded-2xl p-5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-bold">Recent Platform Audit Trail</h2>
+                    <button type="button" onClick={() => setSection('audit')} className="text-xs font-semibold text-[#E85B19] hover:underline cursor-pointer">
+                      Full Audit Log →
+                    </button>
+                  </div>
+                  <div className="space-y-2 max-h-64 overflow-y-auto">
+                    {audit.slice(0, 6).map((ev) => (
+                      <div key={ev.id} className="p-2.5 rounded-xl bg-[#F7F6F2] border border-[#DFE3DB] text-xs">
+                        <div className="flex justify-between gap-2 font-mono text-[11px]">
+                          <span className="font-bold text-[#181B1D]">{ev.action}</span>
+                          <span className="text-[#64676D]">{new Date(ev.createdAt).toLocaleTimeString()}</span>
+                        </div>
+                        <p className="text-[11px] text-[#52585D] mt-0.5">{ev.reason || ev.targetId}</p>
+                      </div>
+                    ))}
+                    {audit.length === 0 && <p className="text-xs text-[#64676D] py-6 text-center">No audit events recorded yet.</p>}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TENANT DIRECTORY & TENANT 360 */}
+          {section === 'tenants' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <div className="lg:col-span-5 bg-white border border-[#DFE3DB] rounded-2xl p-5 space-y-4">
+                <h2 className="text-sm font-bold">Tenant Directory ({tenants.length})</h2>
+                <div className="space-y-2">
+                  {tenants.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => handleSelectTenant(t.id)}
+                      className={`w-full text-left p-3.5 rounded-xl border flex items-center justify-between text-xs cursor-pointer ${
+                        selectedTenantId === t.id ? 'border-[#E85B19] bg-[#FFF1E8]' : 'border-[#DFE3DB] hover:bg-[#F7F6F2]'
+                      }`}
+                    >
+                      <div>
+                        <p className="font-bold text-[#181B1D]">{t.name}</p>
+                        <p className="font-mono text-[11px] text-[#64676D]">{t.id} · {t.outlets} outlet(s)</p>
+                      </div>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${t.status === 'active' ? 'bg-[#ECFDF3] text-[#16834A]' : 'bg-amber-100 text-amber-800'}`}>
+                        {t.status}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+
+                <form onSubmit={handleCreateTenant} className="pt-4 border-t border-[#EDF0F4] space-y-2.5">
+                  <p className="text-xs font-bold text-[#181B1D]">Provision New Tenant</p>
+                  <input
+                    value={newTenantName}
+                    onChange={(e) => setNewTenantName(e.target.value)}
+                    placeholder="Organization / Brand name"
+                    className="w-full h-10 px-3 rounded-xl border border-[#DFE3DB] text-xs"
+                  />
+                  <div className="flex gap-2">
+                    <select
+                      value={newTenantPlan}
+                      onChange={(e) => setNewTenantPlan(e.target.value as PlatformTenantDto['plan'])}
+                      className="flex-1 h-10 px-3 rounded-xl border border-[#DFE3DB] text-xs"
+                    >
+                      <option value="starter">Starter</option>
+                      <option value="professional">Professional</option>
+                      <option value="enterprise">Enterprise</option>
+                    </select>
+                    <button type="submit" className="px-4 h-10 rounded-xl bg-[#E85B19] text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer">
+                      <Plus className="w-3.5 h-3.5" /> Provision
+                    </button>
+                  </div>
+                </form>
+              </div>
+
+              <div className="lg:col-span-7 bg-white border border-[#DFE3DB] rounded-2xl p-6 space-y-5">
+                {selectedTenant ? (
+                  <>
+                    <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#EDF0F4]">
+                      <div>
+                        <p className="font-mono text-xs text-[#64676D]">{selectedTenant.id}</p>
+                        <h2 className="text-xl font-extrabold text-[#181B1D]">{selectedTenant.name}</h2>
+                        <p className="text-xs text-[#52585D] mt-0.5">
+                          Plan: <strong className="uppercase">{selectedTenant.plan}</strong> · Outlets: {selectedTenant.outlets} · Locale: {selectedTenant.defaultLocale}
+                        </p>
+                      </div>
+                      <span className="px-3 py-1 rounded-full bg-[#FFF1E8] text-[#CE480F] text-xs font-bold uppercase">
+                        {selectedTenant.status}
+                      </span>
+                    </div>
+
+                    <div className="space-y-3">
+                      <p className="text-xs font-bold uppercase tracking-wider text-[#64676D]">
+                        Tenant Lifecycle Controls (Audited)
+                      </p>
+                      <input
+                        value={statusReason}
+                        onChange={(e) => setStatusReason(e.target.value)}
+                        placeholder="Mandatory audit reason (e.g. billing grace expired / reactivated after settlement)"
+                        className="w-full h-10 px-3.5 rounded-xl border border-[#DFE3DB] text-xs"
+                      />
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" onClick={() => handleTenantLifecycle('active')} className="px-3.5 h-9 rounded-xl bg-[#16834A] text-white text-xs font-semibold cursor-pointer">
+                          Activate
+                        </button>
+                        <button type="button" onClick={() => handleTenantLifecycle('trial')} className="px-3.5 h-9 rounded-xl border border-[#DFE3DB] text-xs font-semibold cursor-pointer">
+                          Set Trial
+                        </button>
+                        <button type="button" onClick={() => handleTenantLifecycle('suspended')} className="px-3.5 h-9 rounded-xl bg-amber-600 text-white text-xs font-semibold cursor-pointer">
+                          Suspend Workspace
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="pt-4 border-t border-[#EDF0F4] flex items-center justify-between text-xs">
+                      <span className="text-[#52585D]">Active entitlements provisioned: <strong>{entitlements.filter((e) => e.isEnabled).length}</strong></span>
+                      <button type="button" onClick={() => setSection('entitlements')} className="font-semibold text-[#E85B19] hover:underline cursor-pointer">
+                        Manage Entitlements →
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-xs text-[#64676D]">Select a tenant to inspect Tenant 360.</p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* FEATURE CATALOG & ENTITLEMENTS */}
+          {section === 'entitlements' && (
+            <div className="space-y-5">
+              <form onSubmit={handleApplyEntitlement} className="bg-white border border-[#DFE3DB] rounded-2xl p-5 grid grid-cols-1 md:grid-cols-6 gap-3 items-end">
+                <div className="md:col-span-2 space-y-1">
+                  <label className="text-[11px] font-bold text-[#64676D]">Target Tenant</label>
+                  <select value={selectedTenantId} onChange={(e) => handleSelectTenant(e.target.value)} className="w-full h-10 px-3 rounded-xl border border-[#DFE3DB] text-xs">
+                    {tenants.map((t) => (
+                      <option key={t.id} value={t.id}>{t.name} ({t.id})</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="md:col-span-2 space-y-1">
+                  <label className="text-[11px] font-bold text-[#64676D]">Feature Module</label>
+                  <select value={grantKey} onChange={(e) => setGrantKey(e.target.value)} className="w-full h-10 px-3 rounded-xl border border-[#DFE3DB] text-xs">
+                    {catalog.map((f) => (
+                      <option key={f.key} value={f.key}>{f.moduleNumber} · {f.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-[#64676D]">Source</label>
+                  <select value={grantSource} onChange={(e) => setGrantSource(e.target.value as TenantEntitlementDto['source'])} className="w-full h-10 px-3 rounded-xl border border-[#DFE3DB] text-xs">
+                    <option value="override">Override</option>
+                    <option value="addon">Add-on</option>
+                    <option value="trial">Trial</option>
+                    <option value="plan">Plan</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-[#64676D]">Expiry (Days, opt)</label>
+                  <input type="number" min={1} value={grantExpiryDays} onChange={(e) => setGrantExpiryDays(e.target.value)} placeholder="No expiry" className="w-full h-10 px-3 rounded-xl border border-[#DFE3DB] text-xs" />
+                </div>
+                <div className="md:col-span-4 space-y-1">
+                  <label className="text-[11px] font-bold text-[#64676D]">Mandatory Audit Reason</label>
+                  <input value={grantReason} onChange={(e) => setGrantReason(e.target.value)} placeholder="Reason for grant or revocation..." className="w-full h-10 px-3 rounded-xl border border-[#DFE3DB] text-xs" />
+                </div>
+                <div className="flex items-center gap-3 h-10 text-xs">
+                  <label className="flex items-center gap-1 cursor-pointer">
+                    <input type="radio" checked={grantEnabled} onChange={() => setGrantEnabled(true)} className="accent-[#E85B19]" /> Grant
+                  </label>
+                  <label className="flex items-center gap-1 cursor-pointer">
+                    <input type="radio" checked={!grantEnabled} onChange={() => setGrantEnabled(false)} className="accent-[#E85B19]" /> Revoke
+                  </label>
+                </div>
+                <button type="submit" className="h-10 px-4 rounded-xl bg-[#E85B19] hover:bg-[#CE480F] text-white text-xs font-semibold cursor-pointer">
+                  Apply &amp; Audit
+                </button>
+              </form>
+
+              <KojiDataGrid
+                title={`Canonical 35-Module Feature Catalog (${selectedTenantId})`}
+                data={catalog}
+                columns={catalogColumns}
+                searchPlaceholder="Filter 35 modules by name, key, or category..."
+                pageSize={12}
+              />
+            </div>
+          )}
+
+          {/* LEAD INBOX (WIRED TO usekoji.rawdigital.tech) */}
+          {section === 'leads' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              <div className="lg:col-span-5 bg-white border border-[#DFE3DB] rounded-2xl p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-sm font-bold">Lead Inbox ({filteredLeads.length})</h2>
+                  <select
+                    value={leadFilterStatus}
+                    onChange={(e) => setLeadFilterStatus(e.target.value as 'all' | LeadStatusDto)}
+                    className="h-8 px-2.5 rounded-lg border border-[#DFE3DB] text-xs"
+                  >
+                    <option value="all">All Statuses</option>
+                    {LEAD_STATUS_OPTIONS.map((st) => (
+                      <option key={st} value={st}>{st}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-2 max-h-[540px] overflow-y-auto">
+                  {filteredLeads.map((l) => (
+                    <button
+                      key={l.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedLeadId(l.id);
+                        setLeadNextStatus(l.status);
+                        setLeadAssignee(l.assignedTo || '');
+                      }}
+                      className={`w-full text-left p-3.5 rounded-xl border text-xs space-y-1 cursor-pointer ${
+                        selectedLead?.id === l.id ? 'border-[#E85B19] bg-[#FFF1E8]' : 'border-[#DFE3DB] hover:bg-[#F7F6F2]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-[#181B1D]">{l.businessName}</span>
+                        <span className="px-2 py-0.5 rounded-full bg-white border border-[#DFE3DB] text-[10px] font-bold uppercase">
+                          {l.status}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[#52585D]">{l.fullName} · {l.workEmail}</p>
+                      <div className="flex items-center justify-between text-[10px] text-[#64676D]">
+                        <span>{l.outlets} outlet(s) · {l.recommendedTrack}</span>
+                        {l.duplicateOf && <span className="text-amber-700 font-bold">Duplicate of {l.duplicateOf}</span>}
+                      </div>
+                    </button>
+                  ))}
+                  {filteredLeads.length === 0 && (
+                    <p className="py-8 text-center text-xs text-[#64676D]">No consultation leads in this filter.</p>
+                  )}
+                </div>
+              </div>
+
+              <div className="lg:col-span-7 bg-white border border-[#DFE3DB] rounded-2xl p-6 space-y-5">
+                {selectedLead ? (
+                  <>
+                    <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#EDF0F4]">
+                      <div>
+                        <p className="font-mono text-xs text-[#E85B19] font-bold">{selectedLead.id}</p>
+                        <h2 className="text-xl font-extrabold text-[#181B1D]">{selectedLead.businessName}</h2>
+                        <p className="text-xs text-[#52585D] mt-0.5">
+                          {selectedLead.fullName} ({selectedLead.workEmail}) · {selectedLead.industry}
+                        </p>
+                      </div>
+                      <span className="px-3 py-1 rounded-full bg-[#FFF1E8] text-[#CE480F] text-xs font-bold uppercase">
+                        {selectedLead.recommendedTrack}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs bg-[#F7F6F2] p-4 rounded-2xl border border-[#DFE3DB]">
+                      <div><span className="text-[#64676D] block text-[10px]">Footprint</span><strong>{selectedLead.outlets} outlet(s), {selectedLead.brands} brand(s)</strong></div>
+                      <div><span className="text-[#64676D] block text-[10px]">Consultation</span><strong>{selectedLead.consultationMethod.replace(/_/g, ' ')}</strong></div>
+                      <div><span className="text-[#64676D] block text-[10px]">Source</span><strong>{selectedLead.source}</strong></div>
+                    </div>
+
+                    {selectedLead.requiredModules.length > 0 && (
+                      <div>
+                        <p className="text-[11px] font-bold uppercase text-[#64676D] mb-1.5">Requested Modules</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {selectedLead.requiredModules.map((m) => (
+                            <span key={m} className="px-2.5 py-1 rounded-lg bg-[#F5F6F8] border border-[#E3E5E8] text-[11px] font-semibold">
+                              {m}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {selectedLead.operationalChallenges && (
+                      <div className="p-3.5 rounded-xl bg-[#F7F6F2] border border-[#DFE3DB] text-xs text-[#52585D]">
+                        <strong className="text-[#181B1D] block mb-1">Operational Challenges</strong>
+                        {selectedLead.operationalChallenges}
+                      </div>
+                    )}
+
+                    <form onSubmit={handleUpdateLead} className="pt-4 border-t border-[#EDF0F4] space-y-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label className="text-[11px] font-bold text-[#64676D]">Pipeline Status</label>
+                          <select value={leadNextStatus} onChange={(e) => setLeadNextStatus(e.target.value as LeadStatusDto)} className="w-full h-10 px-3 rounded-xl border border-[#DFE3DB] text-xs">
+                            {LEAD_STATUS_OPTIONS.map((st) => (
+                              <option key={st} value={st}>{st}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-[11px] font-bold text-[#64676D]">Assigned Sales / Solutions Lead</label>
+                          <input value={leadAssignee} onChange={(e) => setLeadAssignee(e.target.value)} placeholder="owner@rawdigital.tech" className="w-full h-10 px-3 rounded-xl border border-[#DFE3DB] text-xs" />
+                        </div>
+                      </div>
+                      <textarea
+                        rows={2}
+                        value={leadNote}
+                        onChange={(e) => setLeadNote(e.target.value)}
+                        placeholder="Add follow-up note or meeting summary..."
+                        className="w-full p-3 rounded-xl border border-[#DFE3DB] text-xs"
+                      />
+                      <button type="submit" className="px-4 h-10 rounded-xl bg-[#E85B19] hover:bg-[#CE480F] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+                        <UserCheck className="w-3.5 h-3.5" /> Save Lead Update
+                      </button>
+                    </form>
+
+                    <div className="pt-4 border-t border-[#EDF0F4] space-y-2">
+                      <p className="text-[11px] font-bold uppercase text-[#64676D]">Follow-Up Activity History</p>
+                      {(selectedLead.activities || []).map((a) => (
+                        <div key={a.id} className="p-2.5 rounded-xl bg-[#F7F6F2] text-xs flex justify-between gap-3">
+                          <div>
+                            <span className="font-semibold text-[#181B1D]">{a.note}</span>
+                            <span className="block text-[10px] text-[#64676D]">{a.actorEmail} · {a.action}</span>
+                          </div>
+                          <span className="text-[10px] text-[#64676D] shrink-0">{new Date(a.createdAt).toLocaleString()}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-xs text-[#64676D]">Select an incoming lead to review details and log follow-up.</p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* AUDIT CENTER */}
+          {section === 'audit' && (
+            <div className="bg-white border border-[#DFE3DB] rounded-2xl p-5 space-y-3">
+              <h2 className="text-sm font-bold">Immutable Platform Audit Log ({audit.length})</h2>
+              <div className="divide-y divide-[#EDF0F4] max-h-[600px] overflow-y-auto text-xs">
+                {audit.map((ev) => (
+                  <div key={ev.id} className="py-3 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="font-mono font-bold text-[#181B1D]">{ev.action}</span>
+                      <span className="mx-2 text-[#C9CECA]">|</span>
+                      <span className="text-[#52585D]">{ev.actorUserId} ({ev.actorRole})</span>
+                      <p className="text-[11px] text-[#64676D] mt-0.5">{ev.reason || ev.targetId}</p>
+                    </div>
+                    <span className="font-mono text-[11px] text-[#64676D]">{new Date(ev.createdAt).toLocaleString()}</span>
+                  </div>
+                ))}
+                {audit.length === 0 && <p className="py-8 text-center text-[#64676D]">No audit events recorded yet.</p>}
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}

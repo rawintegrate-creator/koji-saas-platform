@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { runPlatformMigrations } from '../db/postgresPool';
+import { getPgPool, runPlatformMigrations } from '../db/postgresPool';
 import { FEATURE_BY_KEY, KOJI_FEATURE_CATALOG } from './featureCatalog';
 import { hasEntitlement, type TenantEntitlement } from './tenantContext';
 import { recordAuditEvent, listAuditEvents, type AuditEventRecord } from './auditLog';
@@ -46,6 +46,22 @@ export interface FormFieldSchema {
   required: boolean;
 }
 
+export type LeadStatus =
+  | 'new'
+  | 'contacted'
+  | 'qualified'
+  | 'proposal_sent'
+  | 'converted'
+  | 'archived';
+
+export interface LeadActivityRecord {
+  id: string;
+  actorEmail: string;
+  action: string;
+  note: string;
+  createdAt: string;
+}
+
 export interface MarketingLeadRecord {
   id: string;
   fullName: string;
@@ -60,7 +76,12 @@ export interface MarketingLeadRecord {
   recommendedTrack: 'STARTER' | 'GROWTH' | 'SCALE' | 'ENTERPRISE';
   privacyConsent: boolean;
   source: string;
+  status: LeadStatus;
+  assignedTo: string | null;
+  duplicateOf: string | null;
+  activities: LeadActivityRecord[];
   createdAt: string;
+  updatedAt: string;
 }
 
 export interface PlatformState {
@@ -275,6 +296,7 @@ export class PlatformStore {
     featureKey: string;
     source: TenantEntitlement['source'];
     isEnabled: boolean;
+    effectiveUntil?: number | null;
     reason: string;
     actorUserId: string;
     actorRole: string;
@@ -292,7 +314,7 @@ export class PlatformStore {
       source: input.source,
       isEnabled: input.isEnabled,
       effectiveFrom: Date.now(),
-      effectiveUntil: null,
+      effectiveUntil: input.effectiveUntil ?? null,
     };
     if (idx >= 0) s.entitlements[idx] = rec;
     else s.entitlements.push(rec);
@@ -473,14 +495,36 @@ export class PlatformStore {
   }
 
   async createLead(
-    input: Omit<MarketingLeadRecord, 'id' | 'createdAt'>
+    input: Omit<
+      MarketingLeadRecord,
+      'id' | 'createdAt' | 'updatedAt' | 'status' | 'assignedTo' | 'duplicateOf' | 'activities'
+    >
   ): Promise<MarketingLeadRecord> {
     const s = await this.load();
+    const nowIso = new Date().toISOString();
+    const existingDup = s.leads.find(
+      (l) => l.workEmail.toLowerCase() === input.workEmail.toLowerCase() && l.status !== 'archived'
+    );
     const randomSuffix = Math.random().toString(36).slice(2, 8).toUpperCase();
     const lead: MarketingLeadRecord = {
       ...input,
       id: `KOJI-LEAD-${randomSuffix}`,
-      createdAt: new Date().toISOString(),
+      status: 'new',
+      assignedTo: null,
+      duplicateOf: existingDup ? existingDup.id : null,
+      activities: [
+        {
+          id: `act_${Date.now()}`,
+          actorEmail: input.workEmail,
+          action: 'lead.created',
+          note: existingDup
+            ? `Submitted via ${input.source} (possible duplicate of ${existingDup.id})`
+            : `Submitted via ${input.source}`,
+          createdAt: nowIso,
+        },
+      ],
+      createdAt: nowIso,
+      updatedAt: nowIso,
     };
     s.leads.unshift(lead);
     s.audit.push(
@@ -495,10 +539,144 @@ export class PlatformStore {
       })
     );
     await this.save(s);
+
+    // Dual-write to PostgreSQL marketing_leads when DATABASE_URL is connected
+    const pgPool = this.storageModeState === 'postgres-connected' ? getPgPool() : null;
+    if (pgPool) {
+      await pgPool
+        .query(
+          `INSERT INTO marketing_leads
+           (id, full_name, work_email, business_name, industry, outlets, brands, required_modules,
+            operational_challenges, consultation_method, recommended_track, privacy_consent, source, status, duplicate_of)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$13,$14,$15)
+           ON CONFLICT (id) DO NOTHING`,
+          [
+            lead.id,
+            lead.fullName,
+            lead.workEmail,
+            lead.businessName,
+            lead.industry,
+            lead.outlets,
+            lead.brands,
+            JSON.stringify(lead.requiredModules),
+            lead.operationalChallenges,
+            lead.consultationMethod,
+            lead.recommendedTrack,
+            lead.privacyConsent,
+            lead.source,
+            lead.status,
+            lead.duplicateOf,
+          ]
+        )
+        .catch(() => {
+          // Recorded in JSON fallback; surface via health if PG disconnects
+        });
+    }
+
     return lead;
   }
 
   async listLeads(): Promise<MarketingLeadRecord[]> {
-    return (await this.load()).leads;
+    const leads = (await this.load()).leads;
+    return leads.map((l) => ({
+      ...l,
+      status: l.status || 'new',
+      assignedTo: l.assignedTo ?? null,
+      duplicateOf: l.duplicateOf ?? null,
+      activities: Array.isArray(l.activities) ? l.activities : [],
+      updatedAt: l.updatedAt || l.createdAt,
+    }));
+  }
+
+  async updateLead(input: {
+    leadId: string;
+    status?: LeadStatus;
+    assignedTo?: string | null;
+    note?: string;
+    actorUserId: string;
+    actorRole: string;
+  }): Promise<MarketingLeadRecord> {
+    const s = await this.load();
+    const lead = s.leads.find((l) => l.id === input.leadId);
+    if (!lead) {
+      throw Object.assign(new Error(`Lead not found: ${input.leadId}`), { statusCode: 404 });
+    }
+    const nowIso = new Date().toISOString();
+    const changes: string[] = [];
+    if (input.status && input.status !== lead.status) {
+      changes.push(`status ${lead.status || 'new'} -> ${input.status}`);
+      lead.status = input.status;
+    }
+    if (input.assignedTo !== undefined && input.assignedTo !== lead.assignedTo) {
+      lead.assignedTo = input.assignedTo ? input.assignedTo.trim() : null;
+      changes.push(`assignedTo -> ${lead.assignedTo || 'unassigned'}`);
+    }
+    const cleanNote = (input.note || '').trim();
+    if (!Array.isArray(lead.activities)) lead.activities = [];
+    if (changes.length > 0 || cleanNote) {
+      lead.activities.unshift({
+        id: `act_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        actorEmail: input.actorUserId,
+        action: changes.length > 0 ? changes.join('; ') : 'lead.note_added',
+        note: cleanNote || changes.join('; '),
+        createdAt: nowIso,
+      });
+    }
+    lead.updatedAt = nowIso;
+    s.audit.push(
+      recordAuditEvent({
+        actorUserId: input.actorUserId,
+        actorRole: input.actorRole,
+        tenantId: null,
+        action: 'marketing.lead_updated',
+        targetType: 'marketing_lead',
+        targetId: lead.id,
+        reason: cleanNote || changes.join('; ') || 'Updated lead record',
+      })
+    );
+    await this.save(s);
+    return lead;
+  }
+
+  async updateTenantStatus(input: {
+    tenantId: string;
+    status: PlatformTenant['status'];
+    reason: string;
+    actorUserId: string;
+    actorRole: string;
+  }): Promise<PlatformTenant> {
+    const s = await this.load();
+    const tenant = s.tenants.find((t) => t.id === input.tenantId);
+    if (!tenant) {
+      throw Object.assign(new Error(`Tenant not found: ${input.tenantId}`), { statusCode: 404 });
+    }
+    const prev = tenant.status;
+    tenant.status = input.status;
+    s.audit.push(
+      recordAuditEvent({
+        actorUserId: input.actorUserId,
+        actorRole: input.actorRole,
+        tenantId: tenant.id,
+        action: `tenant.status_${input.status}`,
+        targetType: 'tenant',
+        targetId: tenant.id,
+        reason: `${prev} -> ${input.status}: ${input.reason}`,
+      })
+    );
+    await this.save(s);
+    return tenant;
+  }
+
+  async getTenantById(tenantId: string): Promise<PlatformTenant | null> {
+    const s = await this.load();
+    return s.tenants.find((t) => t.id === tenantId) || null;
+  }
+
+  async getActiveFeatureKeys(tenantId: string): Promise<string[]> {
+    const s = await this.load();
+    const now = Date.now();
+    return KOJI_FEATURE_CATALOG.filter((f) =>
+      hasEntitlement(s.entitlements, tenantId, f.key, now)
+    ).map((f) => f.key);
   }
 }
