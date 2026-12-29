@@ -28,6 +28,7 @@ import { registerKnowledgeStoreRoutes } from './server/knowledgeStore';
 import { registerMemberStoreRoutes } from './server/memberStore';
 import { createNotificationStore } from './server/notificationsStore';
 import { createStaffAuthModule } from './server/staffAuth';
+import { registerPlatformRoutes } from './server/platform/platformRoutes';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -219,6 +220,12 @@ async function startServer() {
   registerLiveStreamRoute(app);
   const staffAuth = createStaffAuthModule(__dirname);
   staffAuth.registerRoutes(app);
+  registerPlatformRoutes(
+    app,
+    __dirname,
+    staffAuth.resolveAuthenticatedCaller,
+    staffAuth.verifyCsrfForCookieMutation
+  );
   const notificationStore = createNotificationStore(
     __dirname,
     staffAuth.resolveAuthenticatedCaller,
