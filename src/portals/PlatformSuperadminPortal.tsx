@@ -42,14 +42,17 @@ import {
   createTenant,
   fetchAuditEvents,
   fetchFeatureCatalog,
+  fetchInfraStatus,
   fetchPlatformHealth,
   fetchPlatformLeads,
   fetchTenantEntitlements,
   fetchTenants,
+  provisionTenantUserAccount,
   updatePlatformLead,
   updateTenantEntitlement,
   updateTenantStatus,
   type AuditEventDto,
+  type InfraProviderDto,
   type LeadStatusDto,
   type PlatformFeatureDto,
   type PlatformHealthDto,
@@ -84,8 +87,13 @@ export default function PlatformSuperadminPortal() {
   const [tickets, setTickets] = useState<PlatformSupportTicket[]>([]);
   const [flags, setFlags] = useState<PlatformFeatureFlag[]>([]);
   const [quota, setQuota] = useState<TenantQuotaRecord | null>(null);
+  const [infraProviders, setInfraProviders] = useState<InfraProviderDto[]>([]);
   const [flagKey, setFlagKey] = useState('');
   const [flagRollout, setFlagRollout] = useState(50);
+  const [provEmail, setProvEmail] = useState('');
+  const [provName, setProvName] = useState('');
+  const [provPassword, setProvPassword] = useState('');
+  const [provRole, setProvRole] = useState('owner');
 
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; msg: string } | null>(null);
@@ -112,7 +120,7 @@ export default function PlatformSuperadminPortal() {
     if (!canAccess) return;
     setBusy(true);
     try {
-      const [h, c, tRes, lRes, aRes, tktRes, flgRes] = await Promise.all([
+      const [h, c, tRes, lRes, aRes, tktRes, flgRes, infRes] = await Promise.all([
         fetchPlatformHealth(),
         fetchFeatureCatalog(),
         fetchTenants(),
@@ -120,6 +128,7 @@ export default function PlatformSuperadminPortal() {
         fetchAuditEvents(),
         fetchSupportTickets(),
         fetchFeatureFlags(),
+        fetchInfraStatus().catch(() => ({ providers: [] })),
       ]);
       setHealth(h);
       setCatalog(c.features);
@@ -128,6 +137,7 @@ export default function PlatformSuperadminPortal() {
       setAudit(aRes.events);
       setTickets(tktRes.tickets);
       setFlags(flgRes.flags);
+      setInfraProviders(infRes.providers);
 
       const targetTenant = selectedTenantId || tRes.tenants[0]?.id || '';
       if (targetTenant) {
@@ -908,6 +918,69 @@ export default function PlatformSuperadminPortal() {
                     </div>
                   ))}
                 </div>
+              </div>
+
+              {/* Infrastructure & Provider Readiness + Tenant Owner Provisioning */}
+              <div className="lg:col-span-6 bg-white border border-[#DFE3DB] rounded-2xl p-5 space-y-3">
+                <h2 className="text-sm font-bold flex items-center gap-2">
+                  <Database className="w-4 h-4 text-[#E85B19]" /> Infrastructure &amp; Provider Readiness
+                </h2>
+                <div className="space-y-2">
+                  {infraProviders.map((p) => (
+                    <div key={p.provider} className="p-3 rounded-xl bg-[#F7F6F2] border border-[#DFE3DB] text-xs space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-[#181B1D]">{p.provider}</span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${p.configured ? 'bg-[#ECFDF3] text-[#16834A]' : 'bg-[#FFF1E8] text-[#A9360C]'}`}>
+                          {p.configured ? p.mode : 'Not Configured'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[#64676D]">{p.notes}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="lg:col-span-6 bg-white border border-[#DFE3DB] rounded-2xl p-5 space-y-3">
+                <h2 className="text-sm font-bold flex items-center gap-2">
+                  <KeyRound className="w-4 h-4 text-[#E85B19]" /> Provision Isolated Tenant User ({selectedTenantId || 'select tenant'})
+                </h2>
+                <p className="text-[11px] text-[#64676D]">
+                  Creates a tenant-scoped account (<code>platformRole: tenant_user</code>) strictly isolated from Platform Superadmin.
+                </p>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!selectedTenantId || !provEmail.trim() || provPassword.length < 8) return;
+                    try {
+                      const r = await provisionTenantUserAccount(selectedTenantId, {
+                        name: provName.trim() || provEmail.split('@')[0],
+                        email: provEmail.trim(),
+                        password: provPassword,
+                        role: provRole,
+                      });
+                      setProvEmail('');
+                      setProvName('');
+                      setProvPassword('');
+                      setFeedback({ tone: 'success', msg: `Provisioned ${r.user.email} (${r.user.role}, platformRole=${r.user.platformRole}) in ${selectedTenantId}.` });
+                    } catch (err) {
+                      setFeedback({ tone: 'error', msg: err instanceof Error ? err.message : 'Provisioning failed.' });
+                    }
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
+                >
+                  <input value={provName} onChange={(e) => setProvName(e.target.value)} placeholder="Full name" className="h-9 px-3 rounded-xl border border-[#DFE3DB] text-xs" required />
+                  <input type="email" value={provEmail} onChange={(e) => setProvEmail(e.target.value)} placeholder="owner@tenant.com" className="h-9 px-3 rounded-xl border border-[#DFE3DB] text-xs" required />
+                  <input type="password" value={provPassword} onChange={(e) => setProvPassword(e.target.value)} placeholder="Password (min 8 chars)" className="h-9 px-3 rounded-xl border border-[#DFE3DB] text-xs" minLength={8} required />
+                  <select value={provRole} onChange={(e) => setProvRole(e.target.value)} className="h-9 px-3 rounded-xl border border-[#DFE3DB] text-xs">
+                    <option value="owner">Tenant Owner (Isolated)</option>
+                    <option value="manager">Outlet Manager</option>
+                    <option value="barista">Barista</option>
+                    <option value="kasir">Cashier</option>
+                  </select>
+                  <button type="submit" disabled={!selectedTenantId} className="sm:col-span-2 h-9 rounded-xl bg-[#E85B19] hover:bg-[#CE480F] text-white text-xs font-semibold cursor-pointer disabled:opacity-50">
+                    Provision Tenant Account
+                  </button>
+                </form>
               </div>
             </div>
           )}

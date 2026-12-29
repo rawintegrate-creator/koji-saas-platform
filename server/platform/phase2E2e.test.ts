@@ -22,15 +22,16 @@ async function startTestApp(rootDir: string) {
   app.use(express.json({ limit: '4mb' }));
 
   const siteConfigFile = path.resolve(rootDir, 'data', 'site-config.json');
-  registerLiveStreamRoute(app);
   const staffAuth = createStaffAuthModule(rootDir);
   staffAuth.registerRoutes(app);
+  registerLiveStreamRoute(app, staffAuth.resolveAuthenticatedCaller);
 
   const platformStore = registerPlatformRoutes(
     app,
     rootDir,
     staffAuth.resolveAuthenticatedCaller,
-    staffAuth.verifyCsrfForCookieMutation
+    staffAuth.verifyCsrfForCookieMutation,
+    staffAuth.provisionTenantUser
   );
   registerEcosystemRoutes(
     app,
@@ -380,6 +381,26 @@ async function run() {
     assert.equal(shifts.status, 200);
     assert.equal(shifts.data.activeShiftStats.qrisSales, 80000);
     assert.equal(shifts.data.activeShiftStats.totalSales, 80000);
+
+    // Close POS shift and verify automatic idempotent ERP Cashbook sales_income entry
+    const closeShift = await reqJson(
+      srv.baseUrl,
+      'POST',
+      `/api/backoffice/shifts/${shifts.data.activeShift.id}/close`,
+      { token: managerToken, body: { actualCash: 500000, closingNote: 'E2E shift reconciliation' } }
+    );
+    assert.equal(closeShift.status, 200);
+    assert.ok(closeShift.data.cashbookEntryId, 'Shift close must auto-post idempotent sales_income to ERP cashbook');
+
+    const erpState = await reqJson(srv.baseUrl, 'GET', '/api/erp/state', { token: managerToken });
+    assert.equal(erpState.status, 200);
+    assert.ok(
+      erpState.data.state.cashbookEntries.some(
+        (e: { id: string; category: string; amount: number }) =>
+          e.id === closeShift.data.cashbookEntryId && e.category === 'sales_income' && e.amount === 80000
+      ),
+      'ERP cashbook must contain Rp 80,000 sales_income linked to closed shift'
+    );
     passed++;
 
     // JOURNEY 10: Customer Display receives tenant-scoped SSE live update (and other tenant does NOT)
@@ -429,6 +450,7 @@ async function run() {
     assert.ok(streamTextA.includes('customer_display_updated'), 'Tenant A display must receive SSE event');
     assert.ok(streamTextA.includes('Signature Oat Latte QA'), 'Tenant A display must receive exact cart item');
     assert.ok(!streamTextB.includes('customer_display_updated'), 'Tenant B display must NOT receive Tenant A SSE event');
+    assert.ok(!streamTextA.includes('orders:updated'), 'Unauthenticated display SSE must NEVER receive private staff order events');
     passed++;
 
     // JOURNEY 11: R&D creates formula, trials it (stockDeducted === false), evaluates sensory
@@ -522,6 +544,59 @@ async function run() {
     assert.equal(releaseOk.status, 200);
     assert.equal(releaseOk.data.project.stage, 'released');
     assert.ok(releaseOk.data.project.releasedSnapshot);
+
+    // Verify controlled R&D release synced immutable recipe snapshot to BackOffice recipes
+    const boAfterRelease = await reqJson(srv.baseUrl, 'GET', '/api/backoffice/state', { token: ownerToken });
+    assert.ok(
+      boAfterRelease.data.state.recipes.some(
+        (r: { rndProjectId?: string; source?: string }) => r.rndProjectId === rndProjId && r.source === 'koji-rnd'
+      ),
+      'Released R&D formula must appear in operational BackOffice recipes'
+    );
+    passed++;
+
+    // PLATFORM_ROLE vs TENANT OWNER SEPARATION (SEC-07 regression test)
+    const provTenantBOwner = await reqJson(
+      srv.baseUrl,
+      'POST',
+      `/api/platform/tenants/${isolatedTenantId}/users`,
+      {
+        token: ownerToken,
+        body: {
+          name: 'Nordic Tenant Owner',
+          email: 'owner@nordic-roast-qa.test',
+          password: 'TenantBOwnerPassword!',
+          role: 'owner',
+        },
+      }
+    );
+    assert.equal(provTenantBOwner.status, 201);
+    assert.equal(provTenantBOwner.data.user.platformRole, 'tenant_user');
+
+    const tenantBLogin = await reqJson(srv.baseUrl, 'POST', '/api/staff-auth/login', {
+      body: { email: 'owner@nordic-roast-qa.test', password: 'TenantBOwnerPassword!' },
+    });
+    assert.equal(tenantBLogin.status, 200);
+    const tenantBOwnerToken: string = tenantBLogin.data.token;
+
+    const tenantBCtx = await reqJson(srv.baseUrl, 'GET', '/api/platform/context', { token: tenantBOwnerToken });
+    assert.equal(tenantBCtx.data.capabilities.canAccessPlatform, false, 'Tenant Owner must NEVER gain Platform Superadmin');
+
+    const denyTenants = await reqJson(srv.baseUrl, 'GET', '/api/platform/tenants', { token: tenantBOwnerToken });
+    assert.equal(denyTenants.status, 403, 'Tenant Owner must be denied GET /api/platform/tenants');
+
+    const denyFlags = await reqJson(srv.baseUrl, 'GET', '/api/platform/flags', { token: tenantBOwnerToken });
+    assert.equal(denyFlags.status, 403, 'Tenant Owner must be denied GET /api/platform/flags');
+
+    const denyCrossTenantRnd = await reqJson(srv.baseUrl, 'GET', '/api/rnd/projects?tenantId=tenant-koji-space', {
+      token: tenantBOwnerToken,
+    });
+    assert.equal(denyCrossTenantRnd.status, 403, 'Tenant B Owner must be denied Tenant A R&D projects');
+
+    const allowOwnTenantRnd = await reqJson(srv.baseUrl, 'GET', `/api/rnd/projects?tenantId=${isolatedTenantId}`, {
+      token: tenantBOwnerToken,
+    });
+    assert.equal(allowOwnTenantRnd.status, 200, 'Tenant B Owner must be allowed own Tenant B R&D projects');
     passed++;
 
     // SECURITY NEGATIVE CHECKS (IDOR Ticket Injection, Session Revocation, Cross-Tenant Isolation)

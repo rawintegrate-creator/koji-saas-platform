@@ -314,6 +314,14 @@ export function registerMemberStoreRoutes(
   const REVOKED_FILE = path.resolve(rootDir, 'data', 'member-revoked-tokens.json');
   const POINT_ADJUSTMENTS_FILE = path.resolve(rootDir, 'data', 'point-adjustments.json');
 
+  // Hydrate persisted revoked member token hashes on boot so logout revocations survive restart
+  void readJsonSafe<Record<string, number>>(REVOKED_FILE, {}).then((persisted) => {
+    const now = Date.now();
+    for (const [hash, exp] of Object.entries(persisted || {})) {
+      if (Number(exp) > now) inMemoryRevokedHashes.set(hash, Number(exp));
+    }
+  });
+
   let memberLockChain: Promise<void> = Promise.resolve();
   async function withMemberLock<T>(fn: () => Promise<T>): Promise<T> {
     const prev = memberLockChain;

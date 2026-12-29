@@ -128,7 +128,14 @@ const FEATURE_LABELS: Partial<Record<AppRoute, string>> = {
 function detectInternalPortalEntry(): boolean {
   if (typeof window === 'undefined') return false;
   const path = window.location.pathname.toLowerCase().replace(/\/+$/, '');
-  if (path === '/staff' || path === '/admin' || path === '/backoffice' || path === '/back-office') {
+  if (
+    path === '/app' ||
+    path.startsWith('/app/') ||
+    path === '/staff' ||
+    path === '/admin' ||
+    path === '/backoffice' ||
+    path === '/back-office'
+  ) {
     return true;
   }
   const params = new URLSearchParams(window.location.search);
@@ -783,7 +790,7 @@ export function KojiProvider({ children }: { children: React.ReactNode }) {
       }
     }
     const isRestrictedVisitor = customer.isGuest || !customer.isAuthenticated;
-    if (isRestrictedVisitor && !GUEST_ALLOWED_ROUTES.includes(to)) {
+    if (to !== 'back_office' && isRestrictedVisitor && !GUEST_ALLOWED_ROUTES.includes(to)) {
       setDrawerOpen(false);
       setGuestGateFeature(FEATURE_LABELS[to] || 'Fitur Khusus Member');
       showToast(`Masuk atau daftar akun ${siteConfig.branding.memberAppName} untuk mengakses fitur ini`, 'info');

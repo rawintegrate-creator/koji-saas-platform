@@ -4300,15 +4300,14 @@ export function BackOffice({
           ].join(' ')}
         >
           <div className="flex items-center gap-3 min-w-0 flex-1">
-            <KojiLogoMark
-              className="w-9 h-9 shrink-0"
-              colors={['#F7F6F2', '#E85B19', '#F7F6F2', '#FFB27A']}
-            />
+            <div className="w-9 h-9 rounded-xl bg-[#E85B19] text-white font-black text-base flex items-center justify-center shrink-0 shadow-sm">
+              K
+            </div>
             <div className={`min-w-0 ${isRail ? 'md:hidden' : ''}`}>
-              <div className="koji-cond text-xl tracking-wide leading-none truncate">
-                KOJI SPACE
+              <div className="text-sm font-extrabold tracking-tight leading-none truncate text-[#FAFAF7]">
+                KOJI Back Office
               </div>
-              <div className="text-[11px] font-mono text-[#E85B19] mt-0.5 truncate">
+              <div className="text-[11px] font-mono text-[#F2763A] mt-1 truncate">
                 {ROLE_LABELS[effectiveRole]}
               </div>
             </div>
@@ -4390,7 +4389,7 @@ export function BackOffice({
                           : 'justify-between px-3 gap-3',
                         'min-h-[38px] py-1.5',
                         active
-                          ? 'bg-[#F7F6F2] text-[#181B1D] font-semibold'
+                          ? 'bg-[#E85B19] text-white font-semibold shadow-sm'
                           : 'text-[#F7F6F2]/82 hover:bg-white/10 hover:text-[#F7F6F2]',
                       ].join(' ')}
                     >

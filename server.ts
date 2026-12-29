@@ -218,14 +218,15 @@ async function startServer() {
     });
   });
 
-  registerLiveStreamRoute(app);
   const staffAuth = createStaffAuthModule(__dirname);
   staffAuth.registerRoutes(app);
+  registerLiveStreamRoute(app, staffAuth.resolveAuthenticatedCaller);
   const platformStore = registerPlatformRoutes(
     app,
     __dirname,
     staffAuth.resolveAuthenticatedCaller,
-    staffAuth.verifyCsrfForCookieMutation
+    staffAuth.verifyCsrfForCookieMutation,
+    staffAuth.provisionTenantUser
   );
   registerEcosystemRoutes(
     app,

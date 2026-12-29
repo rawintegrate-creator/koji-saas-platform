@@ -1,11 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { AlertCircle, CheckCircle2, Loader2, Monitor, Plus, ShoppingBag, Trash2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Loader2, Minus, Monitor, Plus, ShoppingBag, Trash2 } from 'lucide-react';
 import { KojiSaasWordmark } from '../components/shared/KojiBrand';
 import { BorderBeam } from '../components/ui/adopted/MagicUiPrimitives';
 import { fetchCustomerDisplay, type CustomerDisplayState } from '../services/ecosystemService';
 
-const KIOSK_CATALOG = [
+interface KioskProduct {
+  id: string;
+  name: string;
+  category: string;
+  priceIdr: number;
+  stock?: number | null;
+}
+
+const STARTER_KIOSK_CATALOG: KioskProduct[] = [
   { id: 'k1', name: 'Single Origin Pour Over', category: 'Coffee', priceIdr: 36000 },
   { id: 'k2', name: 'Oat Milk Flat White', category: 'Coffee', priceIdr: 38000 },
   { id: 'k3', name: 'Ceremonial Matcha Cream', category: 'Specialty', priceIdr: 42000 },
@@ -19,13 +27,44 @@ export default function KioskDisplayPortal({ mode }: { mode: 'kiosk' | 'display'
     return new URLSearchParams(window.location.search).get('tenantId')?.trim() || 'tenant-koji-space';
   }, []);
 
+  const [catalog, setCatalog] = useState<KioskProduct[]>(STARTER_KIOSK_CATALOG);
+  const [catalogSource, setCatalogSource] = useState<'live' | 'starter'>('starter');
   const [cart, setCart] = useState<{ id: string; name: string; qty: number; priceIdr: number }[]>([]);
+  const [orderNotes, setOrderNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submittedOrder, setSubmittedOrder] = useState<{ orderNumber: string; paymentRef: string; total: number } | null>(null);
   const [displayState, setDisplayState] = useState<CustomerDisplayState | null>(null);
   const [displayError, setDisplayError] = useState<string | null>(null);
   const [sseConnected, setSseConnected] = useState(false);
+
+  // Load live published tenant menu from /api/site-config when in kiosk mode
+  useEffect(() => {
+    if (mode !== 'kiosk') return;
+    fetch('/api/site-config')
+      .then((r) => r.json())
+      .then((data: { config?: { catalog?: { products?: Array<Record<string, unknown>> } } }) => {
+        const products = data?.config?.catalog?.products;
+        if (Array.isArray(products) && products.length > 0) {
+          const liveItems: KioskProduct[] = products
+            .filter((p) => p && p.available !== false && Number(p.price || 0) > 0)
+            .map((p, idx) => ({
+              id: String(p.id || `live-${idx}`),
+              name: String(p.name || 'Menu Item'),
+              category: String(p.category || 'Menu'),
+              priceIdr: Math.round(Number(p.price || 0)),
+              stock: typeof p.stock === 'number' ? p.stock : null,
+            }));
+          if (liveItems.length > 0) {
+            setCatalog(liveItems);
+            setCatalogSource('live');
+          }
+        }
+      })
+      .catch(() => {
+        // Keep starter catalog fallback cleanly
+      });
+  }, [mode]);
 
   useEffect(() => {
     if (mode !== 'display') return;
@@ -36,7 +75,7 @@ export default function KioskDisplayPortal({ mode }: { mode: 'kiosk' | 'display'
       })
       .catch((err) => setDisplayError(err instanceof Error ? err.message : 'Unable to connect to customer display'));
 
-    const es = new EventSource(`/api/live/events?tenantId=${encodeURIComponent(tenantId)}`);
+    const es = new EventSource(`/api/live/events?channel=display&tenantId=${encodeURIComponent(tenantId)}`);
     es.addEventListener('connected', () => setSseConnected(true));
     es.addEventListener('customer_display_updated', (ev) => {
       try {
@@ -118,7 +157,7 @@ export default function KioskDisplayPortal({ mode }: { mode: 'kiosk' | 'display'
 
   // Self-Ordering Kiosk (Touch-first 48px+ targets, persisted to POST /api/ops/orders)
   const total = cart.reduce((s, i) => s + i.qty * i.priceIdr, 0);
-  const addItem = (item: (typeof KIOSK_CATALOG)[number]) => {
+  const addItem = (item: KioskProduct) => {
     setSubmittedOrder(null);
     setSubmitError(null);
     setCart((prev) => {
@@ -126,6 +165,13 @@ export default function KioskDisplayPortal({ mode }: { mode: 'kiosk' | 'display'
       if (existing) return prev.map((x) => (x.id === item.id ? { ...x, qty: x.qty + 1 } : x));
       return [...prev, { id: item.id, name: item.name, qty: 1, priceIdr: item.priceIdr }];
     });
+  };
+  const updateQty = (id: string, delta: number) => {
+    setCart((prev) =>
+      prev
+        .map((x) => (x.id === id ? { ...x, qty: x.qty + delta } : x))
+        .filter((x) => x.qty > 0)
+    );
   };
 
   const handlePlaceKioskOrder = async () => {
@@ -147,6 +193,7 @@ export default function KioskDisplayPortal({ mode }: { mode: 'kiosk' | 'display'
           orderType: 'Dine In',
           orderChannel: 'Self-Ordering Kiosk',
           tableOrAddress: 'Kiosk Counter',
+          notes: orderNotes.trim(),
           paymentMethod: 'QRIS / Cashier',
           items: cart.map((c) => ({
             productId: c.id,
@@ -167,6 +214,7 @@ export default function KioskDisplayPortal({ mode }: { mode: 'kiosk' | 'display'
         total: order.total,
       });
       setCart([]);
+      setOrderNotes('');
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Unable to submit kiosk order. Please retry.');
     } finally {
@@ -177,22 +225,27 @@ export default function KioskDisplayPortal({ mode }: { mode: 'kiosk' | 'display'
   return (
     <div className="min-h-screen bg-[#F7F6F2] text-[#181B1D] p-4 sm:p-8 font-sans">
       <div className="max-w-6xl mx-auto space-y-6">
-        <header className="flex items-center justify-between bg-white border border-[#DFE3DB] rounded-2xl px-5 py-4">
+        <header className="flex items-center justify-between flex-wrap gap-3 bg-white border border-[#DFE3DB] rounded-2xl px-5 py-4">
           <KojiSaasWordmark dark={false} heightPx={22} />
-          <span className="px-3 py-1 rounded-full bg-[#FFF1E8] text-[#CE480F] text-xs font-bold">
-            Touch-First Self-Ordering Kiosk
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="px-3 py-1 rounded-full bg-[#FFF1E8] text-[#CE480F] text-xs font-bold">
+              Touch-First Self-Ordering Kiosk
+            </span>
+            <span className="px-2.5 py-1 rounded-full bg-[#F0F1F3] text-[#52585D] text-[11px] font-semibold">
+              {catalogSource === 'live' ? 'Live Tenant Menu' : 'Starter Menu Catalog'}
+            </span>
+          </div>
         </header>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {KIOSK_CATALOG.map((item) => (
+            {catalog.map((item) => (
               <motion.button
                 key={item.id}
                 type="button"
                 whileTap={{ scale: 0.985 }}
                 onClick={() => addItem(item)}
-                className="min-h-[110px] p-5 rounded-2xl bg-white border border-[#DFE3DB] hover:border-[#E85B19] text-left flex flex-col justify-between cursor-pointer"
+                className="min-h-[116px] p-5 rounded-2xl bg-white border border-[#DFE3DB] hover:border-[#E85B19] text-left flex flex-col justify-between cursor-pointer"
               >
                 <div>
                   <span className="text-[11px] font-bold uppercase text-[#E85B19]">{item.category}</span>
@@ -200,7 +253,7 @@ export default function KioskDisplayPortal({ mode }: { mode: 'kiosk' | 'display'
                 </div>
                 <div className="flex items-center justify-between mt-3">
                   <span className="text-sm font-bold tabular-nums">Rp {item.priceIdr.toLocaleString('id-ID')}</span>
-                  <span className="w-9 h-9 rounded-xl bg-[#E85B19] text-white flex items-center justify-center"><Plus className="w-4 h-4" /></span>
+                  <span className="w-10 h-10 rounded-xl bg-[#E85B19] text-white flex items-center justify-center"><Plus className="w-4 h-4" /></span>
                 </div>
               </motion.button>
             ))}
@@ -226,18 +279,36 @@ export default function KioskDisplayPortal({ mode }: { mode: 'kiosk' | 'display'
               ) : (
                 <div className="space-y-2">
                   {cart.map((c) => (
-                    <div key={c.id} className="p-3 rounded-xl bg-[#F7F6F2] flex items-center justify-between text-xs">
-                      <div>
-                        <p className="font-bold">{c.qty}x {c.name}</p>
+                    <div key={c.id} className="p-3 rounded-xl bg-[#F7F6F2] flex items-center justify-between gap-2 text-xs">
+                      <div className="min-w-0">
+                        <p className="font-bold truncate">{c.name}</p>
                         <p className="tabular-nums text-[#64676D]">Rp {(c.qty * c.priceIdr).toLocaleString('id-ID')}</p>
                       </div>
-                      <button type="button" onClick={() => setCart((p) => p.filter((x) => x.id !== c.id))} aria-label="Remove item" className="p-2 text-red-600 cursor-pointer">
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button type="button" onClick={() => updateQty(c.id, -1)} aria-label="Decrease quantity" className="w-8 h-8 rounded-lg bg-white border border-[#DFE3DB] flex items-center justify-center cursor-pointer">
+                          <Minus className="w-3.5 h-3.5" />
+                        </button>
+                        <span className="w-6 text-center font-bold tabular-nums">{c.qty}</span>
+                        <button type="button" onClick={() => updateQty(c.id, 1)} aria-label="Increase quantity" className="w-8 h-8 rounded-lg bg-white border border-[#DFE3DB] flex items-center justify-center cursor-pointer">
+                          <Plus className="w-3.5 h-3.5" />
+                        </button>
+                        <button type="button" onClick={() => setCart((p) => p.filter((x) => x.id !== c.id))} aria-label="Remove item" className="w-8 h-8 rounded-lg text-red-600 flex items-center justify-center cursor-pointer">
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                   {cart.length === 0 && <p className="text-xs text-[#64676D] py-8 text-center">Tap items on the left to build your order.</p>}
                 </div>
+              )}
+
+              {cart.length > 0 && (
+                <input
+                  value={orderNotes}
+                  onChange={(e) => setOrderNotes(e.target.value)}
+                  placeholder="Optional note (e.g., less ice, oat milk)..."
+                  className="w-full h-10 px-3 rounded-xl border border-[#DFE3DB] bg-[#F7F6F2] text-xs"
+                />
               )}
             </div>
 

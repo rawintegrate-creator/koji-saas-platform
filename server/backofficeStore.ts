@@ -918,8 +918,53 @@ export function registerBackofficeStoreRoutes(
     state.shifts[idx] = closedShift;
     state.updatedAt = now;
     await writeState(state);
+
+    // Automatic idempotent POS Shift Close -> ERP Cashbook sales_income posting
+    let cashbookEntryId: string | undefined;
+    if (summary.totalSales > 0) {
+      const ERP_FILE = path.resolve(rootDir, 'data', 'erp-state.json');
+      try {
+        const erpRaw = await readJsonSafe<Record<string, unknown> | null>(ERP_FILE, null);
+        const erpObj: Record<string, unknown> =
+          erpRaw && typeof erpRaw === 'object' && !Array.isArray(erpRaw)
+            ? { ...erpRaw }
+            : { cashbookEntries: [], auditLogs: [] };
+        const entries = Array.isArray(erpObj.cashbookEntries)
+          ? [...(erpObj.cashbookEntries as Array<Record<string, unknown>>)]
+          : [];
+        const existingEntry = entries.find(
+          (e) => e.referenceType === 'pos_shift_close' && e.referenceId === closedShift.id
+        );
+        if (existingEntry) {
+          cashbookEntryId = String(existingEntry.id || '');
+        } else {
+          cashbookEntryId = `cb-shift-${closedShift.id}`;
+          const dateKey = new Date(now).toISOString().slice(0, 10);
+          entries.unshift({
+            id: cashbookEntryId,
+            dateKey,
+            type: 'in',
+            category: 'sales_income',
+            amount: summary.totalSales,
+            description: `POS Shift Close Sales (${summary.orderCount} paid orders · Cash Rp ${summary.cashSales.toLocaleString('id-ID')}, QRIS Rp ${summary.qrisSales.toLocaleString('id-ID')})`,
+            referenceType: 'pos_shift_close',
+            referenceId: closedShift.id,
+            approvalStatus: 'approved',
+            createdBy: callerLabel(caller),
+            approvedBy: callerLabel(caller),
+            createdAt: now,
+          });
+          erpObj.cashbookEntries = entries.slice(0, 5000);
+          erpObj.updatedAt = now;
+          await writeJsonAtomic(ERP_FILE, erpObj);
+        }
+      } catch {
+        // Non-fatal if ERP file unavailable; shift closure remains committed
+      }
+    }
+
     broadcastLiveEvent('shifts:updated', { action: 'closed', id: closedShift.id });
-    res.json({ closedShift });
+    res.json({ closedShift, cashbookEntryId: cashbookEntryId || null });
   });
 
   // Owner-only backup & recovery endpoints (JSON snapshot + SHA-256 integrity + pre-restore backup)

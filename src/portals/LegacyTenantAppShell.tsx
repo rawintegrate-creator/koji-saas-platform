@@ -113,12 +113,6 @@ function LegacyKojiRouter({ forceBackOffice }: { forceBackOffice: boolean }) {
   const [lang, setLang] = useState<'ID' | 'EN'>('ID');
   const toggleLang = () => setLang((prev) => (prev === 'ID' ? 'EN' : 'ID'));
 
-  useEffect(() => {
-    if (forceBackOffice && route !== 'back_office') {
-      navigate('back_office');
-    }
-  }, [forceBackOffice, navigate, route]);
-
   if (forceBackOffice || route === 'back_office') {
     return (
       <div className="min-h-[100dvh] w-full max-w-full overflow-x-clip bg-[#F7F6F2] text-[#181B1D] flex flex-col">

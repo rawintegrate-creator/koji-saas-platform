@@ -15,8 +15,9 @@ Command executed: `npm test` (runs 4 suites sequentially via `tsx`)
 | `server/platform/tenantContext.test.ts` | **8 / 8** | `PASS` | `resolveTenantContext`, cross-tenant denial, branch-tenant mismatch, branch scope denial, entitlement precedence (`override > addon > trial > plan`), expiration enforcement, entitlement-before-permission |
 | `server/platform/platformRoutes.test.ts` | **9 / 9** | `PASS` | `/api/platform/health` (35 modules), `/api/platform/context`, Lead intake validation + duplicate email flagging, Lead Inbox RBAC + PATCH + activity logs, cross-tenant `403`, tenant suspension blocks ops (`403`), entitlement revocation blocks R&D (`403`), audit log |
 | `server/platform/ecosystemRoutes.test.ts` | **8 / 8** | `PASS` | R&D Zod validation, Formula HPP calc & side-by-side diff, Trial `stockDeducted === false`, Sensory evaluation, Separation-of-duties (`403`), React Flow rule validation & execution (matched & non-matched), Shift Kanban core-card guardrail (`400`), Roster, Photo Report review, Tickets/Flags/Quotas, Tables/Display sync, cross-tenant denial (`403`) |
-| `server/platform/phase2E2e.test.ts` | **14 / 14** | `PASS` | All 12 mandatory user journeys using real `staffAuth` claim/register/approve/login/logout + security negative tests (Ticket IDOR `403`, unapproved R&D release `409`, revoked session `401`, cross-tenant SSE silence) + full server restart persistence |
-| **TOTAL** | **39 / 39** | **ALL PASS** | `tsc --noEmit`: **0 errors** · `vite build`: **PASS (`3.99s`, `3,669` modules)** |
+| `server/platform/phase2E2e.test.ts` | **15 / 15** | `PASS` | All 12 mandatory user journeys + Shift Close -> ERP Cashbook auto-posting + R&D Release -> BackOffice Recipes sync + `platform_role` vs tenant `owner` isolation (`403`) + unauthenticated SSE silence + full server restart persistence |
+| `e2e/koji-ecosystem.spec.ts` (Playwright Chromium `161.0.8219.4`) | **6 / 6** | `PASS` | Live browser E2E across Marketing (1440px/390px), Auth, Superadmin (tenant provision + Infra Readiness), Back Office (`/app` 1440px/768px), Dynamic Builders (React Flow/Kanban/FullCalendar), Enterprise Ops, KOJI R&D Studio, Staff Mobile (390px checklist + inspection submit), Kiosk (768px real persisted order), Display (1280px live SSE), and Public Storefront — 20 real screenshots captured in `docs/evidence/ui-ux/` |
+| **TOTAL** | **40 / 40 API + 6 / 6 Browser** | **ALL PASS** | `tsc --noEmit`: **0 errors** · `vite build`: **PASS (`3,669` modules)** |
 
 ---
 
@@ -63,8 +64,7 @@ All 10 application routes returned `HTTP 200` serving the production Vite bundle
 - `GET /api/health` -> `200 { ok: true, status: "healthy" }`
 - `GET /api/platform/health` -> `200 { ok: true, storageMode: "local-json-fallback", catalogCount: 35, tenantCount: 1 }`
 
-### Interactive Chrome Browser E2E Pass
-- **Classification:** **`BLOCKED BY INFRASTRUCTURE`** for the Phase 2 live authenticated portal DOM walkthrough.
-- **Exact Error Observed:** `browser` subagent could not attach to Google Chrome (`Could not find DevToolsActivePort for chrome at C:\Users\Culture Terate\AppData\Local\Google\Chrome\User Data\DevToolsActivePort (ENOENT)` — Chrome remote debugging not enabled on host).
-- **Prior Visual Evidence Still Valid:** Marketing website (`https://usekoji.rawdigital.tech` / local `ea3a680`) passed Desktop (`1440×900`) and Mobile (`390×844`) responsive visual verification earlier in the session (zero horizontal overflow, theme toggle, zero console errors).
-- **Action to Unblock:** Enable Chrome remote debugging (`chrome://inspect/#remote-debugging`) or add `@playwright/test` + Chromium in CI to execute headless DOM E2E specs against `/auth`, `/platform`, `/app`, `/rnd`, `/staff`, `/builders`, `/enterprise`, `/kiosk`, and `/display`.
+### Interactive Playwright Chromium Browser E2E Pass
+- **Classification:** **`VERIFIED`** (`6 / 6` Playwright Chromium E2E suites passing in `36.0s`, zero uncaught `pageerror` exceptions, zero horizontal overflow on Marketing, Superadmin, R&D, Staff Mobile `390px`, and Kiosk Tablet `768px`).
+- **Critical Defect Caught & Fixed by Playwright:** Caught a real React Error #185 (infinite re-render loop) on `/app` when visiting `/app` without a Google Member session (`src/context/KojiContext.tsx` & `src/portals/LegacyTenantAppShell.tsx`) and a React Flow `MiniMap` overlap defect on `/builders` (`src/domains/builders/DynamicBuildersWorkspace.tsx`). Both fixed and verified.
+- **Visual Evidence:** 20 real PNG screenshots saved under `docs/evidence/ui-ux/` and audited screen-by-screen in `docs/KOJI_FINAL_UI_UX_VISUAL_COVERAGE.md`.

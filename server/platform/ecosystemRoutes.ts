@@ -17,12 +17,18 @@ import {
   SupportTicketCreateSchema,
 } from '../../shared/schemas/kojiSchemas';
 import { broadcastLiveEvent } from '../liveHub';
-import type { ResolvedStaffCaller } from '../staffAuth';
+import { isPlatformAdminCaller, type ResolvedStaffCaller } from '../staffAuth';
 import { EcosystemStore } from './ecosystemStore';
 import type { PlatformStore } from './platformStore';
 
 type ResolveCallerFn = (req: Request) => Promise<ResolvedStaffCaller | null>;
 type VerifyCsrfFn = (req: Request) => boolean;
+
+function isPlatformOp(caller: ResolvedStaffCaller | null): boolean {
+  if (!caller) return false;
+  if (caller.platformRole !== undefined) return isPlatformAdminCaller(caller);
+  return caller.role === 'owner' && caller.email.endsWith('@rawdigital.tech');
+}
 
 export function registerEcosystemRoutes(
   app: Express,
@@ -44,14 +50,21 @@ export function registerEcosystemRoutes(
     req: Request,
     requiredFeatureKey?: string
   ): Promise<string> {
-    const callerTenantId = (caller.tenantId || 'tenant-koji-space').trim();
+    const activeMemberships =
+      Array.isArray(caller.memberships) && caller.memberships.length > 0
+        ? caller.memberships.filter((m) => m.status === 'active')
+        : [{ tenantId: (caller.tenantId || 'tenant-koji-space').trim(), role: caller.role, status: 'active' as const }];
+    const defaultTenantId = activeMemberships[0]?.tenantId || (caller.tenantId || 'tenant-koji-space').trim();
     const requested =
       (req.headers['x-koji-tenant-id'] as string | undefined) ||
       (typeof req.query.tenantId === 'string' ? req.query.tenantId : undefined) ||
       (typeof req.body?.tenantId === 'string' ? req.body.tenantId : undefined);
-    const tenantId = requested?.trim() || callerTenantId;
+    const tenantId = requested?.trim() || defaultTenantId;
 
-    if (tenantId !== callerTenantId && caller.role !== 'owner') {
+    const platformOp = isPlatformOp(caller);
+    const hasActiveMembership = activeMemberships.some((m) => m.tenantId === tenantId);
+
+    if (!platformOp && !hasActiveMembership) {
       throw Object.assign(new Error('Cross-tenant access denied.'), { statusCode: 403 });
     }
     const tenant = await platformStore.getTenantById(tenantId);
@@ -358,7 +371,7 @@ export function registerEcosystemRoutes(
   // ===================== SUPERADMIN EXPANSION (TICKETS, FLAGS, QUOTAS) =====================
   app.get('/api/platform/tickets', async (req, res) => {
     const caller = await resolveAuthenticatedCaller(req);
-    if (!caller || caller.role !== 'owner') { res.status(403).json({ error: 'Platform Owner required.' }); return; }
+    if (!isPlatformOp(caller)) { res.status(403).json({ error: 'Platform Owner/Admin privilege required.' }); return; }
     res.json({ tickets: await eco.listSupportTickets() });
   });
 
@@ -377,7 +390,7 @@ export function registerEcosystemRoutes(
   app.patch('/api/platform/tickets/:id', async (req, res) => {
     if (!verifyCsrfForCookieMutation(req)) { res.status(403).json({ error: 'Invalid CSRF token.' }); return; }
     const caller = await resolveAuthenticatedCaller(req);
-    if (!caller || caller.role !== 'owner') { res.status(403).json({ error: 'Platform Owner required.' }); return; }
+    if (!isPlatformOp(caller)) { res.status(403).json({ error: 'Platform Owner/Admin privilege required.' }); return; }
     try {
       const status = ['open', 'in_progress', 'resolved', 'closed'].includes(req.body?.status)
         ? req.body.status
@@ -388,14 +401,14 @@ export function registerEcosystemRoutes(
 
   app.get('/api/platform/flags', async (req, res) => {
     const caller = await resolveAuthenticatedCaller(req);
-    if (!caller || caller.role !== 'owner') { res.status(403).json({ error: 'Platform Owner required.' }); return; }
+    if (!isPlatformOp(caller)) { res.status(403).json({ error: 'Platform Owner/Admin privilege required.' }); return; }
     res.json({ flags: await eco.listFeatureFlags() });
   });
 
   app.put('/api/platform/flags', async (req, res) => {
     if (!verifyCsrfForCookieMutation(req)) { res.status(403).json({ error: 'Invalid CSRF token.' }); return; }
     const caller = await resolveAuthenticatedCaller(req);
-    if (!caller || caller.role !== 'owner') { res.status(403).json({ error: 'Platform Owner required.' }); return; }
+    if (!isPlatformOp(caller)) { res.status(403).json({ error: 'Platform Owner/Admin privilege required.' }); return; }
     try {
       const parsed = FeatureFlagUpdateSchema.parse(req.body);
       res.json({ flag: await eco.upsertFeatureFlag(parsed) });
@@ -404,14 +417,14 @@ export function registerEcosystemRoutes(
 
   app.get('/api/platform/quotas/:tenantId', async (req, res) => {
     const caller = await resolveAuthenticatedCaller(req);
-    if (!caller || caller.role !== 'owner') { res.status(403).json({ error: 'Platform Owner required.' }); return; }
+    if (!isPlatformOp(caller)) { res.status(403).json({ error: 'Platform Owner/Admin privilege required.' }); return; }
     res.json({ quota: await eco.getQuota(String(req.params.tenantId)) });
   });
 
   app.put('/api/platform/quotas/:tenantId', async (req, res) => {
     if (!verifyCsrfForCookieMutation(req)) { res.status(403).json({ error: 'Invalid CSRF token.' }); return; }
     const caller = await resolveAuthenticatedCaller(req);
-    if (!caller || caller.role !== 'owner') { res.status(403).json({ error: 'Platform Owner required.' }); return; }
+    if (!isPlatformOp(caller)) { res.status(403).json({ error: 'Platform Owner/Admin privilege required.' }); return; }
     const tenantId = String(req.params.tenantId);
     const quota = await eco.updateQuota({
       tenantId,

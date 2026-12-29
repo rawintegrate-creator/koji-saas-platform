@@ -2,10 +2,25 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { Express, Request, Response } from 'express';
-import { broadcastLiveEvent } from './liveHub';
+import { broadcastLiveEvent, disconnectLiveClientsForActor } from './liveHub';
 
 export type PortalStaffRole = 'owner' | 'manager' | 'admin' | 'warehouse' | 'barista' | 'kasir' | 'runner';
 export type PortalApprovalStatus = 'pending' | 'approved' | 'rejected';
+export type PlatformOperatorRole =
+  | 'platform_owner'
+  | 'platform_admin'
+  | 'support_agent'
+  | 'billing_admin'
+  | 'security_auditor'
+  | 'tenant_user';
+
+export interface StaffTenantMembership {
+  tenantId: string;
+  role: PortalStaffRole;
+  allBranches?: boolean;
+  branchIds?: string[];
+  status: 'active' | 'suspended' | 'revoked';
+}
 
 export interface StaffAccountRecord {
   id: string;
@@ -16,6 +31,9 @@ export interface StaffAccountRecord {
   authMethod: 'email' | 'gmail';
   requestedRole: PortalStaffRole;
   role: PortalStaffRole;
+  platformRole?: PlatformOperatorRole;
+  tenantId?: string;
+  memberships?: StaffTenantMembership[];
   area: string;
   status: PortalApprovalStatus;
   active: boolean;
@@ -35,6 +53,9 @@ export interface SafeStaffAccount {
   authMethod: 'email' | 'gmail';
   requestedRole: PortalStaffRole;
   role: PortalStaffRole;
+  platformRole?: PlatformOperatorRole;
+  tenantId?: string;
+  memberships?: StaffTenantMembership[];
   area: string;
   status: PortalApprovalStatus;
   active: boolean;
@@ -57,9 +78,19 @@ interface TokenPayload {
 export interface ResolvedStaffCaller {
   email: string;
   role: PortalStaffRole;
+  platformRole?: PlatformOperatorRole;
+  memberships?: StaffTenantMembership[];
   account: SafeStaffAccount;
   authSource: 'bearer' | 'cookie';
   tenantId?: string;
+}
+
+export function isPlatformAdminCaller(caller: ResolvedStaffCaller | null | undefined): boolean {
+  if (!caller) return false;
+  if (caller.platformRole) {
+    return caller.platformRole === 'platform_owner' || caller.platformRole === 'platform_admin';
+  }
+  return false;
 }
 
 const STAFF_COOKIE_NAME = 'koji_staff_session';
@@ -73,6 +104,40 @@ const OWNER_BOOTSTRAP_EMAILS = new Set(
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean)
 );
+
+const PLATFORM_OPERATOR_EMAILS = new Set(
+  (
+    process.env.KOJI_PLATFORM_OPERATOR_EMAILS ||
+    process.env.KOJI_BOOTSTRAP_OWNER_EMAILS ||
+    'kojispace@gmail.com,adhibbagusnf009@gmail.com,cultureterate@gmail.com'
+  )
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean)
+);
+
+function isPlatformOperatorEmail(email: string): boolean {
+  return PLATFORM_OPERATOR_EMAILS.has(email.trim().toLowerCase());
+}
+
+function resolveAccountPlatformRole(acc: Pick<StaffAccountRecord, 'email' | 'platformRole'>): PlatformOperatorRole {
+  if (acc.platformRole) return acc.platformRole;
+  return isPlatformOperatorEmail(acc.email) ? 'platform_owner' : 'tenant_user';
+}
+
+function resolveAccountMemberships(acc: Pick<StaffAccountRecord, 'role' | 'tenantId' | 'memberships' | 'active'>): StaffTenantMembership[] {
+  if (Array.isArray(acc.memberships) && acc.memberships.length > 0) {
+    return acc.memberships;
+  }
+  return [
+    {
+      tenantId: (acc.tenantId || DEFAULT_TENANT_ID).trim(),
+      role: acc.role,
+      allBranches: acc.role === 'owner' || acc.role === 'manager',
+      status: acc.active ? 'active' : 'suspended',
+    },
+  ];
+}
 
 const VALID_REQUEST_ROLES = new Set<PortalStaffRole>([
   'barista',
@@ -126,6 +191,8 @@ function isBootstrapOwnerEmail(email: string): boolean {
 }
 
 function sanitizeAccount(acc: StaffAccountRecord): SafeStaffAccount {
+  const platformRole = resolveAccountPlatformRole(acc);
+  const memberships = resolveAccountMemberships(acc);
   return {
     id: acc.id,
     name: acc.name,
@@ -134,6 +201,9 @@ function sanitizeAccount(acc: StaffAccountRecord): SafeStaffAccount {
     authMethod: acc.authMethod,
     requestedRole: acc.requestedRole,
     role: acc.role,
+    platformRole,
+    tenantId: acc.tenantId || memberships[0]?.tenantId || DEFAULT_TENANT_ID,
+    memberships,
     area: acc.area,
     status: acc.status,
     active: acc.active,
@@ -381,21 +451,43 @@ export function createStaffAuthModule(rootDir: string) {
       const matched = accounts.find((a) => a.email === email);
       if (matched) {
         if (matched.status !== 'approved' || !matched.active) return null;
+        const effectiveRole: PortalStaffRole = isBootstrapOwnerEmail(matched.email) ? 'owner' : matched.role;
+        const platformRole = resolveAccountPlatformRole(matched);
+        const memberships = resolveAccountMemberships({ ...matched, role: effectiveRole });
+        const primaryTenantId =
+          matched.tenantId ||
+          memberships.find((m) => m.status === 'active')?.tenantId ||
+          DEFAULT_TENANT_ID;
         return {
           email: matched.email,
-          role: isBootstrapOwnerEmail(matched.email) ? 'owner' : matched.role,
+          role: effectiveRole,
+          platformRole,
+          tenantId: primaryTenantId,
+          memberships,
           authSource,
           account: sanitizeAccount({
             ...matched,
-            role: isBootstrapOwnerEmail(matched.email) ? 'owner' : matched.role,
+            role: effectiveRole,
+            platformRole,
+            tenantId: primaryTenantId,
+            memberships,
           }),
         };
       }
       if (isBootstrapOwnerEmail(email) && portalPayload.sub.startsWith('env-owner-')) {
         const now = Date.now();
+        const platformRole: PlatformOperatorRole = isPlatformOperatorEmail(email)
+          ? 'platform_owner'
+          : 'tenant_user';
+        const memberships: StaffTenantMembership[] = [
+          { tenantId: DEFAULT_TENANT_ID, role: 'owner', allBranches: true, status: 'active' },
+        ];
         return {
           email,
           role: 'owner',
+          platformRole,
+          tenantId: DEFAULT_TENANT_ID,
+          memberships,
           authSource,
           account: {
             id: portalPayload.sub,
@@ -405,6 +497,9 @@ export function createStaffAuthModule(rootDir: string) {
             authMethod: 'gmail',
             requestedRole: 'owner',
             role: 'owner',
+            platformRole,
+            tenantId: DEFAULT_TENANT_ID,
+            memberships,
             area: 'Management',
             status: 'approved',
             active: true,
@@ -753,8 +848,19 @@ export function createStaffAuthModule(rootDir: string) {
     });
   });
 
-  // Logout & clear HttpOnly session cookie
-  app.post('/api/staff-auth/logout', async (req: Request, res: Response) => { const h=String(req.headers.authorization||'').trim(); const c=parseCookieHeader(req.headers.cookie); const t=h.startsWith('Bearer ')?h.slice(7).trim():(c[STAFF_COOKIE_NAME]||''); if(t){const pl=verifyToken(t); await revokeTok(t, pl?.exp||Date.now()+TOKEN_TTL_MS);} clearStaffSessionCookie(req, res); res.json({ ok: true }); });
+  // Logout & clear HttpOnly session cookie + immediately terminate actor SSE streams
+  app.post('/api/staff-auth/logout', async (req: Request, res: Response) => {
+    const h = String(req.headers.authorization || '').trim();
+    const c = parseCookieHeader(req.headers.cookie);
+    const t = h.startsWith('Bearer ') ? h.slice(7).trim() : c[STAFF_COOKIE_NAME] || '';
+    if (t) {
+      const pl = verifyToken(t);
+      await revokeTok(t, pl?.exp || Date.now() + TOKEN_TTL_MS);
+      if (pl?.email) disconnectLiveClientsForActor(pl.email);
+    }
+    clearStaffSessionCookie(req, res);
+    res.json({ ok: true });
+  });
 
   // Verify Bearer token or HttpOnly session cookie (supports refresh persistence)
   app.get('/api/staff-auth/me', async (req: Request, res: Response) => {
@@ -997,6 +1103,9 @@ export function createStaffAuthModule(rootDir: string) {
     };
     accounts[idx] = updated;
     await writeAccounts(accounts);
+    if (!updated.active) {
+      disconnectLiveClientsForActor(updated.email);
+    }
     broadcastLiveEvent('staff:updated', { action: 'toggled', id: updated.id });
     res.json({ staff: sanitizeAccount(updated) });
   });
@@ -1108,10 +1217,83 @@ export function createStaffAuthModule(rootDir: string) {
   });
   }
 
+  async function provisionTenantUser(input: {
+    tenantId: string;
+    name: string;
+    email: string;
+    password: string;
+    role: PortalStaffRole;
+    area?: string;
+    platformRole?: PlatformOperatorRole;
+    createdBy: string;
+  }): Promise<SafeStaffAccount> {
+    const email = normalizeEmail(input.email);
+    if (!isValidEmail(email)) {
+      throw Object.assign(new Error('Valid email is required.'), { statusCode: 400 });
+    }
+    if (!input.password || input.password.length < 8) {
+      throw Object.assign(new Error('Password must be at least 8 characters.'), { statusCode: 400 });
+    }
+    if (!VALID_ASSIGNABLE_ROLES.has(input.role)) {
+      throw Object.assign(new Error(`Invalid tenant role: ${input.role}`), { statusCode: 400 });
+    }
+    const accounts = await readAccounts();
+    const existing = accounts.find((a) => a.email === email);
+    const now = Date.now();
+    const membership: StaffTenantMembership = {
+      tenantId: input.tenantId.trim(),
+      role: input.role,
+      allBranches: input.role === 'owner' || input.role === 'manager',
+      status: 'active',
+    };
+    if (existing) {
+      const prevMemberships = resolveAccountMemberships(existing).filter(
+        (m) => m.tenantId !== membership.tenantId
+      );
+      const updated: StaffAccountRecord = {
+        ...existing,
+        name: input.name.trim() || existing.name,
+        role: input.role,
+        platformRole: input.platformRole || existing.platformRole || 'tenant_user',
+        tenantId: existing.tenantId || membership.tenantId,
+        memberships: [...prevMemberships, membership],
+        status: 'approved',
+        active: true,
+        updatedAt: now,
+      };
+      await writeAccounts(accounts.map((a) => (a.email === email ? updated : a)));
+      return sanitizeAccount(updated);
+    }
+    const created: StaffAccountRecord = {
+      id: `usr-${crypto.randomBytes(6).toString('hex')}`,
+      name: input.name.trim() || email.split('@')[0],
+      phone: '-',
+      email,
+      passwordHash: hashPassword(input.password),
+      authMethod: email.endsWith('@gmail.com') ? 'gmail' : 'email',
+      requestedRole: input.role,
+      role: input.role,
+      // Explicitly strictly tenant_user unless a platform role is intentionally assigned
+      platformRole: input.platformRole || 'tenant_user',
+      tenantId: membership.tenantId,
+      memberships: [membership],
+      area: input.area?.trim() || 'Management',
+      status: 'approved',
+      active: true,
+      approvedBy: input.createdBy,
+      approvedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await writeAccounts([created, ...accounts]);
+    return sanitizeAccount(created);
+  }
+
   return {
     registerRoutes,
     resolveAuthenticatedCaller,
     verifyCsrfForCookieMutation,
+    provisionTenantUser,
   };
 }
 

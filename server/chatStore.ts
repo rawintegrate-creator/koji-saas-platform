@@ -64,9 +64,8 @@ export function registerChatStoreRoutes(
     senderUidHint: string
   ): boolean {
     if (!order) {
-      // Allow Firestore-backed / preview orders when client provides a non-empty orderNumber or senderUid
-      const orderNum = String(req.headers['x-order-number'] || req.query.orderNumber || req.body?.orderNumber || '').trim();
-      return Boolean(orderNum || senderUidHint);
+      // Fail closed: unauthenticated customer cannot open synthetic chat rooms for nonexistent orders
+      return false;
     }
     const orderNum = String(
       req.headers['x-order-number'] || req.query.orderNumber || req.body?.orderNumber || ''

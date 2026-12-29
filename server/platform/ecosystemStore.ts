@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { recordAuditEvent } from './auditLog';
@@ -477,6 +478,7 @@ function defaultState(): EcosystemState {
 export class EcosystemStore {
   private readonly filePath: string;
   private state: EcosystemState | null = null;
+  private writeLock: Promise<void> = Promise.resolve();
 
   constructor(rootDir: string) {
     this.filePath = path.resolve(rootDir, 'data', 'ecosystem-state.json');
@@ -496,8 +498,20 @@ export class EcosystemStore {
 
   private async save(next: EcosystemState): Promise<void> {
     this.state = next;
-    await fs.mkdir(path.dirname(this.filePath), { recursive: true });
-    await fs.writeFile(this.filePath, JSON.stringify(next, null, 2), 'utf8');
+    const prev = this.writeLock;
+    let release!: () => void;
+    this.writeLock = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await prev;
+    try {
+      await fs.mkdir(path.dirname(this.filePath), { recursive: true });
+      const tmp = `${this.filePath}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+      await fs.writeFile(tmp, JSON.stringify(next, null, 2), 'utf8');
+      await fs.rename(tmp, this.filePath);
+    } finally {
+      release();
+    }
   }
 
   // --- R&D STUDIO ---

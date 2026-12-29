@@ -341,7 +341,7 @@ export function DynamicBuildersWorkspace({ tenantId }: { tenantId: string }) {
               </div>
             </div>
 
-            <div className="h-[340px] w-full rounded-xl border border-[#DFE3DB] overflow-hidden bg-[#F7F6F2]">
+            <div className="h-[380px] w-full rounded-xl border border-[#DFE3DB] overflow-hidden bg-[#F7F6F2]">
               <ReactFlow
                 nodes={nodes}
                 edges={edges}
@@ -349,10 +349,11 @@ export function DynamicBuildersWorkspace({ tenantId }: { tenantId: string }) {
                 onEdgesChange={onEdgesChange}
                 onConnect={onConnect}
                 fitView
+                fitViewOptions={{ padding: 0.36 }}
               >
                 <Background />
                 <Controls />
-                <MiniMap />
+                <MiniMap style={{ width: 112, height: 72 }} pannable zoomable />
               </ReactFlow>
             </div>
 

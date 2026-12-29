@@ -1,10 +1,48 @@
 import type { Express, Request, Response } from 'express';
-import type { ResolvedStaffCaller } from '../staffAuth';
+import {
+  isPlatformAdminCaller,
+  type PortalStaffRole,
+  type ResolvedStaffCaller,
+  type SafeStaffAccount,
+} from '../staffAuth';
 import { FEATURE_BY_KEY, KOJI_FEATURE_CATALOG } from './featureCatalog';
 import { PlatformStore, type LeadStatus } from './platformStore';
+import { getInfrastructureStatus } from '../infra/providers';
 
 type ResolveCallerFn = (req: Request) => Promise<ResolvedStaffCaller | null>;
 type VerifyCsrfFn = (req: Request) => boolean;
+type ProvisionTenantUserFn = (input: {
+  tenantId: string;
+  name: string;
+  email: string;
+  password: string;
+  role: PortalStaffRole;
+  area?: string;
+  createdBy: string;
+}) => Promise<SafeStaffAccount>;
+
+function hasPlatformOperatorPrivilege(caller: ResolvedStaffCaller | null): boolean {
+  if (!caller) return false;
+  if (caller.platformRole !== undefined) {
+    return isPlatformAdminCaller(caller);
+  }
+  // Backward compatibility ONLY for unit tests constructing mock callers without platformRole
+  return caller.role === 'owner' && caller.email.endsWith('@rawdigital.tech');
+}
+
+function getCallerActiveMemberships(caller: ResolvedStaffCaller) {
+  if (Array.isArray(caller.memberships) && caller.memberships.length > 0) {
+    return caller.memberships.filter((m) => m.status === 'active');
+  }
+  return [
+    {
+      tenantId: (caller.tenantId || 'tenant-koji-space').trim(),
+      role: caller.role,
+      allBranches: caller.role === 'owner' || caller.role === 'manager',
+      status: 'active' as const,
+    },
+  ];
+}
 
 const VALID_LEAD_STATUSES: readonly LeadStatus[] = [
   'new',
@@ -21,32 +59,38 @@ export function registerPlatformRoutes(
   app: Express,
   rootDir: string,
   resolveAuthenticatedCaller: ResolveCallerFn,
-  verifyCsrfForCookieMutation: VerifyCsrfFn
+  verifyCsrfForCookieMutation: VerifyCsrfFn,
+  provisionTenantUser?: ProvisionTenantUserFn
 ): PlatformStore {
   const store = new PlatformStore(rootDir);
   const leadRateWindow = new Map<string, number[]>();
 
   /**
    * Authoritative server-side tenant scope resolver.
-   * Non-platform-owner actors are strictly bound to their verified caller.tenantId;
-   * any attempt to read or write a different tenantId fails closed with 403.
+   * Strictly separates platform_owner/platform_admin from tenant-scoped owners:
+   * a tenant "owner" with platformRole === 'tenant_user' is bound to their active
+   * tenant memberships and CANNOT access another tenant or platform-wide resources.
    */
   async function resolveAuthorizedTenantId(
     caller: ResolvedStaffCaller,
     req: Request,
     options: { requireActiveTenant?: boolean } = { requireActiveTenant: true }
   ): Promise<string> {
-    const callerTenantId = (caller.tenantId || 'tenant-koji-space').trim();
+    const activeMemberships = getCallerActiveMemberships(caller);
+    const defaultTenantId = activeMemberships[0]?.tenantId || (caller.tenantId || 'tenant-koji-space').trim();
     const requestedRaw =
       (req.headers['x-koji-tenant-id'] as string | undefined) ||
       (typeof req.query.tenantId === 'string' ? req.query.tenantId : undefined) ||
       (typeof req.body?.tenantId === 'string' ? req.body.tenantId : undefined) ||
       (typeof req.params?.tenantId === 'string' ? req.params.tenantId : undefined);
-    const requestedTenantId = requestedRaw?.trim() || callerTenantId;
+    const requestedTenantId = requestedRaw?.trim() || defaultTenantId;
 
-    if (requestedTenantId !== callerTenantId && caller.role !== 'owner') {
+    const isPlatformOp = hasPlatformOperatorPrivilege(caller);
+    const hasMembership = activeMemberships.some((m) => m.tenantId === requestedTenantId);
+
+    if (!isPlatformOp && !hasMembership) {
       throw Object.assign(
-        new Error('Cross-tenant access denied: actor is not a member of the requested tenant.'),
+        new Error('Cross-tenant access denied: actor does not hold an active membership for the requested tenant.'),
         { statusCode: 403, code: 'TENANT_ACCESS_DENIED' }
       );
     }
@@ -76,6 +120,15 @@ export function registerPlatformRoutes(
     res.json(await store.getHealth());
   });
 
+  app.get('/api/platform/infra-status', async (req: Request, res: Response) => {
+    const caller = await resolveAuthenticatedCaller(req);
+    if (!hasPlatformOperatorPrivilege(caller)) {
+      res.status(403).json({ error: 'Platform Owner/Admin privilege required.' });
+      return;
+    }
+    res.json({ providers: getInfrastructureStatus() });
+  });
+
   // Authoritative session + tenant + entitlement context for all portals
   app.get('/api/platform/context', async (req: Request, res: Response) => {
     const caller = await resolveAuthenticatedCaller(req);
@@ -85,19 +138,25 @@ export function registerPlatformRoutes(
     }
 
     const allTenants = await store.listTenants();
-    const callerTenantId = (caller.tenantId || 'tenant-koji-space').trim();
-    const isPlatformOperator = caller.role === 'owner';
+    const isPlatformOperator = hasPlatformOperatorPrivilege(caller);
+    const activeMemberships = getCallerActiveMemberships(caller);
+    const allowedTenantIds = new Set(activeMemberships.map((m) => m.tenantId));
 
     const accessibleTenants = isPlatformOperator
       ? allTenants
-      : allTenants.filter((t) => t.id === callerTenantId);
+      : allTenants.filter((t) => allowedTenantIds.has(t.id));
 
     const requestedHeader = String(req.headers['x-koji-tenant-id'] || req.query.tenantId || '').trim();
     const activeTenant =
       accessibleTenants.find((t) => t.id === requestedHeader) ||
-      accessibleTenants.find((t) => t.id === callerTenantId) ||
+      accessibleTenants.find((t) => t.id === activeMemberships[0]?.tenantId) ||
       accessibleTenants[0] ||
       null;
+
+    const activeMembership = activeTenant
+      ? activeMemberships.find((m) => m.tenantId === activeTenant.id)
+      : null;
+    const effectiveTenantRole = activeMembership?.role || caller.role;
 
     const activeFeatureKeys = activeTenant
       ? await store.getActiveFeatureKeys(activeTenant.id)
@@ -109,28 +168,32 @@ export function registerPlatformRoutes(
         id: caller.account.id,
         name: caller.account.name,
         email: caller.email,
-        role: caller.role,
+        role: effectiveTenantRole,
         area: caller.account.area,
-        platformRole: isPlatformOperator ? 'platform_owner' : 'tenant_user',
+        platformRole: isPlatformOperator ? (caller.platformRole || 'platform_owner') : 'tenant_user',
       },
-      memberships: accessibleTenants.map((t) => ({
-        tenantId: t.id,
-        tenantSlug: t.slug,
-        tenantName: t.name,
-        tenantStatus: t.status,
-        plan: t.plan,
-        outlets: t.outlets,
-        tenantRole: caller.role,
-        allBranches: caller.role === 'owner' || caller.role === 'manager',
-      })),
+      memberships: accessibleTenants.map((t) => {
+        const mem = activeMemberships.find((m) => m.tenantId === t.id);
+        const roleForTenant = mem?.role || caller.role;
+        return {
+          tenantId: t.id,
+          tenantSlug: t.slug,
+          tenantName: t.name,
+          tenantStatus: t.status,
+          plan: t.plan,
+          outlets: t.outlets,
+          tenantRole: roleForTenant,
+          allBranches: mem?.allBranches ?? (roleForTenant === 'owner' || roleForTenant === 'manager'),
+        };
+      }),
       activeTenantId: activeTenant?.id || null,
       activeTenant,
       activeFeatureKeys,
       capabilities: {
         canAccessPlatform: isPlatformOperator,
-        canAccessBackOffice: ['owner', 'manager', 'admin', 'warehouse'].includes(caller.role),
+        canAccessBackOffice: ['owner', 'manager', 'admin', 'warehouse'].includes(effectiveTenantRole),
         canAccessRnd:
-          ['owner', 'manager', 'admin'].includes(caller.role) &&
+          ['owner', 'manager', 'admin'].includes(effectiveTenantRole) &&
           activeFeatureKeys.includes('rnd.product_development'),
         canAccessStaff: true,
       },
@@ -223,8 +286,8 @@ export function registerPlatformRoutes(
 
   app.get('/api/platform/leads', async (req: Request, res: Response) => {
     const caller = await resolveAuthenticatedCaller(req);
-    if (!caller || caller.role !== 'owner') {
-      res.status(403).json({ error: 'Platform Owner access required.' });
+    if (!hasPlatformOperatorPrivilege(caller)) {
+      res.status(403).json({ error: 'Platform Owner/Admin privilege required.' });
       return;
     }
     res.json({ leads: await store.listLeads() });
@@ -236,8 +299,8 @@ export function registerPlatformRoutes(
       return;
     }
     const caller = await resolveAuthenticatedCaller(req);
-    if (!caller || caller.role !== 'owner') {
-      res.status(403).json({ error: 'Platform Owner access required.' });
+    if (!caller || !hasPlatformOperatorPrivilege(caller)) {
+      res.status(403).json({ error: 'Platform Owner/Admin privilege required.' });
       return;
     }
     const rawStatus = req.body?.status;
@@ -268,8 +331,8 @@ export function registerPlatformRoutes(
 
   app.get('/api/platform/tenants', async (req: Request, res: Response) => {
     const caller = await resolveAuthenticatedCaller(req);
-    if (!caller || caller.role !== 'owner') {
-      res.status(403).json({ error: 'Platform Owner access required.' });
+    if (!hasPlatformOperatorPrivilege(caller)) {
+      res.status(403).json({ error: 'Platform Owner/Admin privilege required.' });
       return;
     }
     res.json({ tenants: await store.listTenants() });
@@ -281,8 +344,8 @@ export function registerPlatformRoutes(
       return;
     }
     const caller = await resolveAuthenticatedCaller(req);
-    if (!caller || caller.role !== 'owner') {
-      res.status(403).json({ error: 'Platform Owner access required.' });
+    if (!caller || !hasPlatformOperatorPrivilege(caller)) {
+      res.status(403).json({ error: 'Platform Owner/Admin privilege required.' });
       return;
     }
     const name = String(req.body?.name || '').trim();
@@ -299,9 +362,47 @@ export function registerPlatformRoutes(
       slug,
       plan,
       actorUserId: caller.email,
-      actorRole: caller.role,
+      actorRole: caller.platformRole || caller.role,
     });
     res.status(201).json({ tenant });
+  });
+
+  // Provision an isolated tenant user (strictly platformRole: 'tenant_user', never implicit platform_owner)
+  app.post('/api/platform/tenants/:tenantId/users', async (req: Request, res: Response) => {
+    if (!verifyCsrfForCookieMutation(req)) {
+      res.status(403).json({ error: 'Invalid CSRF token.' });
+      return;
+    }
+    const caller = await resolveAuthenticatedCaller(req);
+    if (!caller || !hasPlatformOperatorPrivilege(caller)) {
+      res.status(403).json({ error: 'Platform Owner/Admin privilege required.' });
+      return;
+    }
+    if (!provisionTenantUser) {
+      res.status(501).json({ error: 'Tenant user provisioning handler not wired.' });
+      return;
+    }
+    const tenantId = String(req.params.tenantId || '').trim();
+    const tenant = await store.getTenantById(tenantId);
+    if (!tenant) {
+      res.status(404).json({ error: `Tenant not found: ${tenantId}` });
+      return;
+    }
+    try {
+      const user = await provisionTenantUser({
+        tenantId,
+        name: String(req.body?.name || ''),
+        email: String(req.body?.email || ''),
+        password: String(req.body?.password || ''),
+        role: (String(req.body?.role || 'owner') as PortalStaffRole),
+        area: req.body?.area ? String(req.body.area) : 'Management',
+        createdBy: caller.email,
+      });
+      res.status(201).json({ user });
+    } catch (err) {
+      const code = (err as { statusCode?: number }).statusCode || 500;
+      res.status(code).json({ error: (err as Error).message });
+    }
   });
 
   app.patch('/api/platform/tenants/:tenantId/status', async (req: Request, res: Response) => {
@@ -310,8 +411,8 @@ export function registerPlatformRoutes(
       return;
     }
     const caller = await resolveAuthenticatedCaller(req);
-    if (!caller || caller.role !== 'owner') {
-      res.status(403).json({ error: 'Platform Owner access required.' });
+    if (!caller || !hasPlatformOperatorPrivilege(caller)) {
+      res.status(403).json({ error: 'Platform Owner/Admin privilege required.' });
       return;
     }
     const status = String(req.body?.status || '').trim();
@@ -360,8 +461,8 @@ export function registerPlatformRoutes(
       return;
     }
     const caller = await resolveAuthenticatedCaller(req);
-    if (!caller || caller.role !== 'owner') {
-      res.status(403).json({ error: 'Platform Owner access required to mutate entitlements.' });
+    if (!caller || !hasPlatformOperatorPrivilege(caller)) {
+      res.status(403).json({ error: 'Platform Owner/Admin privilege required to mutate entitlements.' });
       return;
     }
     const featureKey = String(req.body?.featureKey || '').trim();
@@ -396,8 +497,8 @@ export function registerPlatformRoutes(
 
   app.get('/api/platform/audit', async (req: Request, res: Response) => {
     const caller = await resolveAuthenticatedCaller(req);
-    if (!caller || caller.role !== 'owner') {
-      res.status(403).json({ error: 'Platform Owner access required.' });
+    if (!hasPlatformOperatorPrivilege(caller)) {
+      res.status(403).json({ error: 'Platform Owner/Admin privilege required.' });
       return;
     }
     const tenantId = req.query.tenantId ? String(req.query.tenantId) : undefined;

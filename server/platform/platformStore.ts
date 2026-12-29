@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { getPgPool, runPlatformMigrations } from '../db/postgresPool';
@@ -187,6 +188,7 @@ export class PlatformStore {
   private storageModeState: 'postgres-connected' | 'postgres-error-fallback' | 'local-json-fallback' =
     'local-json-fallback';
   private migrationChecked = false;
+  private writeLock: Promise<void> = Promise.resolve();
   private rndApprovalChecker: ((tenantId: string, projectId: string) => Promise<boolean>) | null = null;
 
   constructor(rootDir: string) {
@@ -210,8 +212,14 @@ export class PlatformStore {
       this.storageModeState = 'postgres-connected';
     } else if (process.env.DATABASE_URL?.trim()) {
       this.storageModeState = 'postgres-error-fallback';
+      if (process.env.REQUIRE_POSTGRES === 'true') {
+        throw new Error(`REQUIRE_POSTGRES=true failed: ${res.error || 'Unable to connect to PostgreSQL'}`);
+      }
     } else {
       this.storageModeState = 'local-json-fallback';
+      if (process.env.REQUIRE_POSTGRES === 'true') {
+        throw new Error('REQUIRE_POSTGRES=true but DATABASE_URL is not configured.');
+      }
     }
   }
 
@@ -237,8 +245,20 @@ export class PlatformStore {
 
   private async save(next: PlatformState): Promise<void> {
     this.state = next;
-    await fs.mkdir(path.dirname(this.filePath), { recursive: true });
-    await fs.writeFile(this.filePath, JSON.stringify(next, null, 2), 'utf8');
+    const prev = this.writeLock;
+    let release!: () => void;
+    this.writeLock = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await prev;
+    try {
+      await fs.mkdir(path.dirname(this.filePath), { recursive: true });
+      const tmp = `${this.filePath}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+      await fs.writeFile(tmp, JSON.stringify(next, null, 2), 'utf8');
+      await fs.rename(tmp, this.filePath);
+    } finally {
+      release();
+    }
   }
 
   async getHealth() {
@@ -422,9 +442,10 @@ export class PlatformStore {
         { statusCode: 409, code: 'APPROVAL_REQUIRED' }
       );
     }
+    const releasedAt = new Date().toISOString();
     proj.stage = 'released';
     proj.releasedSnapshot = {
-      releasedAt: new Date().toISOString(),
+      releasedAt,
       version: proj.version,
       hppIdr: proj.estimatedHppIdr,
     };
@@ -440,6 +461,48 @@ export class PlatformStore {
       })
     );
     await this.save(s);
+
+    // Controlled R&D Production Release -> Operational BackOffice Recipes sync (idempotent, zero stock deduction)
+    try {
+      const boFile = path.resolve(this.rootDir, 'data', 'backoffice-state.json');
+      let boState: Record<string, unknown> = { recipes: [] };
+      try {
+        boState = JSON.parse(await fs.readFile(boFile, 'utf8')) as Record<string, unknown>;
+      } catch {
+        boState = { recipes: [] };
+      }
+      const recipes = Array.isArray(boState.recipes)
+        ? [...(boState.recipes as Array<Record<string, unknown>>)]
+        : [];
+      const recipeKey = `rnd-rel-${proj.id}-v${proj.version}`;
+      const publishedRecipe = {
+        id: recipeKey,
+        productId: proj.code,
+        productName: proj.name,
+        source: 'koji-rnd',
+        tenantId: proj.tenantId,
+        rndProjectId: proj.id,
+        version: proj.version,
+        hppIdr: proj.estimatedHppIdr,
+        targetPriceIdr: proj.targetPriceIdr,
+        allergens: proj.allergens,
+        releasedBy: input.actorUserId,
+        releasedAt,
+        ingredients: [],
+      };
+      const existingIdx = recipes.findIndex((r) => String(r.id) === recipeKey);
+      if (existingIdx >= 0) recipes[existingIdx] = publishedRecipe;
+      else recipes.unshift(publishedRecipe);
+      boState.recipes = recipes;
+      boState.updatedAt = Date.now();
+      await fs.mkdir(path.dirname(boFile), { recursive: true });
+      const tmpBo = `${boFile}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+      await fs.writeFile(tmpBo, JSON.stringify(boState, null, 2), 'utf8');
+      await fs.rename(tmpBo, boFile);
+    } catch {
+      // Non-fatal; R&D snapshot remains recorded in PlatformStore
+    }
+
     return proj;
   }
 

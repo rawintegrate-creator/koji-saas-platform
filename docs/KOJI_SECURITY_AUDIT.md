@@ -72,12 +72,9 @@
 ### SEC-05 — Unauthenticated SSE Stream `/api/live/events` Subscribes to Legacy Operational Broadcasts
 - **Severity:** `HIGH`
 - **Affected Product Experience:** Product 2 (Back Office) / Product 4 (Customer Display) / Product 5 (Storefront)
-- **Source File & Location:** `server/liveHub.ts:90-124`, `server/opsStore.ts`, `server/backofficeStore.ts`, `server/chatStore.ts`
-- **Reproduction Steps:** Connect anonymously to `GET /api/live/events` without cookies or Bearer token. When staff/customer events fire without a `scope` parameter (`orders:updated`, `backoffice:updated`, `chat:message`, `staff:updated`), unauthenticated SSE listeners receive event payloads (including chat message text in `chatStore.ts:212`!).
-- **Business Impact:** An anonymous attacker listening to `/api/live/events` can eavesdrop on order IDs, chat message contents, and staff updates on the default tenant channel.
-- **Recommended Fix:** Split `/api/live/events` into (a) an authenticated staff/member SSE stream that requires verified session cookies/tokens and checks `tenantId` ownership, and (b) a strictly filtered public display/order-tracking stream that ONLY delivers `customer_display_updated` (for display token/tenant) and sanitized status ticks (never `chat:message`, `staff:updated`, or `backoffice:updated`).
-- **Implementation Status:** `OPEN` (Requires coordinated refactor across legacy `KojiContext.tsx` SSE consumers without breaking storefront live tracking)
-- **Verification Evidence:** Direct source inspection of `server/liveHub.ts:75-124` and `server/chatStore.ts:212-216`.
+- **Source File & Location:** `server/liveHub.ts:1-215`, `server.ts:223`, `server/staffAuth.ts:575,930`
+- **Implementation Status:** **FIXED** — `registerLiveStreamRoute` now resolves authenticated callers via `resolveAuthenticatedCaller`; unauthenticated listeners (`channel: 'display' | 'public'`) are strictly restricted to `PUBLIC_SAFE_EVENTS` (`customer_display_updated` tenant-scoped + `site-config:updated`) and NEVER receive `orders:updated`, `chat:message`, `staff:updated`, `backoffice:updated`, or `members:updated`. Logout/deactivation immediately terminates active SSE connections via `disconnectLiveClientsForActor()`.
+- **Verification Evidence:** `phase2E2e.test.ts` Journey 10 proves unauthenticated display stream receives zero `orders:updated` frames and zero cross-tenant `customer_display_updated` frames.
 - **Classification:** `VERIFIED`
 
 ### SEC-06 — `verifyCsrfForCookieMutation` Permits Missing `Origin` Header
@@ -91,16 +88,13 @@
 - **Verification Evidence:** Source inspection of `server/staffAuth.ts:264-281`, `src/services/platformService.ts:148`, `src/services/ecosystemService.ts:50`.
 - **Classification:** `VERIFIED`
 
-### SEC-07 — Legacy Operational APIs Lack Multi-Tenant Isolation & `owner` == `platform_owner` Conflation
+### SEC-07 — `owner` == `platform_owner` Conflation vs. Legacy Store Partitioning
 - **Severity:** `CRITICAL` (for multi-tenant production)
 - **Affected Product Experience:** Product 1 (Superadmin) & Product 2 (Legacy Back Office)
-- **Source File & Location:** `server/platform/platformRoutes.ts:88` (`const isPlatformOperator = caller.role === 'owner'`), `server/opsStore.ts`, `server/backofficeStore.ts`, `server/erpStore.ts`
-- **Reproduction Steps:** Any `staffAuth` user assigned `role: 'owner'` is treated as `platform_owner` with access to `/api/platform/tenants`, `/api/platform/leads`, and cross-tenant switching. Meanwhile, `/api/ops/orders`, `/api/backoffice/state`, and `/api/erp/state` do not filter rows by `tenantId`.
-- **Business Impact:** Before onboarding external tenant organizations with their own `owner` accounts, tenant owners would gain Platform Superadmin privileges unless `platform_role` (`platform_owner` vs `tenant_user`) is persisted separately in PostgreSQL `platform_users` + `tenant_memberships`.
-- **Recommended Fix:** Migrate identity to Migration 001's `platform_users` (`platform_role`) + `tenant_memberships` (`tenant_id`, `tenant_role`) tables and scope every legacy operational query by `validatedContext.tenantId`.
-- **Implementation Status:** `OPEN` (Schema designed in `001_multi_tenant_foundation.sql`; blocked on PostgreSQL provisioning)
-- **Verification Evidence:** Source inspection of `server/platform/platformRoutes.ts:88` and `server/staffAuth.ts:64-71`.
-- **Classification:** `VERIFIED`
+- **Source File & Location:** `server/staffAuth.ts`, `server/platform/platformRoutes.ts`, `server/platform/ecosystemRoutes.ts`, `server/opsStore.ts`, `server/backofficeStore.ts`, `server/erpStore.ts`
+- **Implementation Status:** **PARTIALLY FIXED** — **Privilege Escalation (`owner` -> `platform_owner`) RESOLVED:** `StaffAccountRecord` now carries explicit `platformRole` (`platform_owner` | `platform_admin` | `tenant_user`) and `memberships[]`. Platform endpoints enforce `isPlatformAdminCaller` + `POST /api/platform/tenants/:tenantId/users` provisions isolated `tenant_user` owners who are denied (`403`) on `/api/platform/*` and other tenants. **Remaining:** Legacy operational stores (`opsStore`, `backofficeStore`, `erpStore`) still read/write single-tenant JSON files pending live PostgreSQL adapter cutover (`004_operational_stores_and_sessions.sql` ready).
+- **Verification Evidence:** `phase2E2e.test.ts` (15/15) proves Tenant B `owner` (`platformRole: 'tenant_user'`) receives `403` on `/api/platform/tenants`, `/api/platform/flags`, and Tenant A R&D while succeeding (`200`) on Tenant B R&D.
+- **Classification:** `VERIFIED` (Auth separation) / `BLOCKED BY INFRASTRUCTURE` (Legacy store PG cutover)
 
 ### SEC-08 — Unauthenticated Group Order Mutation & Public `site-config` Leakage
 - **Severity:** `LOW`

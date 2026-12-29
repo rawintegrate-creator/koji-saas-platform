@@ -176,6 +176,38 @@ export async function fetchPlatformHealth(): Promise<PlatformHealthDto> {
   return parseJsonOrThrow(res, 'Failed to load platform health');
 }
 
+export interface InfraProviderDto {
+  provider: string;
+  configured: boolean;
+  mode: string;
+  requiredEnvVars: string[];
+  notes: string;
+}
+
+export async function fetchInfraStatus(
+  resolveBearer?: () => Promise<string | null>
+): Promise<{ providers: InfraProviderDto[] }> {
+  const res = await fetch('/api/platform/infra-status', {
+    credentials: 'include',
+    headers: await authHeaders(resolveBearer),
+  });
+  return parseJsonOrThrow(res, 'Failed to load infrastructure status');
+}
+
+export async function provisionTenantUserAccount(
+  tenantId: string,
+  payload: { name: string; email: string; password: string; role: string; area?: string },
+  resolveBearer?: () => Promise<string | null>
+): Promise<{ user: { id: string; email: string; role: string; platformRole?: string } }> {
+  const res = await fetch(`/api/platform/tenants/${encodeURIComponent(tenantId)}/users`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: await authHeaders(resolveBearer),
+    body: JSON.stringify(payload),
+  });
+  return parseJsonOrThrow(res, 'Failed to provision tenant user');
+}
+
 export async function fetchFeatureCatalog(): Promise<{ features: PlatformFeatureDto[]; total: number }> {
   const res = await fetch('/api/platform/catalog', { credentials: 'include' });
   return parseJsonOrThrow(res, 'Failed to load feature catalog');
