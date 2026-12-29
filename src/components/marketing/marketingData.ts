@@ -248,7 +248,7 @@ export const CANONICAL_MODULES: CanonicalModuleItem[] = [
     capabilities: ['Configurable inspection templates', 'Private storage photo evidence', 'Supervisor review & follow-up', 'Corrective task assignment'],
     relationships: ['Workforce Scheduling', 'Dynamic Form Builder', 'HQ Command Center'],
     useCase: 'Standardizing daily opening, hygiene, and closing verification across geographically distributed outlets.',
-    iconAsset: '/assets/icons/17-outlet-photo-reports.svg',
+    iconAsset: '/assets/icons/17-outlet-activity-photo-reports.svg',
     previewExperience: 'nav_form_builder',
   },
   {
@@ -260,7 +260,7 @@ export const CANONICAL_MODULES: CanonicalModuleItem[] = [
     capabilities: ['Configurable 1–4+ shift presets', 'Drag-and-drop Kanban task cards', 'System-core checkpoint protection', 'Versioned roster & handover logs'],
     relationships: ['Attendance', 'Outlet Photo Reports', 'Payroll & Compensation'],
     useCase: 'Adapting shift workflows cleanly from single-shift booths to 24-hour multi-division hospitality venues.',
-    iconAsset: '/assets/icons/18-workforce-scheduling.svg',
+    iconAsset: '/assets/icons/18-workforce-scheduling-shift.svg',
     previewExperience: 'shift_builder',
   },
   {
@@ -284,7 +284,7 @@ export const CANONICAL_MODULES: CanonicalModuleItem[] = [
     capabilities: ['SP1, SP2, SP3 workflow templates', 'Evidence & corrective follow-up', 'Acknowledgement & appeal tracking', 'Restricted HR-only visibility'],
     relationships: ['HR & Employee Management', 'Security & Governance'],
     useCase: 'Documenting fair, auditable workplace compliance records with strict role confidentiality.',
-    iconAsset: '/assets/icons/20-employee-discipline.svg',
+    iconAsset: '/assets/icons/20-employee-discipline-sp.svg',
     previewExperience: 'backoffice',
   },
   {
@@ -320,7 +320,7 @@ export const CANONICAL_MODULES: CanonicalModuleItem[] = [
     capabilities: ['Targeted promotion & voucher builder', 'Segmented campaign scheduling', 'Upsell & cross-sell rules', 'Approval & performance tracking'],
     relationships: ['CRM & Loyalty', 'Menu Management', 'E-Commerce Storefront'],
     useCase: 'Launching time-bound outlet promotions with clear margin visibility and controlled discount caps.',
-    iconAsset: '/assets/icons/23-marketing-campaigns.svg',
+    iconAsset: '/assets/icons/23-marketing-campaign.svg',
     previewExperience: 'analytics',
   },
   {
@@ -380,7 +380,7 @@ export const CANONICAL_MODULES: CanonicalModuleItem[] = [
     capabilities: ['Tenant-scoped support inbox', 'Department routing & SLA rules', 'Ticket escalation & CSAT', 'Isolated from internal staff channels'],
     relationships: ['Customer Experience', 'Order Management', 'CRM & Loyalty'],
     useCase: 'Resolving guest order inquiries rapidly while linking context safely to verified customer histories.',
-    iconAsset: '/assets/icons/28-customer-support-chat.svg',
+    iconAsset: '/assets/icons/28-customer-support-live-chat.svg',
     previewExperience: 'customer',
   },
   {
