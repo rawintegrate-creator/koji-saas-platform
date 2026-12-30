@@ -7,6 +7,8 @@ test.describe('KOJI Public Commerce & Multi-Tenant Storefront E2E', () => {
     page.on('pageerror', (e) => errors.push(e.message));
 
     await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await expect(page.getByRole('link', { name: /Explore Stores/i })).toBeVisible();
     await page.goto('/discover', { waitUntil: 'networkidle' });
     await expect(page.getByRole('heading', { name: /Discover independent F&B stores/i })).toBeVisible();
     const d1 = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
@@ -91,10 +93,15 @@ test.describe('KOJI Public Commerce & Multi-Tenant Storefront E2E', () => {
     });
     expect(setupRes.tid).toBeTruthy();
 
-    // 3. Verify Storefront Builder UI loads cleanly inside /enterprise
+    // 3. Verify Superadmin Commerce Entitlements UI toggles + Storefront Builder + Live Tenant Menu UI
+    await page.goto('/platform', { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: /Tenant 360/i }).first().click();
+    await expect(page.getByText(/Backend-Enforced Commerce Entitlements/i)).toBeVisible();
+
     await page.goto('/enterprise', { waitUntil: 'networkidle' });
     await page.getByRole('tab', { name: /Storefront Builder/i }).click();
     await expect(page.getByText(/2D Multi-Section Storefront Builder/i)).toBeVisible();
+    await expect(page.getByText(/Live Tenant Menu & Products/i)).toBeVisible();
 
     // 4. Genuine unauthenticated Guest opens /discover on mobile 390px (fresh browser context — ZERO staff cookies!)
     const guestCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -168,6 +175,10 @@ test.describe('KOJI Public Commerce & Multi-Tenant Storefront E2E', () => {
     await guestPage.getByPlaceholder(/Type a message/i).fill('Please slice the bread!');
     await guestPage.locator('form button[type="submit"]').click();
     await expect(guestPage.getByText(/Please slice the bread!/i)).toBeVisible();
+
+    // Verify Agent Live Chat Inbox tab loads cleanly in /enterprise
+    await page.getByRole('tab', { name: /Live Chat Inbox/i }).click();
+    await expect(page.getByText(/Live Chat Inbox/i).first()).toBeVisible();
 
     const overflowCheck = await guestPage.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
     expect(overflowCheck.sw).toBeLessThanOrEqual(overflowCheck.cw + 2);

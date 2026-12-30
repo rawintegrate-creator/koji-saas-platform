@@ -88,6 +88,7 @@ export default function PlatformSuperadminPortal() {
   const [tenants, setTenants] = useState<PlatformTenantDto[]>([]);
   const [selectedTenantId, setSelectedTenantId] = useState<string>('');
   const [entitlements, setEntitlements] = useState<TenantEntitlementDto[]>([]);
+  const [commerceEnt, setCommerceEnt] = useState<Record<string, boolean> | null>(null);
   const [leads, setLeads] = useState<PlatformLeadDto[]>([]);
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [audit, setAudit] = useState<AuditEventDto[]>([]);
@@ -160,12 +161,16 @@ export default function PlatformSuperadminPortal() {
       const targetTenant = selectedTenantId || tRes.tenants[0]?.id || '';
       if (targetTenant) {
         setSelectedTenantId(targetTenant);
-        const [eRes, qRes] = await Promise.all([
+        const [eRes, qRes, ceRes] = await Promise.all([
           fetchTenantEntitlements(targetTenant),
           fetchTenantQuota(targetTenant),
+          fetch(`/api/platform/commerce-entitlements/${encodeURIComponent(targetTenant)}`)
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null),
         ]);
         setEntitlements(eRes.entitlements);
         setQuota(qRes.quota);
+        if (ceRes?.entitlements) setCommerceEnt(ceRes.entitlements);
       }
       if (!selectedLeadId && lRes.leads[0]) {
         setSelectedLeadId(lRes.leads[0].id);
@@ -186,8 +191,14 @@ export default function PlatformSuperadminPortal() {
   const handleSelectTenant = async (tenantId: string) => {
     setSelectedTenantId(tenantId);
     try {
-      const eRes = await fetchTenantEntitlements(tenantId);
+      const [eRes, ceRes] = await Promise.all([
+        fetchTenantEntitlements(tenantId),
+        fetch(`/api/platform/commerce-entitlements/${encodeURIComponent(tenantId)}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+      ]);
       setEntitlements(eRes.entitlements);
+      if (ceRes?.entitlements) setCommerceEnt(ceRes.entitlements);
     } catch (err) {
       setFeedback({ tone: 'error', msg: (err as Error).message });
     }
@@ -679,6 +690,56 @@ export default function PlatformSuperadminPortal() {
                           Hide from Discovery
                         </button>
                       </div>
+
+                      {commerceEnt && (
+                        <div className="pt-3 space-y-2">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-[#64676D]">
+                            Backend-Enforced Commerce Entitlements
+                          </p>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            {(
+                              [
+                                ['storefront', 'Storefront'],
+                                ['discovery', 'Discovery'],
+                                ['guestCheckout', 'Guest Checkout'],
+                                ['delivery', 'Delivery'],
+                                ['pickup', 'Pickup'],
+                                ['scheduledOrder', 'Scheduled'],
+                                ['liveChat', 'Live Chat'],
+                                ['loyalty', 'Loyalty'],
+                              ] as const
+                            ).map(([key, label]) => {
+                              const enabled = commerceEnt[key] !== false;
+                              return (
+                                <button
+                                  key={key}
+                                  type="button"
+                                  onClick={async () => {
+                                    const nextVal = !enabled;
+                                    const r = await fetch(`/api/platform/commerce-entitlements/${selectedTenant.id}`, {
+                                      method: 'PUT',
+                                      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                                      body: JSON.stringify({ [key]: nextVal }),
+                                    });
+                                    if (r.ok) {
+                                      const b = await r.json();
+                                      setCommerceEnt(b.entitlements);
+                                      setFeedback({ tone: 'success', msg: `${label} ${nextVal ? 'enabled' : 'disabled'} for ${selectedTenant.name}.` });
+                                    }
+                                  }}
+                                  className={`px-2.5 h-8 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${
+                                    enabled
+                                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                                      : 'bg-neutral-100 border-neutral-200 text-neutral-500'
+                                  }`}
+                                >
+                                  {label}: {enabled ? 'ON' : 'OFF'}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     <div className="pt-4 border-t border-[#EDF0F4] flex items-center justify-between text-xs">

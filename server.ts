@@ -36,7 +36,8 @@ import { registerCommerceRoutes } from './server/commerce/commerceRoutes';
 import { createTenantIsolationMiddleware, getActiveRequestTenantId } from './server/platform/tenantAsyncContext';
 import { resolveHostRoute, resolvePublicTenantContext } from './server/platform/tenantResolver';
 import { AuthorizationError } from './server/platform/tenantContext';
-import { deleteTenantAuthoritativeStore } from './server/db/pgDocumentStore';
+import { assertValidTenantId, deleteTenantAuthoritativeStore } from './server/db/pgDocumentStore';
+import { createRateLimiter } from './server/middleware/rateLimit';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -188,6 +189,12 @@ async function startServer() {
 
   app.use(express.json({ limit: '16mb' }));
   app.use('/uploads', express.static(UPLOADS_DIR));
+
+  // Production-grade sliding-window rate limits on public & auth mutation endpoints
+  app.use('/api/staff-auth/login', createRateLimiter({ bucket: 'auth-login', windowMs: 60_000, maxRequests: 40 }));
+  app.use('/api/platform/leads', createRateLimiter({ bucket: 'public-leads', windowMs: 60_000, maxRequests: 30 }));
+  app.use('/api/commerce/carts', createRateLimiter({ bucket: 'commerce-carts', windowMs: 60_000, maxRequests: 180 }));
+  app.use('/api/chat', createRateLimiter({ bucket: 'live-chat', windowMs: 60_000, maxRequests: 120 }));
 
   const allowedOrigins = new Set(
     (process.env.ALLOWED_ORIGINS || '')
@@ -413,8 +420,11 @@ async function startServer() {
           })()
         : await removeBorderBackgroundRgba(rawBuffer, tolerance);
 
+      const tenantSegment = assertValidTenantId(getActiveRequestTenantId() || 'tenant-koji-space');
+      const tenantUploadDir = path.resolve(UPLOADS_DIR, tenantSegment, 'products');
+      await fs.mkdir(tenantUploadDir, { recursive: true });
       const fileName = `${slug}-${Date.now().toString(36)}.png`;
-      const targetPath = path.resolve(UPLOADS_DIR, 'products', fileName);
+      const targetPath = path.resolve(tenantUploadDir, fileName);
       if (!targetPath.startsWith(UPLOADS_DIR + path.sep)) {
         res.status(400).json({ error: 'Path upload tidak valid.' });
         return;
@@ -423,7 +433,7 @@ async function startServer() {
       await fs.writeFile(targetPath, result.pngBuffer);
       res.json({
         ok: true,
-        imageUrl: `/uploads/products/${fileName}`,
+        imageUrl: `/uploads/${tenantSegment}/products/${fileName}`,
         width: result.width,
         height: result.height,
         sizeBytes: result.pngBuffer.byteLength,
@@ -468,15 +478,18 @@ async function startServer() {
         .png({ compressionLevel: 9 })
         .toBuffer();
 
+      const tenantSegment = assertValidTenantId(getActiveRequestTenantId() || 'tenant-koji-space');
+      const tenantWifiDir = path.resolve(UPLOADS_DIR, tenantSegment, 'wifi');
+      await fs.mkdir(tenantWifiDir, { recursive: true });
       const fileName = `wifi-qr-${Date.now().toString(36)}.png`;
-      const targetPath = path.resolve(UPLOADS_DIR, 'wifi', fileName);
+      const targetPath = path.resolve(tenantWifiDir, fileName);
       if (!targetPath.startsWith(UPLOADS_DIR + path.sep)) {
         res.status(400).json({ error: 'Path upload tidak valid.' });
         return;
       }
 
       await fs.writeFile(targetPath, processed);
-      res.json({ ok: true, imageUrl: `/uploads/wifi/${fileName}` });
+      res.json({ ok: true, imageUrl: `/uploads/${tenantSegment}/wifi/${fileName}` });
     } catch {
       res.status(500).json({ error: 'Gagal menyimpan QR Wi-Fi di server.' });
     }
@@ -514,16 +527,19 @@ async function startServer() {
         .jpeg({ quality: 82, mozjpeg: true })
         .toBuffer();
 
+      const tenantSegment = assertValidTenantId(getActiveRequestTenantId() || 'tenant-koji-space');
+      const tenantAttDir = path.resolve(UPLOADS_DIR, tenantSegment, 'attendance');
+      await fs.mkdir(tenantAttDir, { recursive: true });
       const suffix = crypto.randomBytes(4).toString('hex');
       const fileName = `att-${kindRaw}-${Date.now().toString(36)}-${suffix}.jpg`;
-      const targetPath = path.resolve(UPLOADS_DIR, 'attendance', fileName);
+      const targetPath = path.resolve(tenantAttDir, fileName);
       if (!targetPath.startsWith(UPLOADS_DIR + path.sep)) {
         res.status(400).json({ error: 'Path upload tidak valid.' });
         return;
       }
 
       await fs.writeFile(targetPath, processed);
-      res.json({ ok: true, imageUrl: `/uploads/attendance/${fileName}` });
+      res.json({ ok: true, imageUrl: `/uploads/${tenantSegment}/attendance/${fileName}` });
     } catch {
       res.status(500).json({ error: 'Gagal menyimpan foto bukti di server.' });
     }
@@ -567,14 +583,17 @@ async function startServer() {
         .toBuffer();
 
       const fileName = `qris-static-${Date.now().toString(36)}.png`;
-      const targetPath = path.resolve(UPLOADS_DIR, 'qris', fileName);
+      const tenantSegment = assertValidTenantId(getActiveRequestTenantId() || 'tenant-koji-space');
+      const tenantQrisDir = path.resolve(UPLOADS_DIR, tenantSegment, 'qris');
+      await fs.mkdir(tenantQrisDir, { recursive: true });
+      const targetPath = path.resolve(tenantQrisDir, fileName);
       if (!targetPath.startsWith(UPLOADS_DIR + path.sep)) {
         res.status(400).json({ error: 'Path upload tidak valid.' });
         return;
       }
 
       await fs.writeFile(targetPath, processed);
-      res.json({ ok: true, imageUrl: `/uploads/qris/${fileName}` });
+      res.json({ ok: true, imageUrl: `/uploads/${tenantSegment}/qris/${fileName}` });
     } catch {
       res.status(500).json({ error: 'Gagal menyimpan gambar QRIS di server.' });
     }

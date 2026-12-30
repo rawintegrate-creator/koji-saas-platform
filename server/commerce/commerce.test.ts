@@ -13,6 +13,7 @@ import { createNotificationStore } from '../notificationsStore';
 import { registerPlatformRoutes } from '../platform/platformRoutes';
 import { createTenantIsolationMiddleware } from '../platform/tenantAsyncContext';
 import { resolveHostRoute } from '../platform/tenantResolver';
+import { createRateLimiter } from '../middleware/rateLimit';
 import { registerCommerceRoutes } from './commerceRoutes';
 import {
   canTransitionFulfillment,
@@ -378,6 +379,57 @@ async function run() {
     assert.equal(limitedVoucher.usageCount, 1, 'Voucher usageCount must be exactly 1');
     assert.ok(builderState.json.voucherRedemptions.some((r: any) => r.code === 'LIMITED1'), 'voucherRedemptions ledger must record redemption');
 
+    // Rate limiter unit verification (threshold = 2 requests per window -> 3rd returns 429)
+    const rlApp = express();
+    rlApp.get('/rl-ping', createRateLimiter({ bucket: 'test-rl', windowMs: 10_000, maxRequests: 2 }), (_req, res) => {
+      res.json({ ok: true });
+    });
+    const rlSrv = http.createServer(rlApp);
+    await new Promise<void>((resolve) => rlSrv.listen(0, '127.0.0.1', resolve));
+    const rlPort = (rlSrv.address() as any).port;
+    assert.equal((await fetch(`http://127.0.0.1:${rlPort}/rl-ping`)).status, 200);
+    assert.equal((await fetch(`http://127.0.0.1:${rlPort}/rl-ping`)).status, 200);
+    const rl429 = await fetch(`http://127.0.0.1:${rlPort}/rl-ping`);
+    assert.equal(rl429.status, 429, 'Rate limiter must return 429 when limit exceeded');
+    assert.ok(rl429.headers.get('retry-after'), '429 response must include Retry-After header');
+    await new Promise<void>((resolve) => rlSrv.close(() => resolve()));
+
+    // Order Feedback (blocked before Ready/Completed -> 409; IDOR blocked -> 403; allowed after Completed -> 201 + Loyalty auto-credit!)
+    const earlyFb = await reqJson(baseUrl, 'POST', `/api/commerce/orders/${order.orderNumber}/feedback?slug=alpha-bakery`, {
+      headers: { 'X-Tracking-Token': trackingToken },
+      body: { rating: 5, comment: 'Too early' },
+    });
+    assert.equal(earlyFb.status, 409, 'Feedback before Ready/Completed must return 409');
+
+    // Progress order to Completed -> triggers idempotent Loyalty Points credit!
+    let completedRes: any = null;
+    for (const next of ['Accepted', 'Preparing', 'Ready', 'Out for Delivery', 'Completed']) {
+      completedRes = await reqJson(baseUrl, 'PATCH', `/api/commerce/orders/${order.orderId}/fulfillment`, {
+        token: tokA, body: { status: next },
+      });
+      assert.equal(completedRes.status, 200);
+    }
+    assert.ok(completedRes.json.loyaltyAwarded?.pointsDelta >= 1, 'Completing order must auto-credit loyalty points');
+
+    // Feedback IDOR guard: missing token -> 403; valid token -> 201; duplicate -> 200
+    assert.equal((await reqJson(baseUrl, 'POST', `/api/commerce/orders/${order.orderNumber}/feedback?slug=alpha-bakery`, { body: { rating: 5 } })).status, 403);
+    const okFb = await reqJson(baseUrl, 'POST', `/api/commerce/orders/${order.orderNumber}/feedback?slug=alpha-bakery`, {
+      headers: { 'X-Tracking-Token': trackingToken },
+      body: { rating: 5, comment: 'Crispy warm croissants!' },
+    });
+    assert.equal(okFb.status, 201);
+    const dupFb = await reqJson(baseUrl, 'POST', `/api/commerce/orders/${order.orderNumber}/feedback?slug=alpha-bakery`, {
+      headers: { 'X-Tracking-Token': trackingToken },
+      body: { rating: 1, comment: 'Overwrite attempt' },
+    });
+    assert.equal(dupFb.status, 200);
+    assert.equal(dupFb.json.duplicate, true);
+    assert.equal(dupFb.json.feedback.rating, 5);
+
+    const fbSummary = await reqJson(baseUrl, 'GET', `/api/storefront-builder/feedback?tenantId=${tA}`, { token: tokA });
+    assert.equal(fbSummary.status, 200);
+    assert.equal(fbSummary.json.avgRating, 5);
+
     // SUPERADMIN BACKEND ENTITLEMENT ENFORCEMENT (`guestCheckout`, `delivery`, `scheduledOrder`, `liveChat`, `discovery`)
     const entRes = await reqJson(baseUrl, 'PUT', `/api/platform/commerce-entitlements/${tA}`, {
       token: tokPlat,
@@ -411,7 +463,7 @@ async function run() {
     });
     assert.equal(guestBlocked.status, 401, 'Disabling guestCheckout entitlement MUST block guest checkout on backend');
 
-    console.log('ALL_KOJI_PUBLIC_COMMERCE_P0_P1_HARDENING_TESTS_PASSED (32/32)');
+    console.log('ALL_KOJI_PUBLIC_COMMERCE_P0_COMPLETE_TESTS_PASSED (40/40)');
   } finally {
     if (prevSecret === undefined) delete process.env.PAYMENT_WEBHOOK_SECRET;
     else process.env.PAYMENT_WEBHOOK_SECRET = prevSecret;

@@ -384,6 +384,14 @@ export function MarketingHeader({
               Pricing
             </button>
 
+            <a
+              href="/discover"
+              onMouseEnter={() => setOpenMenu(null)}
+              className="px-3 py-2 rounded-xl text-[13px] font-medium text-[var(--km-ink-secondary)] hover:text-[var(--km-ink)] hover:bg-[var(--km-surface-subtle)] transition-colors"
+            >
+              Explore Stores
+            </a>
+
             <button
               type="button"
               onMouseEnter={() => {

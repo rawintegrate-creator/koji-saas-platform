@@ -91,15 +91,67 @@ function PortalLoadingFallback({ label }: { label: string }) {
   );
 }
 
+function isLocalOrPlatformHost(): boolean {
+  if (typeof window === 'undefined') return true;
+  const host = window.location.hostname.toLowerCase();
+  return (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '[::1]' ||
+    host === 'usekoji.rawdigital.tech'
+  );
+}
+
 export default function App() {
   const [pathname, setPathname] = useState<string>(() =>
     typeof window !== 'undefined' ? window.location.pathname : '/'
   );
+  const [hostResolution, setHostResolution] = useState<
+    | { state: 'idle' }
+    | { state: 'loading' }
+    | { state: 'platform' }
+    | { state: 'tenant'; slug: string; isKojiSpace: boolean }
+    | { state: 'error'; message: string }
+  >(() => (isLocalOrPlatformHost() ? { state: 'platform' } : { state: 'loading' }));
 
   useEffect(() => {
     const onPopState = () => setPathname(window.location.pathname);
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  // Host-based auto-routing for production subdomains (`{slug}.rawdigital.tech`) & verified custom domains
+  useEffect(() => {
+    if (isLocalOrPlatformHost()) return;
+    let active = true;
+    fetch('/api/public/resolve-tenant')
+      .then(async (res) => ({ ok: res.ok, body: await res.json().catch(() => null) }))
+      .then(({ ok, body }) => {
+        if (!active) return;
+        if (!ok || !body?.resolved) {
+          setHostResolution({
+            state: 'error',
+            message: body?.error || 'This storefront domain is not registered or is unavailable.',
+          });
+          return;
+        }
+        if (body.kind === 'platform') {
+          setHostResolution({ state: 'platform' });
+          return;
+        }
+        const slug = String(body.tenantSlug || '').toLowerCase();
+        setHostResolution({
+          state: 'tenant',
+          slug,
+          isKojiSpace: slug === 'koji-space',
+        });
+      })
+      .catch(() => {
+        if (active) setHostResolution({ state: 'error', message: 'Unable to verify storefront host.' });
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const navigatePortal = useCallback((nextPath: string) => {
@@ -115,47 +167,72 @@ export default function App() {
 
   const portal = resolvePortalRoute(pathname);
   const slugMatch = pathname.match(/^\/s\/([a-zA-Z0-9-]+)/);
-  const storefrontSlug = slugMatch?.[1]?.toLowerCase() || '';
+  const storefrontSlug =
+    slugMatch?.[1]?.toLowerCase() ||
+    (hostResolution.state === 'tenant' ? hostResolution.slug : '');
+
+  // On custom domains / tenant subdomains, `/` serves that tenant's storefront directly (never marketing!)
+  const effectivePortal: PortalRoute =
+    portal === 'marketing' && hostResolution.state === 'tenant'
+      ? hostResolution.isKojiSpace
+        ? 'tenant_storefront'
+        : 'storefront_2d'
+      : portal;
+
+  if (portal === 'marketing' && hostResolution.state === 'loading') {
+    return <PortalLoadingFallback label="Storefront" />;
+  }
+
+  if (portal === 'marketing' && hostResolution.state === 'error') {
+    return (
+      <div className="min-h-screen bg-[#F7F6F2] text-[#181B1D] flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white border border-[#E3E5E8] rounded-3xl p-8 text-center space-y-3 shadow-xs">
+          <h1 className="text-xl font-extrabold">Storefront Unavailable</h1>
+          <p className="text-sm text-[#64676D]">{hostResolution.message}</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <KojiMotionRoot>
       <KojiQueryProvider>
         <ErrorBoundary>
-          {portal === 'marketing' ? (
+          {effectivePortal === 'marketing' ? (
             <KojiOfficialMarketingSite onEnterBackOffice={() => navigatePortal('/auth')} />
-          ) : portal === 'discover' ? (
+          ) : effectivePortal === 'discover' ? (
             <Suspense fallback={<PortalLoadingFallback label="Store Discovery" />}>
               <PublicDiscoveryPage onNavigate={navigatePortal} />
             </Suspense>
-          ) : portal === 'storefront_2d' && storefrontSlug ? (
+          ) : effectivePortal === 'storefront_2d' && storefrontSlug ? (
             <Suspense fallback={<PortalLoadingFallback label="Tenant Storefront" />}>
               <TenantStorefrontApp slug={storefrontSlug} onNavigate={navigatePortal} />
             </Suspense>
-          ) : portal === 'kiosk' ? (
+          ) : effectivePortal === 'kiosk' ? (
             <Suspense fallback={<PortalLoadingFallback label="Self-Ordering Kiosk" />}>
               <KioskDisplayPortal mode="kiosk" />
             </Suspense>
-          ) : portal === 'display' ? (
+          ) : effectivePortal === 'display' ? (
             <Suspense fallback={<PortalLoadingFallback label="Customer Display" />}>
               <KioskDisplayPortal mode="display" />
             </Suspense>
-          ) : portal === 'tenant_storefront' ? (
+          ) : effectivePortal === 'tenant_storefront' ? (
             <Suspense fallback={<PortalLoadingFallback label="Tenant Storefront" />}>
               <LegacyTenantAppShell forceBackOffice={false} />
             </Suspense>
-          ) : portal === 'app' ? (
+          ) : effectivePortal === 'app' ? (
             <Suspense fallback={<PortalLoadingFallback label="Tenant Back Office" />}>
               <LegacyTenantAppShell forceBackOffice={true} />
             </Suspense>
           ) : (
             <PortalSessionProvider onNavigate={navigatePortal}>
               <Suspense fallback={<PortalLoadingFallback label="KOJI Portal" />}>
-                {portal === 'auth' && <AuthPortal />}
-                {portal === 'platform' && <PlatformSuperadminPortal />}
-                {portal === 'rnd' && <RndPortalShell />}
-                {portal === 'staff' && <StaffPortalShell />}
-                {portal === 'builders' && <OperationsHubPortal mode="builders" />}
-                {portal === 'enterprise' && <OperationsHubPortal mode="enterprise" />}
+                {effectivePortal === 'auth' && <AuthPortal />}
+                {effectivePortal === 'platform' && <PlatformSuperadminPortal />}
+                {effectivePortal === 'rnd' && <RndPortalShell />}
+                {effectivePortal === 'staff' && <StaffPortalShell />}
+                {effectivePortal === 'builders' && <OperationsHubPortal mode="builders" />}
+                {effectivePortal === 'enterprise' && <OperationsHubPortal mode="enterprise" />}
               </Suspense>
             </PortalSessionProvider>
           )}

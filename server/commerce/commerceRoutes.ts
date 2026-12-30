@@ -895,7 +895,67 @@ export function registerCommerceRoutes(
       await assertOrderAccess(req, order, tenant.id);
       const payment = state.payments.find((p) => p.id === order.paymentId) || null;
       const events = state.paymentEvents.filter((e) => e.paymentId === order.paymentId);
-      res.json({ order, payment, paymentEvents: events });
+      const feedback = state.feedbacks.find((f) => f.orderId === order.orderId) || null;
+      res.json({ order, payment, paymentEvents: events, feedback });
+    } catch (err) { sendErr(res, err); }
+  });
+
+  app.post('/api/commerce/orders/:orderRef/feedback', async (req, res) => {
+    try {
+      const tenant = await resolvePublicTenantBySlugOrHost(req);
+      const state = await store.loadTenantState(tenant.id);
+      const ref = String(req.params.orderRef || '').trim();
+      const order = state.orders.find(
+        (o) => (o.orderId === ref || o.orderNumber.toUpperCase() === ref.toUpperCase()) && o.tenantId === tenant.id
+      );
+      if (!order) { res.status(404).json({ error: 'Order not found for this tenant.' }); return; }
+      await assertOrderAccess(req, order, tenant.id);
+
+      if (!['Ready', 'Out for Delivery', 'Completed'].includes(order.fulfillmentStatus)) {
+        res.status(409).json({ error: 'Feedback can be submitted once the order is Ready or Completed.' });
+        return;
+      }
+
+      const rating = Math.round(Number(req.body?.rating));
+      if (!Number.isFinite(rating) || rating < 1 || rating > 5) {
+        res.status(400).json({ error: 'Rating must be an integer between 1 and 5.' });
+        return;
+      }
+      const comment = String(req.body?.comment || '').trim().slice(0, 500);
+      const existing = state.feedbacks.find((f) => f.orderId === order.orderId);
+      if (existing) {
+        res.status(200).json({ feedback: existing, duplicate: true });
+        return;
+      }
+
+      const feedback = {
+        id: `fb-${crypto.randomBytes(5).toString('hex')}`,
+        tenantId: tenant.id,
+        orderId: order.orderId,
+        orderNumber: order.orderNumber,
+        customerName: order.customerName,
+        rating,
+        comment,
+        createdAt: new Date().toISOString(),
+      };
+      state.feedbacks.unshift(feedback);
+      await store.saveTenantState(tenant.id, state);
+      res.status(201).json({ feedback });
+    } catch (err) { sendErr(res, err); }
+  });
+
+  app.get('/api/storefront-builder/feedback', async (req, res) => {
+    const caller = await resolveStaffCaller(req);
+    if (!caller) { res.status(401).json({ error: 'Staff authentication required.' }); return; }
+    try {
+      const ctx = await resolveAuthenticatedTenantContext(req, caller, platformStore);
+      const state = await store.loadTenantState(ctx.tenantId);
+      const count = state.feedbacks.length;
+      const avgRating =
+        count > 0
+          ? Math.round((state.feedbacks.reduce((s, f) => s + f.rating, 0) / count) * 100) / 100
+          : 0;
+      res.json({ feedbacks: state.feedbacks.slice(0, 100), count, avgRating });
     } catch (err) { sendErr(res, err); }
   });
 
@@ -913,11 +973,15 @@ export function registerCommerceRoutes(
         proofOfDeliveryUrl: req.body?.proofOfDeliveryUrl,
         note: req.body?.note,
       });
+      let loyaltyAwarded = null;
+      if (nextStatus === 'Completed') {
+        loyaltyAwarded = store.creditOrderLoyaltyPointsIfEligible(state, order);
+      }
       await store.saveTenantState(ctx.tenantId, state);
       const opsPay = order.paymentStatus === 'Paid' ? 'paid' : order.paymentStatus === 'Refunded' ? 'refunded' : 'waiting_payment';
       await store.syncOrderToPosOps(ctx.tenantId, order, opsPay);
       broadcastLiveEvent('orders:updated', { orderId: order.orderId, status: nextStatus }, { tenantId: ctx.tenantId });
-      res.json({ order });
+      res.json({ order, loyaltyAwarded });
     } catch (err) { sendErr(res, err); }
   });
 
@@ -963,10 +1027,19 @@ export function registerCommerceRoutes(
         return;
       }
       const state = await store.loadTenantState(tenant.id);
+      const loyaltyEnabled = state.entitlements.loyalty;
+      const customerLedger = loyaltyEnabled
+        ? state.loyaltyLedger.filter((l) => l.customerId === customer.customerId)
+        : [];
+      const loyaltyPoints = loyaltyEnabled
+        ? store.getCustomerLoyaltyBalance(state, customer.customerId)
+        : 0;
       res.json({
         customerId: customer.customerId,
         isGuest: customer.isGuest,
-        loyaltyEnabled: state.entitlements.loyalty,
+        loyaltyEnabled,
+        loyaltyPoints,
+        loyaltyLedger: customerLedger.slice(0, 50),
         addresses: state.addresses.filter((a) => a.customerId === customer.customerId),
         favorites: state.favorites[customer.customerId] || [],
         orders: state.orders.filter((o) => o.customerId === customer.customerId),

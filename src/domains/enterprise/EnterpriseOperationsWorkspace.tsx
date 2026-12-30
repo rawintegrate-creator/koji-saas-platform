@@ -36,6 +36,7 @@ import {
 import { SpotlightCard } from '../../components/ui/adopted/SpotlightCard';
 import { AnimatedList } from '../../components/ui/adopted/AnimatedList';
 import { StorefrontBuilderPanel } from '../storefront/StorefrontBuilderPanel';
+import { LiveChatInboxPanel } from '../storefront/LiveChatInboxPanel';
 import {
   calculateRoyaltyStatement,
   createDispatch,
@@ -249,6 +250,7 @@ export function EnterpriseOperationsWorkspace({ tenantId }: { tenantId: string }
           <KojiTabsTrigger value="screens">Digital Screens</KojiTabsTrigger>
           <KojiTabsTrigger value="storefront">Storefront &amp; Display</KojiTabsTrigger>
           <KojiTabsTrigger value="builder">Storefront Builder</KojiTabsTrigger>
+          <KojiTabsTrigger value="chat-inbox">Live Chat Inbox</KojiTabsTrigger>
           <KojiTabsTrigger value="hq-bi">HQ Multi-Outlet BI</KojiTabsTrigger>
           <KojiTabsTrigger value="franchise">Franchise Royalty</KojiTabsTrigger>
           <KojiTabsTrigger value="investor">Investor Portal</KojiTabsTrigger>
@@ -387,6 +389,10 @@ export function EnterpriseOperationsWorkspace({ tenantId }: { tenantId: string }
         {/* 2D MULTI-SECTION STOREFRONT BUILDER & PUBLIC COMMERCE */}
         <KojiTabsContent value="builder" className="space-y-4">
           <StorefrontBuilderPanel tenantId={tenantId} />
+        </KojiTabsContent>
+
+        <KojiTabsContent value="chat-inbox" className="space-y-4">
+          <LiveChatInboxPanel tenantId={tenantId} />
         </KojiTabsContent>
 
         {/* HQ MULTI-OUTLET COMPARATIVE BI (REAL AGGREGATED DATA ONLY) */}

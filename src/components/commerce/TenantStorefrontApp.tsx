@@ -140,6 +140,11 @@ export default function TenantStorefrontApp({
   const [favorites, setFavorites] = useState<string[]>([]);
   const [addresses, setAddresses] = useState<any[]>([]);
   const [orderHistory, setOrderHistory] = useState<any[]>([]);
+  const [loyaltyPoints, setLoyaltyPoints] = useState<number>(0);
+  const [loyaltyEnabled, setLoyaltyEnabled] = useState<boolean>(true);
+  const [feedbackRating, setFeedbackRating] = useState<number>(5);
+  const [feedbackComment, setFeedbackComment] = useState<string>('');
+  const [submittedFeedback, setSubmittedFeedback] = useState<any | null>(null);
   const [newAddrLabel, setNewAddrLabel] = useState('Home');
   const [newAddrText, setNewAddrText] = useState('');
 
@@ -188,6 +193,8 @@ export default function TenantStorefrontApp({
       setFavorites(Array.isArray(body.favorites) ? body.favorites : []);
       setAddresses(Array.isArray(body.addresses) ? body.addresses : []);
       setOrderHistory(Array.isArray(body.orders) ? body.orders : []);
+      setLoyaltyPoints(Number(body.loyaltyPoints || 0));
+      setLoyaltyEnabled(body.loyaltyEnabled !== false);
     } catch {
       // ignore
     }
@@ -251,6 +258,7 @@ export default function TenantStorefrontApp({
         const body = await res.json();
         setActiveOrder(body.order);
         setActivePayment(body.payment);
+        setSubmittedFeedback(body.feedback || null);
       }
     },
     [slug, tenantHeaders]
@@ -874,6 +882,65 @@ export default function TenantStorefrontApp({
               ))}
             </div>
 
+            {['Ready', 'Out for Delivery', 'Completed'].includes(activeOrder.fulfillmentStatus) && (
+              <div className="border-t border-[#E3E5E8] pt-4 space-y-2.5">
+                <p className="text-xs font-bold uppercase text-[#858992]">Rate Your Order</p>
+                {submittedFeedback ? (
+                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 font-semibold">
+                    Thank you! You rated this order {submittedFeedback.rating}/5 ★
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="flex gap-1.5">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button
+                          key={star}
+                          type="button"
+                          onClick={() => setFeedbackRating(star)}
+                          className={`w-9 h-9 rounded-lg border text-xs font-extrabold cursor-pointer ${
+                            feedbackRating >= star
+                              ? 'bg-[#E85B19] border-[#E85B19] text-white'
+                              : 'bg-white border-[#E3E5E8] text-[#64676D]'
+                          }`}
+                        >
+                          {star}★
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex gap-2">
+                      <input
+                        value={feedbackComment}
+                        onChange={(e) => setFeedbackComment(e.target.value)}
+                        placeholder="Share feedback on food & service (optional)..."
+                        className="flex-1 h-9 px-3 rounded-xl border border-[#E3E5E8] text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const r = await fetch(
+                            `/api/commerce/orders/${encodeURIComponent(activeOrder.orderNumber)}/feedback?slug=${encodeURIComponent(slug)}`,
+                            {
+                              method: 'POST',
+                              headers: tenantHeaders,
+                              body: JSON.stringify({ rating: feedbackRating, comment: feedbackComment }),
+                            }
+                          );
+                          if (r.ok) {
+                            const b = await r.json();
+                            setSubmittedFeedback(b.feedback);
+                            showToast('Feedback submitted!');
+                          }
+                        }}
+                        className="px-4 h-9 rounded-xl bg-[#181B1D] text-white text-xs font-bold cursor-pointer"
+                      >
+                        Submit
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             <button
               type="button"
               onClick={() => { setChatOpen(true); void loadChat(activeOrder); }}
@@ -892,6 +959,15 @@ export default function TenantStorefrontApp({
             <ArrowLeft className="w-4 h-4" /> Back to Store
           </button>
           <h1 className="text-2xl font-extrabold">My Account</h1>
+          {loyaltyEnabled && (
+            <section className="bg-white border border-[#E3E5E8] rounded-2xl p-5 flex items-center justify-between">
+              <div>
+                <p className="text-[11px] font-bold uppercase text-[#858992]">Loyalty Balance</p>
+                <p className="text-2xl font-extrabold tabular-nums text-[#E85B19]">{loyaltyPoints} pts</p>
+              </div>
+              <span className="text-xs text-[#64676D]">Earned automatically on completed orders</span>
+            </section>
+          )}
           <section className="bg-white border border-[#E3E5E8] rounded-2xl p-5 space-y-3">
             <h2 className="text-sm font-extrabold">Saved Addresses ({addresses.length})</h2>
             <div className="flex gap-2">

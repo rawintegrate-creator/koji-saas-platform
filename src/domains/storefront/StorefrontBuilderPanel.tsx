@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp, ExternalLink, Eye, Globe, History, Plus, Save, Tag, Truck } from 'lucide-react';
+import { ArrowDown, ArrowUp, ExternalLink, Eye, Globe, History, Plus, Save, Star, Tag, Trash2, Truck, UtensilsCrossed } from 'lucide-react';
 
 export function StorefrontBuilderPanel({ tenantId }: { tenantId: string }) {
   const [loading, setLoading] = useState(true);
@@ -12,6 +12,16 @@ export function StorefrontBuilderPanel({ tenantId }: { tenantId: string }) {
   const [vouchers, setVouchers] = useState<any[]>([]);
   const [zones, setZones] = useState<any[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
+  const [feedbacks, setFeedbacks] = useState<any[]>([]);
+  const [avgRating, setAvgRating] = useState<number>(0);
+
+  // Single-source-of-truth Menu Manager state (persists to tenant site-config)
+  const [siteConfigObj, setSiteConfigObj] = useState<Record<string, any>>({});
+  const [products, setProducts] = useState<any[]>([]);
+  const [pName, setPName] = useState('');
+  const [pCat, setPCat] = useState('Signature');
+  const [pPrice, setPPrice] = useState('35000');
+  const [pDesc, setPDesc] = useState('');
 
   const [vCode, setVCode] = useState('');
   const [vTitle, setVTitle] = useState('');
@@ -32,7 +42,11 @@ export function StorefrontBuilderPanel({ tenantId }: { tenantId: string }) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/storefront-builder/config?tenantId=${encodeURIComponent(tenantId)}`, { headers });
+      const [res, cfgRes, fbRes] = await Promise.all([
+        fetch(`/api/storefront-builder/config?tenantId=${encodeURIComponent(tenantId)}`, { headers }),
+        fetch(`/api/site-config?tenantId=${encodeURIComponent(tenantId)}`, { headers }).catch(() => null),
+        fetch(`/api/storefront-builder/feedback?tenantId=${encodeURIComponent(tenantId)}`, { headers }).catch(() => null),
+      ]);
       const body = await res.json();
       if (!res.ok) throw new Error(body?.error || 'Failed to load builder');
       setSlug(body.slug);
@@ -42,12 +56,48 @@ export function StorefrontBuilderPanel({ tenantId }: { tenantId: string }) {
       setVouchers(body.vouchers || []);
       setZones(body.deliveryZones || []);
       setOrders(body.orders || []);
+      if (cfgRes && cfgRes.ok) {
+        const cfgBody = await cfgRes.json();
+        const cfg = cfgBody?.config || {};
+        setSiteConfigObj(cfg);
+        const list = Array.isArray(cfg?.catalog?.products)
+          ? cfg.catalog.products
+          : Array.isArray(cfg?.products)
+            ? cfg.products
+            : [];
+        setProducts(list);
+      }
+      if (fbRes && fbRes.ok) {
+        const fbBody = await fbRes.json();
+        setFeedbacks(fbBody.feedbacks || []);
+        setAvgRating(fbBody.avgRating || 0);
+      }
     } catch (err) {
       setMsg((err as Error).message);
     } finally {
       setLoading(false);
     }
   }, [tenantId]);
+
+  const saveTenantCatalog = async (nextProducts: any[]) => {
+    const nextCfg = {
+      ...siteConfigObj,
+      catalog: {
+        ...(siteConfigObj.catalog || {}),
+        products: nextProducts,
+      },
+    };
+    const r = await fetch(`/api/site-config?tenantId=${encodeURIComponent(tenantId)}`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({ config: nextCfg }),
+    });
+    if (r.ok) {
+      setSiteConfigObj(nextCfg);
+      setProducts(nextProducts);
+      setMsg('Live tenant menu catalog updated (synced to Storefront, POS & KDS).');
+    }
+  };
 
   useEffect(() => {
     void load();
@@ -288,6 +338,113 @@ export function StorefrontBuilderPanel({ tenantId }: { tenantId: string }) {
           )}
         </section>
       </div>
+
+      {/* Single-Source-of-Truth Tenant Menu Manager (syncs to Storefront, POS & KDS) */}
+      <section className="bg-white border border-[#E3E5E8] rounded-2xl p-5 space-y-3">
+        <div className="flex items-center justify-between">
+          <h4 className="text-sm font-extrabold flex items-center gap-1.5">
+            <UtensilsCrossed className="w-4 h-4 text-[#E85B19]" /> Live Tenant Menu &amp; Products ({products.length})
+          </h4>
+          <span className="text-[11px] text-[#64676D]">Single Source of Truth · Storefront, POS &amp; KDS</span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
+          <input value={pName} onChange={(e) => setPName(e.target.value)} placeholder="Product Name" className="h-9 px-2.5 rounded-lg border border-[#E3E5E8] text-xs" />
+          <input value={pCat} onChange={(e) => setPCat(e.target.value)} placeholder="Category" className="h-9 px-2.5 rounded-lg border border-[#E3E5E8] text-xs" />
+          <input type="number" value={pPrice} onChange={(e) => setPPrice(e.target.value)} placeholder="Price (IDR)" className="h-9 px-2.5 rounded-lg border border-[#E3E5E8] text-xs tabular-nums" />
+          <input value={pDesc} onChange={(e) => setPDesc(e.target.value)} placeholder="Short Description" className="h-9 px-2.5 rounded-lg border border-[#E3E5E8] text-xs" />
+          <button
+            type="button"
+            onClick={() => {
+              if (!pName.trim()) return;
+              const next = [
+                {
+                  id: `prd-${Date.now().toString(36)}`,
+                  name: pName.trim(),
+                  category: pCat.trim() || 'Menu',
+                  price: Math.max(0, Math.round(Number(pPrice) || 0)),
+                  description: pDesc.trim(),
+                  available: true,
+                },
+                ...products,
+              ];
+              setPName('');
+              setPDesc('');
+              void saveTenantCatalog(next);
+            }}
+            className="h-9 rounded-lg bg-[#181B1D] text-white text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" /> Add Product
+          </button>
+        </div>
+        {products.length > 0 && (
+          <div className="divide-y divide-[#F0F1F3]">
+            {products.slice(0, 15).map((p) => (
+              <div key={p.id} className="py-2 flex items-center justify-between gap-2 text-xs">
+                <div className="min-w-0">
+                  <span className="font-bold">{p.name}</span>{' '}
+                  <span className="text-[#858992]">({p.category})</span> ·{' '}
+                  <span className="tabular-nums font-semibold">Rp {Number(p.price || 0).toLocaleString('id-ID')}</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = products.map((x) =>
+                        x.id === p.id ? { ...x, available: x.available === false } : x
+                      );
+                      void saveTenantCatalog(next);
+                    }}
+                    className={`px-2.5 h-7 rounded-md border text-[10px] font-bold cursor-pointer ${
+                      p.available !== false
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        : 'bg-neutral-100 border-neutral-200 text-neutral-500'
+                    }`}
+                  >
+                    {p.available !== false ? 'Available' : 'Sold Out'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void saveTenantCatalog(products.filter((x) => x.id !== p.id))}
+                    className="p-1.5 rounded-md border border-[#E3E5E8] text-red-600 cursor-pointer"
+                    aria-label="Delete product"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Customer Ratings & Feedback Summary */}
+      <section className="bg-white border border-[#E3E5E8] rounded-2xl p-5 space-y-2.5">
+        <div className="flex items-center justify-between">
+          <h4 className="text-sm font-extrabold flex items-center gap-1.5">
+            <Star className="w-4 h-4 text-[#E85B19]" /> Customer Ratings &amp; Feedback ({feedbacks.length})
+          </h4>
+          {feedbacks.length > 0 && (
+            <span className="text-xs font-extrabold text-[#181B1D]">Avg: {avgRating} / 5.0</span>
+          )}
+        </div>
+        {feedbacks.length === 0 ? (
+          <p className="text-xs text-[#64676D]">No customer ratings submitted yet.</p>
+        ) : (
+          <div className="space-y-2">
+            {feedbacks.slice(0, 8).map((f) => (
+              <div key={f.id} className="p-3 rounded-xl bg-[#F7F6F2] text-xs flex items-start justify-between gap-3">
+                <div>
+                  <p className="font-bold">#{f.orderNumber} · {f.customerName}</p>
+                  {f.comment && <p className="text-[#64676D] mt-0.5">{f.comment}</p>}
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-[#FFF1E8] text-[#CE480F] font-extrabold shrink-0">
+                  {f.rating} ★
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* Live Online Order Fulfillment Desk */}
       <section className="bg-white border border-[#E3E5E8] rounded-2xl p-5 space-y-3">

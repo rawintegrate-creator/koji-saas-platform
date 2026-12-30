@@ -339,6 +339,28 @@ export interface VoucherRedemptionRecord {
   redeemedAt: string;
 }
 
+export interface LoyaltyLedgerEntry {
+  id: string;
+  tenantId: string;
+  customerId: string;
+  orderId: string | null;
+  pointsDelta: number;
+  balanceAfter: number;
+  reason: string;
+  createdAt: string;
+}
+
+export interface OrderFeedbackRecord {
+  id: string;
+  tenantId: string;
+  orderId: string;
+  orderNumber: string;
+  customerName: string;
+  rating: number; // 1..5
+  comment: string;
+  createdAt: string;
+}
+
 export interface CommerceOrderTrackingRecord {
   orderId: string;
   orderNumber: string;

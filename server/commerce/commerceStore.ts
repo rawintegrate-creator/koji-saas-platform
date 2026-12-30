@@ -24,6 +24,8 @@ import {
   type CustomerAddressRecord,
   type DeliveryZoneRecord,
   type FulfillmentMode,
+  type LoyaltyLedgerEntry,
+  type OrderFeedbackRecord,
   type PaymentAttemptRecord,
   type PaymentEventRecord,
   type PaymentProvider,
@@ -48,6 +50,8 @@ export interface TenantCommerceState {
   paymentEvents: PaymentEventRecord[];
   addresses: CustomerAddressRecord[];
   favorites: Record<string, string[]>; // customerId -> productId[]
+  loyaltyLedger: LoyaltyLedgerEntry[];
+  feedbacks: OrderFeedbackRecord[];
 }
 
 export interface DiscoveryEntry {
@@ -165,6 +169,8 @@ function emptyState(): TenantCommerceState {
     paymentEvents: [],
     addresses: [],
     favorites: {},
+    loyaltyLedger: [],
+    feedbacks: [],
   };
 }
 
@@ -219,7 +225,46 @@ export class CommerceStore {
       ...(raw || {}),
       entitlements: { ...base.entitlements, ...(raw?.entitlements || {}) },
       voucherRedemptions: Array.isArray(raw?.voucherRedemptions) ? raw.voucherRedemptions : [],
+      loyaltyLedger: Array.isArray(raw?.loyaltyLedger) ? raw.loyaltyLedger : [],
+      feedbacks: Array.isArray(raw?.feedbacks) ? raw.feedbacks : [],
     };
+  }
+
+  getCustomerLoyaltyBalance(state: TenantCommerceState, customerId: string): number {
+    return state.loyaltyLedger
+      .filter((l) => l.customerId === customerId)
+      .reduce((sum, l) => sum + l.pointsDelta, 0);
+  }
+
+  /**
+   * Idempotently awards loyalty points when a storefront order reaches `Completed`
+   * and the tenant's `loyalty` entitlement is enabled. (1 point per Rp 10,000, min 1 pt).
+   */
+  creditOrderLoyaltyPointsIfEligible(
+    state: TenantCommerceState,
+    order: CommerceOrderTrackingRecord
+  ): LoyaltyLedgerEntry | null {
+    if (!state.entitlements.loyalty) return null;
+    const customerKey = order.customerId || (order.customerPhone ? `phone:${order.customerPhone}` : null);
+    if (!customerKey) return null;
+    const reason = `order_completed:${order.orderNumber}`;
+    if (state.loyaltyLedger.some((l) => l.orderId === order.orderId && l.reason === reason)) {
+      return null; // strictly idempotent
+    }
+    const earned = Math.max(1, Math.floor((order.pricing.grandTotalIdr || 0) / 10000));
+    const prevBal = this.getCustomerLoyaltyBalance(state, customerKey);
+    const entry: LoyaltyLedgerEntry = {
+      id: `loy-${crypto.randomBytes(5).toString('hex')}`,
+      tenantId: order.tenantId,
+      customerId: customerKey,
+      orderId: order.orderId,
+      pointsDelta: earned,
+      balanceAfter: prevBal + earned,
+      reason,
+      createdAt: new Date().toISOString(),
+    };
+    state.loyaltyLedger.unshift(entry);
+    return entry;
   }
 
   async getCommerceEntitlements(tenantId: string): Promise<TenantCommerceEntitlements> {
