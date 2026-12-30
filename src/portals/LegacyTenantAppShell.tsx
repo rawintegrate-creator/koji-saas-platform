@@ -122,28 +122,69 @@ function LegacyKojiRouter({ forceBackOffice }: { forceBackOffice: boolean }) {
     brandName?: string;
     tagline?: string;
     primaryColor?: string;
+    tenantId?: string;
   }>({});
+  const [storefrontError, setStorefrontError] = useState<string | null>(null);
 
   useEffect(() => {
     if (forceBackOffice) return;
     let active = true;
-    fetch('/api/enterprise/storefront-config?tenantId=tenant-koji-space')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!active || !data?.config) return;
+    const params = new URLSearchParams(window.location.search);
+    const pathMatch = window.location.pathname.toLowerCase().match(/^\/s\/([a-z0-9-]+)/);
+    const explicitSlug = pathMatch?.[1] || params.get('slug') || '';
+    const explicitTenant = params.get('tenant') || params.get('tenantId') || '';
+
+    const resolveUrl = explicitSlug
+      ? `/api/public/resolve-tenant?slug=${encodeURIComponent(explicitSlug)}`
+      : explicitTenant
+        ? `/api/public/resolve-tenant?tenantId=${encodeURIComponent(explicitTenant)}`
+        : `/api/public/resolve-tenant?host=${encodeURIComponent(window.location.hostname)}`;
+
+    fetch(resolveUrl)
+      .then(async (res) => ({ ok: res.ok, status: res.status, data: await res.json().catch(() => null) }))
+      .then(({ ok, status, data }) => {
+        if (!active) return;
+        if (!ok || !data?.resolved) {
+          // Only show unresolved error when user explicitly navigated to /s/:slug or a non-localhost domain
+          const host = window.location.hostname.toLowerCase();
+          const isLocal = host === 'localhost' || host === '127.0.0.1';
+          if (explicitSlug || explicitTenant || !isLocal || status === 403) {
+            setStorefrontError(data?.error || 'Storefront could not be resolved for this domain or tenant slug.');
+          }
+          return;
+        }
+        setStorefrontError(null);
         setStorefrontBrand({
-          brandName: data.config.brandName,
-          tagline: data.config.tagline,
-          primaryColor: data.config.primaryColor,
+          tenantId: data.tenantId,
+          brandName: data.storefront?.brandName,
+          tagline: data.storefront?.tagline,
+          primaryColor: data.storefront?.primaryColor,
         });
       })
       .catch(() => {
-        // Fallback safely to siteConfig defaults
+        // Leave default shell error-free during offline preview
       });
     return () => {
       active = false;
     };
   }, [forceBackOffice]);
+
+  if (!forceBackOffice && storefrontError) {
+    return (
+      <div className="min-h-screen bg-[#F7F6F2] text-[#181B1D] flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white border border-[#E3E5E8] rounded-2xl p-8 text-center space-y-3 shadow-sm">
+          <h1 className="text-xl font-extrabold text-[#181B1D]">Storefront Unavailable</h1>
+          <p className="text-sm text-[#64676D]">{storefrontError}</p>
+          <a
+            href="/"
+            className="inline-flex items-center justify-center px-5 h-10 rounded-xl bg-[#E85B19] text-white text-xs font-bold hover:bg-[#CE480F]"
+          >
+            Back to USEKOJI
+          </a>
+        </div>
+      </div>
+    );
+  }
 
   if (forceBackOffice || route === 'back_office') {
     return (

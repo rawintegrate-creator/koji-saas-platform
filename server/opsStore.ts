@@ -2,15 +2,30 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { Express, Request, Response } from 'express';
-import { readAuthoritativeStore, writeAuthoritativeStore } from './db/pgDocumentStore';
+import {
+  readAuthoritativeStore,
+  readTenantAuthoritativeStore,
+  writeAuthoritativeStore,
+  writeTenantAuthoritativeStore,
+} from './db/pgDocumentStore';
+import { getActiveRequestTenantId } from './platform/tenantAsyncContext';
 import { broadcastLiveEvent } from './liveHub';
 import type { ResolvedStaffCaller } from './staffAuth';
 
 export async function readJsonSafe<T>(filePath: string, fallback: T): Promise<T> {
+  const activeTenantId = getActiveRequestTenantId();
+  if (activeTenantId) {
+    return readTenantAuthoritativeStore<T>(filePath, activeTenantId, fallback);
+  }
   return readAuthoritativeStore<T>(filePath, fallback);
 }
 
 export async function writeJsonAtomic(filePath: string, data: unknown): Promise<void> {
+  const activeTenantId = getActiveRequestTenantId();
+  if (activeTenantId) {
+    await writeTenantAuthoritativeStore(filePath, activeTenantId, data);
+    return;
+  }
   await writeAuthoritativeStore(filePath, data);
 }
 
@@ -163,8 +178,11 @@ function getStartOfDayMs(nowMs: number): number {
 export function createGroupOrderStore(rootDir: string) {
   const GROUP_ORDERS_FILE = path.resolve(rootDir, 'data', 'group-orders.json');
 
-  async function readAll(): Promise<Map<string, ServerGroupOrder>> {
-    const raw = await readJsonSafe<ServerGroupOrder[]>(GROUP_ORDERS_FILE, []);
+  async function readAllForTenant(tenantId?: string): Promise<Map<string, ServerGroupOrder>> {
+    const effectiveTenant = tenantId || getActiveRequestTenantId();
+    const raw = effectiveTenant
+      ? await readTenantAuthoritativeStore<ServerGroupOrder[]>(GROUP_ORDERS_FILE, effectiveTenant, [])
+      : await readJsonSafe<ServerGroupOrder[]>(GROUP_ORDERS_FILE, []);
     const map = new Map<string, ServerGroupOrder>();
     if (Array.isArray(raw)) {
       for (const entry of raw) {
@@ -176,14 +194,24 @@ export function createGroupOrderStore(rootDir: string) {
     return map;
   }
 
-  async function saveAll(map: Map<string, ServerGroupOrder>): Promise<void> {
+  async function saveAllForTenant(map: Map<string, ServerGroupOrder>, tenantId?: string): Promise<void> {
+    const effectiveTenant = tenantId || getActiveRequestTenantId();
     const list = Array.from(map.values())
       .sort((a, b) => b.createdAt - a.createdAt)
       .slice(0, 200);
-    await writeJsonAtomic(GROUP_ORDERS_FILE, list);
+    if (effectiveTenant) {
+      await writeTenantAuthoritativeStore(GROUP_ORDERS_FILE, effectiveTenant, list);
+    } else {
+      await writeJsonAtomic(GROUP_ORDERS_FILE, list);
+    }
   }
 
-  return { readAll, saveAll };
+  return {
+    readAllForTenant,
+    saveAllForTenant,
+    readAll: () => readAllForTenant(),
+    saveAll: (map: Map<string, ServerGroupOrder>) => saveAllForTenant(map),
+  };
 }
 
 export function registerOpsStoreRoutes(

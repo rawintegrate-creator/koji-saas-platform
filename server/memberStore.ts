@@ -9,6 +9,7 @@ import {
 } from './googleTokenVerifier';
 import { broadcastLiveEvent } from './liveHub';
 import { readJsonSafe, writeJsonAtomic, type ServerOrderRecord } from './opsStore';
+import { getActiveRequestTenantId } from './platform/tenantAsyncContext';
 import type { ResolvedStaffCaller } from './staffAuth';
 
 export type MemberTier = 'Seed' | 'Brew' | 'Roast' | 'Reserve';
@@ -73,6 +74,7 @@ export interface MemberTokenPayload {
   sub: string;
   uid: string;
   memberCode: string;
+  tenantId?: string;
   jti: string;
   iat: number;
   exp: number;
@@ -414,6 +416,7 @@ export function registerMemberStoreRoutes(
       sub: member.id,
       uid: verifiedUid,
       memberCode: member.memberCode,
+      tenantId: getActiveRequestTenantId() || 'tenant-koji-space',
       jti: crypto.randomBytes(16).toString('hex'),
       iat: now,
       exp: now + MEMBER_TOKEN_TTL_MS,

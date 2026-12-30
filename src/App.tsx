@@ -19,12 +19,11 @@ const OperationsHubPortal = lazy(() => import('./portals/OperationsHubPortal'));
 const KioskDisplayPortal = lazy(() => import('./portals/KioskDisplayPortal'));
 const LegacyTenantAppShell = lazy(() => import('./portals/LegacyTenantAppShell'));
 
-function isTenantStorefrontHost(): boolean {
+function isExplicitTenantStorefrontPath(pathname: string): boolean {
   if (typeof window === 'undefined') return false;
-  const host = window.location.hostname.toLowerCase();
-  if (host.includes('kojispace')) return true;
+  if (pathname.toLowerCase().startsWith('/s/')) return true;
   const params = new URLSearchParams(window.location.search);
-  return params.get('tenant_storefront') === '1';
+  return params.get('tenant_storefront') === '1' || params.has('slug');
 }
 
 type PortalRoute =
@@ -73,7 +72,7 @@ function resolvePortalRoute(pathname: string): PortalRoute {
   ) {
     return 'app';
   }
-  if (isTenantStorefrontHost()) return 'tenant_storefront';
+  if (isExplicitTenantStorefrontPath(p)) return 'tenant_storefront';
   return 'marketing';
 }
 

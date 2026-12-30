@@ -1,7 +1,11 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
-import { readAuthoritativeStore, writeAuthoritativeStore } from '../db/pgDocumentStore';
-import { readJsonSafe, type ServerOrderRecord } from '../opsStore';
+import {
+  readAuthoritativeStore,
+  readTenantAuthoritativeStore,
+  writeAuthoritativeStore,
+} from '../db/pgDocumentStore';
+import type { ServerOrderRecord } from '../opsStore';
 import { recordAuditEvent } from './auditLog';
 import type { PlatformStore } from './platformStore';
 
@@ -508,19 +512,22 @@ export class EnterpriseDomainsStore {
     const safeDays = Math.max(1, Math.min(365, Math.round(rangeDays || 30)));
     const cutoffMs = Date.now() - safeDays * 86_400_000;
 
-    const orders = await readJsonSafe<ServerOrderRecord[]>(
+    const orders = await readTenantAuthoritativeStore<ServerOrderRecord[]>(
       path.resolve(this.rootDir, 'data', 'ops-orders.json'),
+      tenantId,
       []
     );
-    const erp = await readJsonSafe<{ cashbookEntries?: Array<Record<string, unknown>> }>(
+    const erp = await readTenantAuthoritativeStore<{ cashbookEntries?: Array<Record<string, unknown>> }>(
       path.resolve(this.rootDir, 'data', 'erp-state.json'),
+      tenantId,
       {}
     );
-    const siteConfig = await readJsonSafe<{ catalog?: { products?: Array<Record<string, unknown>> } } | null>(
+    const siteConfig = await readTenantAuthoritativeStore<{ catalog?: { products?: Array<Record<string, unknown>> } } | null>(
       path.resolve(this.rootDir, 'data', 'site-config.json'),
+      tenantId,
       null
     );
-    const staffAccounts = await readJsonSafe<Array<{ active?: boolean; status?: string }>>(
+    const staffAccounts = await readAuthoritativeStore<Array<{ active?: boolean; status?: string; tenantId?: string; memberships?: Array<{ tenantId: string; status: string }> }>>(
       path.resolve(this.rootDir, 'data', 'staff-accounts.json'),
       []
     );
@@ -586,9 +593,13 @@ export class EnterpriseDomainsStore {
       (p) => p.available === false || (typeof p.stock === 'number' && p.stock <= 10)
     ).length;
 
-    const activeStaffCount = (Array.isArray(staffAccounts) ? staffAccounts : []).filter(
-      (a) => a.active && a.status === 'approved'
-    ).length;
+    const activeStaffCount = (Array.isArray(staffAccounts) ? staffAccounts : []).filter((a) => {
+      if (!a.active || a.status !== 'approved') return false;
+      if (Array.isArray(a.memberships) && a.memberships.length > 0) {
+        return a.memberships.some((m) => m.tenantId === tenantId && m.status === 'active');
+      }
+      return a.tenantId === tenantId;
+    }).length;
 
     return {
       tenantId,

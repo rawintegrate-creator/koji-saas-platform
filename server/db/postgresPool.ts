@@ -76,6 +76,10 @@ export async function withTenantTransaction<T>(
   tenantId: string,
   fn: (client: PoolClient) => Promise<T>
 ): Promise<T> {
+  const safeTenantId = (tenantId || '').trim();
+  if (!safeTenantId) {
+    throw new Error('Tenant ID is required for PostgreSQL tenant transaction.');
+  }
   const pgPool = getPgPool();
   if (!pgPool) {
     throw new Error('DATABASE_URL is not configured for PostgreSQL transactions.');
@@ -83,14 +87,17 @@ export async function withTenantTransaction<T>(
   const client = await pgPool.connect();
   try {
     await client.query('BEGIN');
-    await client.query("SELECT set_config('app.current_tenant_id', $1, true)", [tenantId]);
+    // Transaction-local setting (is_local = true) guarantees context is cleared on COMMIT/ROLLBACK
+    await client.query("SELECT set_config('app.current_tenant_id', $1, true)", [safeTenantId]);
     const result = await fn(client);
     await client.query('COMMIT');
     return result;
   } catch (err) {
-    await client.query('ROLLBACK');
+    await client.query('ROLLBACK').catch(() => undefined);
     throw err;
   } finally {
+    // Defense-in-depth: explicitly reset session GUC before returning pooled connection
+    await client.query('RESET app.current_tenant_id').catch(() => undefined);
     client.release();
   }
 }

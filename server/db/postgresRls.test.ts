@@ -103,12 +103,44 @@ async function run() {
       client.release();
     }
 
-    // 5. Verify withTenantTransaction helper + authoritative PG document store persistence
+    // 5. Test tenant-scoped `app_store_documents` FORCE RLS & pooled connection isolation
+    const c2 = await pool.connect();
+    try {
+      await c2.query('BEGIN');
+      await c2.query('SET LOCAL ROLE koji_rls_tester');
+      await c2.query("SELECT set_config('app.current_tenant_id', $1, true)", [tA]);
+      await c2.query(
+        `INSERT INTO app_store_documents (tenant_id, store_key, payload)
+         VALUES ($1, 'ops-orders', '[{"id":"ORD-RLS-A"}]'::jsonb)
+         ON CONFLICT (tenant_id, store_key) DO UPDATE SET payload = EXCLUDED.payload`,
+        [tA]
+      );
+      await c2.query("SELECT set_config('app.current_tenant_id', $1, true)", [tB]);
+      const docCross = await c2.query(
+        `SELECT payload FROM app_store_documents WHERE store_key = 'ops-orders'`
+      );
+      assert.equal(docCross.rows.length, 0, 'FORCE RLS must block cross-tenant app_store_documents SELECT');
+      await c2.query('COMMIT');
+    } finally {
+      await c2.query('RESET app.current_tenant_id').catch(() => undefined);
+      c2.release();
+    }
+
+    // 6. Verify withTenantTransaction helper clears session GUC across pooled reuse
+    const leaked = await pool.query(`SELECT NULLIF(current_setting('app.current_tenant_id', true), '') AS guc`);
+    assert.equal(leaked.rows[0].guc, null, 'Pooled connection must NOT leak app.current_tenant_id after transaction');
+
     const countA = await withTenantTransaction(tA, async (c) => {
       const r = await c.query(`SELECT COUNT(*)::int AS cnt FROM products WHERE tenant_id = $1`, [tA]);
       return r.rows[0].cnt;
     });
     assert.ok(countA >= 1, 'Tenant A product must persist in PostgreSQL');
+
+    // Verify migrations 001..006 enforced FORCE ROW LEVEL SECURITY on app_store_documents
+    const forceRls = await pool.query<{ relforcerowsecurity: boolean }>(
+      `SELECT relforcerowsecurity FROM pg_class WHERE relname = 'app_store_documents' LIMIT 1`
+    );
+    assert.equal(forceRls.rows[0]?.relforcerowsecurity, true, 'app_store_documents must have FORCE ROW LEVEL SECURITY enabled');
 
     await writeAuthoritativeStore('pg-rls-smoke.json', { ok: true, checkedAt: 12345 });
     const roundTrip = await readAuthoritativeStore<{ ok: boolean; checkedAt: number }>('pg-rls-smoke.json', {
@@ -118,7 +150,7 @@ async function run() {
     assert.equal(roundTrip.ok, true);
     assert.equal(roundTrip.checkedAt, 12345);
 
-    console.log('ALL_POSTGRESQL_MIGRATIONS_AND_RLS_ISOLATION_TESTS_PASSED (5/5)');
+    console.log('ALL_POSTGRESQL_MIGRATIONS_FORCE_RLS_AND_POOL_ISOLATION_TESTS_PASSED (6/6)');
   } finally {
     await pool.end();
   }

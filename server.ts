@@ -26,12 +26,16 @@ import { registerBackofficeStoreRoutes } from './server/backofficeStore';
 import { registerErpStoreRoutes } from './server/erpStore';
 import { registerChatStoreRoutes } from './server/chatStore';
 import { registerKnowledgeStoreRoutes } from './server/knowledgeStore';
-import { registerMemberStoreRoutes } from './server/memberStore';
+import { registerMemberStoreRoutes, resolveMemberTokenFromRequest } from './server/memberStore';
 import { createNotificationStore } from './server/notificationsStore';
 import { createStaffAuthModule } from './server/staffAuth';
 import { registerPlatformRoutes } from './server/platform/platformRoutes';
 import { registerEcosystemRoutes } from './server/platform/ecosystemRoutes';
 import { registerEnterpriseDomainRoutes } from './server/platform/enterpriseDomainsRoutes';
+import { createTenantIsolationMiddleware, getActiveRequestTenantId } from './server/platform/tenantAsyncContext';
+import { resolvePublicTenantContext } from './server/platform/tenantResolver';
+import { AuthorizationError } from './server/platform/tenantContext';
+import { deleteTenantAuthoritativeStore } from './server/db/pgDocumentStore';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -49,7 +53,17 @@ function getMapsApiKey(): string {
 }
 
 const groupOrderStore = createGroupOrderStore(__dirname);
-let groupOrders = new Map<string, ServerGroupOrder>();
+const groupOrdersByTenant = new Map<string, Map<string, ServerGroupOrder>>();
+
+async function getTenantGroupOrders(tenantId: string): Promise<Map<string, ServerGroupOrder>> {
+  const key = tenantId.trim().toLowerCase();
+  let map = groupOrdersByTenant.get(key);
+  if (!map) {
+    map = await groupOrderStore.readAllForTenant(key);
+    groupOrdersByTenant.set(key, map);
+  }
+  return map;
+}
 
 async function readSiteConfig(): Promise<Record<string, unknown> | null> {
   const parsed = await readJsonSafe<Record<string, unknown> | null>(SITE_CONFIG_FILE, null);
@@ -60,14 +74,14 @@ async function writeSiteConfig(config: Record<string, unknown>): Promise<void> {
   await writeJsonAtomic(SITE_CONFIG_FILE, config);
 }
 
-function generateGroupCode(): string {
+function generateGroupCode(map: Map<string, ServerGroupOrder>): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let suffix = '';
   for (let i = 0; i < 4; i++) {
     suffix += chars[Math.floor(Math.random() * chars.length)];
   }
   const code = `KJ-${suffix}`;
-  return groupOrders.has(code) ? generateGroupCode() : code;
+  return map.has(code) ? generateGroupCode(map) : code;
 }
 
 async function removeBorderBackgroundRgba(
@@ -170,7 +184,6 @@ async function startServer() {
   await fs.mkdir(path.join(UPLOADS_DIR, 'wifi'), { recursive: true });
   await fs.mkdir(path.join(UPLOADS_DIR, 'qris'), { recursive: true });
   await fs.mkdir(path.join(UPLOADS_DIR, 'attendance'), { recursive: true });
-  groupOrders = await groupOrderStore.readAll();
 
   app.use(express.json({ limit: '16mb' }));
   app.use('/uploads', express.static(UPLOADS_DIR));
@@ -194,7 +207,7 @@ async function startServer() {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Access-Control-Allow-Credentials', 'true');
       res.setHeader('Vary', 'Origin');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-Order-Number, X-Sender-Uid');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-Order-Number, X-Sender-Uid, X-Koji-Tenant-Id, X-Koji-Tenant-Slug');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
       if (req.method === 'OPTIONS') {
         res.status(204).end();
@@ -217,7 +230,6 @@ async function startServer() {
 
   const staffAuth = createStaffAuthModule(__dirname);
   staffAuth.registerRoutes(app);
-  registerLiveStreamRoute(app, staffAuth.resolveAuthenticatedCaller);
   const platformStore = registerPlatformRoutes(
     app,
     __dirname,
@@ -225,7 +237,7 @@ async function startServer() {
     staffAuth.verifyCsrfForCookieMutation,
     staffAuth.provisionTenantUser
   );
-  registerEcosystemRoutes(
+  const ecosystemStore = registerEcosystemRoutes(
     app,
     __dirname,
     platformStore,
@@ -238,6 +250,51 @@ async function startServer() {
     platformStore,
     staffAuth.resolveAuthenticatedCaller,
     staffAuth.verifyCsrfForCookieMutation
+  );
+  registerLiveStreamRoute(app, staffAuth.resolveAuthenticatedCaller, async (tenantOrSlug) => {
+    const clean = tenantOrSlug.trim().toLowerCase();
+    const list = await platformStore.listTenants();
+    const found = list.find((t) => t.id === clean || t.slug.toLowerCase() === clean);
+    return found ? { id: found.id, status: found.status } : null;
+  });
+
+  // Authoritative public storefront host / slug resolver (NO substring matching, NO silent fallback)
+  app.get('/api/public/resolve-tenant', async (req, res) => {
+    try {
+      const ctx = await resolvePublicTenantContext(req, platformStore, ecosystemStore);
+      const storefront = await ecosystemStore.getStorefrontConfig(ctx.tenantId);
+      res.json({
+        resolved: true,
+        tenantId: ctx.tenantId,
+        tenantSlug: ctx.tenantSlug,
+        status: ctx.tenantStatus,
+        source: ctx.resolutionSource,
+        storefront: {
+          brandName: storefront.brandName,
+          tagline: storefront.tagline,
+          primaryColor: storefront.primaryColor,
+          domain: storefront.domain,
+          kioskEnabled: storefront.kioskEnabled,
+          customerDisplayEnabled: storefront.customerDisplayEnabled,
+        },
+      });
+    } catch (err) {
+      if (err instanceof AuthorizationError) {
+        res.status(err.statusCode).json({ resolved: false, error: err.message, code: err.code });
+        return;
+      }
+      res.status(500).json({ resolved: false, error: 'Failed to resolve tenant.' });
+    }
+  });
+
+  // Bind authoritative AsyncLocalStorage TenantContext for ALL operational/legacy API routes
+  app.use(
+    createTenantIsolationMiddleware({
+      platformStore,
+      ecosystemStore,
+      resolveStaffCaller: staffAuth.resolveAuthenticatedCaller,
+      resolveMemberTenantId: (req) => resolveMemberTokenFromRequest(req)?.tenantId || null,
+    })
   );
   const notificationStore = createNotificationStore(
     __dirname,
@@ -539,7 +596,12 @@ async function startServer() {
       return;
     }
     try {
-      await fs.unlink(SITE_CONFIG_FILE).catch(() => undefined);
+      const activeTenantId = getActiveRequestTenantId();
+      if (activeTenantId) {
+        await deleteTenantAuthoritativeStore(SITE_CONFIG_FILE, activeTenantId);
+      } else {
+        await fs.unlink(SITE_CONFIG_FILE).catch(() => undefined);
+      }
       broadcastLiveEvent('site-config:updated', { reason: 'admin_reset', by: caller.email });
       res.json({ ok: true });
     } catch {
@@ -547,13 +609,19 @@ async function startServer() {
     }
   });
 
-  // Group Order collaboration endpoints (persistent JSON store + SSE live broadcast)
+  // Group Order collaboration endpoints (tenant-isolated store + SSE live broadcast)
   app.post('/api/group-orders', async (req, res) => {
-    const groupName = String(req.body?.groupName || '').trim().slice(0, 60) || 'Kerja Kelompok Koji';
-    const hostName = String(req.body?.hostName || '').trim().slice(0, 40) || 'Teman Koji';
-    const fulfillmentLabel = String(req.body?.fulfillmentLabel || '').trim().slice(0, 80) || 'Dine In · Griya Shanta';
+    const activeTenantId = getActiveRequestTenantId();
+    if (!activeTenantId) {
+      res.status(400).json({ error: 'Verified tenant context is required for group orders.' });
+      return;
+    }
+    const groupOrders = await getTenantGroupOrders(activeTenantId);
+    const groupName = String(req.body?.groupName || '').trim().slice(0, 60) || 'Group Order';
+    const hostName = String(req.body?.hostName || '').trim().slice(0, 40) || 'Host';
+    const fulfillmentLabel = String(req.body?.fulfillmentLabel || '').trim().slice(0, 80) || 'Dine In';
 
-    const code = generateGroupCode();
+    const code = generateGroupCode(groupOrders);
     const session: ServerGroupOrder = {
       code,
       groupName,
@@ -564,12 +632,18 @@ async function startServer() {
       items: [],
     };
     groupOrders.set(code, session);
-    await groupOrderStore.saveAll(groupOrders);
-    broadcastLiveEvent('group-orders:updated', { code, action: 'created' });
+    await groupOrderStore.saveAllForTenant(groupOrders, activeTenantId);
+    broadcastLiveEvent('group-orders:updated', { code, action: 'created' }, { tenantId: activeTenantId });
     res.status(201).json({ session });
   });
 
-  app.get('/api/group-orders/:code', (req, res) => {
+  app.get('/api/group-orders/:code', async (req, res) => {
+    const activeTenantId = getActiveRequestTenantId();
+    if (!activeTenantId) {
+      res.status(400).json({ error: 'Verified tenant context is required.' });
+      return;
+    }
+    const groupOrders = await getTenantGroupOrders(activeTenantId);
     const code = String(req.params.code || '').trim().toUpperCase();
     const session = groupOrders.get(code);
     if (!session) {
@@ -580,6 +654,12 @@ async function startServer() {
   });
 
   app.post('/api/group-orders/:code/items', async (req, res) => {
+    const activeTenantId = getActiveRequestTenantId();
+    if (!activeTenantId) {
+      res.status(400).json({ error: 'Verified tenant context is required.' });
+      return;
+    }
+    const groupOrders = await getTenantGroupOrders(activeTenantId);
     const code = String(req.params.code || '').trim().toUpperCase();
     const session = groupOrders.get(code);
     if (!session) {
@@ -630,12 +710,18 @@ async function startServer() {
       });
     }
 
-    await groupOrderStore.saveAll(groupOrders);
-    broadcastLiveEvent('group-orders:updated', { code, action: 'item_added' });
+    await groupOrderStore.saveAllForTenant(groupOrders, activeTenantId);
+    broadcastLiveEvent('group-orders:updated', { code, action: 'item_added' }, { tenantId: activeTenantId });
     res.json({ session });
   });
 
   app.patch('/api/group-orders/:code/items/:itemId', async (req, res) => {
+    const activeTenantId = getActiveRequestTenantId();
+    if (!activeTenantId) {
+      res.status(400).json({ error: 'Verified tenant context is required.' });
+      return;
+    }
+    const groupOrders = await getTenantGroupOrders(activeTenantId);
     const code = String(req.params.code || '').trim().toUpperCase();
     const itemId = String(req.params.itemId || '');
     const session = groupOrders.get(code);
@@ -647,12 +733,18 @@ async function startServer() {
     session.items = session.items
       .map((item) => (item.id === itemId ? { ...item, quantity: item.quantity + delta } : item))
       .filter((item) => item.quantity > 0);
-    await groupOrderStore.saveAll(groupOrders);
-    broadcastLiveEvent('group-orders:updated', { code, action: 'item_updated' });
+    await groupOrderStore.saveAllForTenant(groupOrders, activeTenantId);
+    broadcastLiveEvent('group-orders:updated', { code, action: 'item_updated' }, { tenantId: activeTenantId });
     res.json({ session });
   });
 
   app.delete('/api/group-orders/:code/items/:itemId', async (req, res) => {
+    const activeTenantId = getActiveRequestTenantId();
+    if (!activeTenantId) {
+      res.status(400).json({ error: 'Verified tenant context is required.' });
+      return;
+    }
+    const groupOrders = await getTenantGroupOrders(activeTenantId);
     const code = String(req.params.code || '').trim().toUpperCase();
     const itemId = String(req.params.itemId || '');
     const session = groupOrders.get(code);
@@ -661,12 +753,18 @@ async function startServer() {
       return;
     }
     session.items = session.items.filter((item) => item.id !== itemId);
-    await groupOrderStore.saveAll(groupOrders);
-    broadcastLiveEvent('group-orders:updated', { code, action: 'item_deleted' });
+    await groupOrderStore.saveAllForTenant(groupOrders, activeTenantId);
+    broadcastLiveEvent('group-orders:updated', { code, action: 'item_deleted' }, { tenantId: activeTenantId });
     res.json({ session });
   });
 
   app.post('/api/group-orders/:code/checkout', async (req, res) => {
+    const activeTenantId = getActiveRequestTenantId();
+    if (!activeTenantId) {
+      res.status(400).json({ error: 'Verified tenant context is required.' });
+      return;
+    }
+    const groupOrders = await getTenantGroupOrders(activeTenantId);
     const code = String(req.params.code || '').trim().toUpperCase();
     const session = groupOrders.get(code);
     if (!session) {
@@ -687,8 +785,8 @@ async function startServer() {
     }
     session.status = 'CheckedOut';
     session.orderId = requestedOrderId;
-    await groupOrderStore.saveAll(groupOrders);
-    broadcastLiveEvent('group-orders:updated', { code, action: 'checked_out' });
+    await groupOrderStore.saveAllForTenant(groupOrders, activeTenantId);
+    broadcastLiveEvent('group-orders:updated', { code, action: 'checked_out' }, { tenantId: activeTenantId });
     res.json({ session });
   });
 

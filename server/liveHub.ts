@@ -1,4 +1,5 @@
 import type { Express, Request, Response } from 'express';
+import { getActiveRequestTenantId } from './platform/tenantAsyncContext';
 import type { ResolvedStaffCaller } from './staffAuth';
 
 export type LiveEventName =
@@ -114,7 +115,13 @@ export function broadcastLiveEvent(
 ): void {
   if (clients.size === 0) return;
   const isPublicSafe = PUBLIC_SAFE_EVENTS.has(event);
-  const serialized = JSON.stringify({ ...payload, ts: Date.now() });
+  // Automatically attach authoritative AsyncLocalStorage tenantId if caller omitted explicit scope
+  const effectiveScopeTenantId = scope?.tenantId || getActiveRequestTenantId() || undefined;
+  const serialized = JSON.stringify({
+    ...payload,
+    ...(effectiveScopeTenantId ? { tenantId: effectiveScopeTenantId } : {}),
+    ts: Date.now(),
+  });
   const frame = `event: ${event}\ndata: ${serialized}\n\n`;
 
   for (const [id, client] of clients.entries()) {
@@ -122,17 +129,17 @@ export function broadcastLiveEvent(
     if (!isPublicSafe && !client.authenticated) continue;
 
     // Tenant isolation boundary
-    if (scope?.tenantId) {
+    if (effectiveScopeTenantId) {
       if (client.authenticated) {
         if (
           !client.isPlatformOperator &&
-          !client.allowedTenantIds.has(scope.tenantId)
+          !client.allowedTenantIds.has(effectiveScopeTenantId)
         ) {
           continue;
         }
-        if (client.tenantId !== scope.tenantId) continue;
+        if (client.tenantId !== effectiveScopeTenantId) continue;
       } else {
-        if (client.tenantId !== scope.tenantId) continue;
+        if (client.tenantId !== effectiveScopeTenantId) continue;
       }
     }
 
@@ -150,12 +157,11 @@ export function broadcastLiveEvent(
 
 export function registerLiveStreamRoute(
   app: Express,
-  resolveAuthenticatedCaller?: (req: Request) => Promise<ResolvedStaffCaller | null>
+  resolveAuthenticatedCaller?: (req: Request) => Promise<ResolvedStaffCaller | null>,
+  resolveValidTenant?: (tenantOrSlug: string) => Promise<{ id: string; status: string } | null>
 ): void {
   app.get('/api/live/events', async (req: Request, res: Response) => {
-    const requestedTenantId = String(
-      req.query.tenantId || process.env.KOJI_DEFAULT_TENANT_ID || 'tenant-koji-space'
-    ).trim();
+    const requestedTenantId = String(req.query.tenantId || req.query.slug || '').trim();
     const branchIdRaw = req.query.branchId ? String(req.query.branchId).trim() : '';
     const requestedChannel = String(req.query.channel || '').trim().toLowerCase();
 
@@ -174,24 +180,48 @@ export function registerLiveStreamRoute(
         for (const m of caller.memberships) {
           if (m.status === 'active') allowedTenantIds.add(m.tenantId);
         }
-      } else {
-        allowedTenantIds.add((caller.tenantId || 'tenant-koji-space').trim());
+      } else if (caller.tenantId) {
+        allowedTenantIds.add(caller.tenantId.trim());
+      }
+    }
+
+    // Fail closed if an unauthenticated client subscribes without an explicit verified tenantId
+    if (!caller && !requestedTenantId) {
+      res.status(400).json({ error: 'Explicit verified tenantId is required for public SSE subscription.' });
+      return;
+    }
+
+    // Validate tenant existence when resolver is wired
+    if (requestedTenantId && resolveValidTenant) {
+      const tenantRec = await resolveValidTenant(requestedTenantId).catch(() => null);
+      if (!tenantRec) {
+        res.status(404).json({ error: 'Unknown or unverified tenant for SSE stream.' });
+        return;
+      }
+      if (!isPlatformOperator && (tenantRec.status === 'suspended' || tenantRec.status === 'cancelled')) {
+        res.status(403).json({ error: 'Tenant workspace is unavailable.' });
+        return;
       }
     }
 
     // If an authenticated non-platform user requests a tenant they do not belong to, deny immediately
-    if (caller && !isPlatformOperator && !allowedTenantIds.has(requestedTenantId)) {
+    if (caller && requestedTenantId && !isPlatformOperator && !allowedTenantIds.has(requestedTenantId)) {
       res.status(403).json({ error: 'Cross-tenant realtime stream subscription denied.' });
       return;
     }
 
     const effectiveTenantId = caller
       ? isPlatformOperator
-        ? requestedTenantId
-        : allowedTenantIds.has(requestedTenantId)
+        ? requestedTenantId || Array.from(allowedTenantIds)[0] || 'tenant-koji-space'
+        : requestedTenantId && allowedTenantIds.has(requestedTenantId)
           ? requestedTenantId
-          : Array.from(allowedTenantIds)[0] || 'tenant-koji-space'
+          : Array.from(allowedTenantIds)[0] || ''
       : requestedTenantId;
+
+    if (!effectiveTenantId) {
+      res.status(403).json({ error: 'No active tenant membership for SSE subscription.' });
+      return;
+    }
 
     const channel: LiveClient['channel'] = caller
       ? 'staff'
