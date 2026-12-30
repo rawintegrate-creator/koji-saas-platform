@@ -1,12 +1,15 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Building2,
+  ChevronLeft,
+  ChevronRight,
   FlaskConical,
   LayoutDashboard,
   Layers,
   LogOut,
   Menu,
+  Search,
   ShieldCheck,
   Smartphone,
   Workflow,
@@ -38,8 +41,10 @@ interface KojiWorkspaceShellProps {
 }
 
 /**
- * Unified KOJI Operational Workspace Shell (Sidebar + Sticky Glass Header + Floating Mobile Bottom Navbar + Drawer).
- * Eliminates flat top-bar-only layouts across /builders, /enterprise, and /rnd.
+ * KOJI Back Office V3.0 Unified Application Shell:
+ * - Collapsible Left Sidebar (248px expanded / 76px collapsed icon rail)
+ * - Selective Glass Sticky Topbar with Tenant Context, Breadcrumbs & Cmd/Ctrl+K Command Palette
+ * - Mobile Slide-Over Drawer & Floating Mobile Bottom Navbar (<600px)
  */
 export function KojiWorkspaceShell({
   activePortal,
@@ -55,70 +60,70 @@ export function KojiWorkspaceShell({
 }: KojiWorkspaceShellProps) {
   const { isDark } = useMarketingTheme();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [cmdQuery, setCmdQuery] = useState('');
 
-  const navItems: WorkspaceNavItem[] = [
-    {
-      id: 'app',
-      label: 'Core Back Office',
-      path: '/app',
-      icon: <LayoutDashboard className="w-4 h-4" />,
-    },
-    {
-      id: 'builders',
-      label: 'Dynamic Builders',
-      path: '/builders',
-      icon: <Workflow className="w-4 h-4" />,
-    },
-    {
-      id: 'enterprise',
-      label: 'Enterprise Ops & Storefront',
-      path: '/enterprise',
-      icon: <Building2 className="w-4 h-4" />,
-    },
-    ...(canAccessRnd
-      ? [
-          {
-            id: 'rnd',
-            label: 'KOJI R&D Studio',
-            path: '/rnd',
-            icon: <FlaskConical className="w-4 h-4" />,
-          },
-        ]
-      : []),
-    {
-      id: 'staff',
-      label: 'Staff Mobile Hub',
-      path: '/staff',
-      icon: <Smartphone className="w-4 h-4" />,
-    },
-    ...(canAccessPlatform
-      ? [
-          {
-            id: 'platform',
-            label: 'Platform Superadmin',
-            path: '/platform',
-            icon: <ShieldCheck className="w-4 h-4" />,
-            badge: 'HQ',
-          },
-        ]
-      : []),
-  ];
+  const navItems: WorkspaceNavItem[] = useMemo(
+    () => [
+      { id: 'app', label: 'Core Back Office', path: '/app', icon: <LayoutDashboard className="w-4 h-4 shrink-0" /> },
+      { id: 'builders', label: 'Dynamic Builders', path: '/builders', icon: <Workflow className="w-4 h-4 shrink-0" /> },
+      { id: 'enterprise', label: 'Enterprise Ops & Storefront', path: '/enterprise', icon: <Building2 className="w-4 h-4 shrink-0" /> },
+      ...(canAccessRnd
+        ? [{ id: 'rnd', label: 'KOJI R&D Studio', path: '/rnd', icon: <FlaskConical className="w-4 h-4 shrink-0" /> }]
+        : []),
+      { id: 'staff', label: 'Staff Mobile Hub', path: '/staff', icon: <Smartphone className="w-4 h-4 shrink-0" /> },
+      ...(canAccessPlatform
+        ? [{ id: 'platform', label: 'Platform Superadmin', path: '/platform', icon: <ShieldCheck className="w-4 h-4 shrink-0" />, badge: 'HQ' }]
+        : []),
+    ],
+    [canAccessPlatform, canAccessRnd]
+  );
+
+  // Global Cmd/Ctrl+K Command Palette shortcut
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+      } else if (e.key === 'Escape') {
+        setCmdOpen(false);
+        setDrawerOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const filteredCmdItems = useMemo(() => {
+    const q = cmdQuery.trim().toLowerCase();
+    if (!q) return navItems;
+    return navItems.filter((n) => n.label.toLowerCase().includes(q) || n.path.toLowerCase().includes(q));
+  }, [navItems, cmdQuery]);
 
   const handleGo = (path: string) => {
     setDrawerOpen(false);
+    setCmdOpen(false);
+    setCmdQuery('');
     navigatePortal(path);
   };
 
-  const sidebarContent = (
+  const sidebarContent = (isCompact: boolean) => (
     <div className="flex flex-col justify-between h-full">
       <div className="space-y-6">
         <div className="px-2 pt-1 flex items-center justify-between gap-2">
-          <div className="space-y-1">
-            <KojiSaasWordmark dark heightPx={20} />
-            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#F2763A] truncate max-w-[180px]">
-              {tenantName}
-            </p>
-          </div>
+          {!isCompact ? (
+            <div className="space-y-1 min-w-0">
+              <KojiSaasWordmark dark heightPx={20} />
+              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#F2763A] truncate">
+                {tenantName}
+              </p>
+            </div>
+          ) : (
+            <span className="w-9 h-9 rounded-xl bg-[#E85B19] text-white font-extrabold text-sm flex items-center justify-center mx-auto">
+              K
+            </span>
+          )}
           <button
             type="button"
             onClick={() => setDrawerOpen(false)}
@@ -130,27 +135,30 @@ export function KojiWorkspaceShell({
         </div>
 
         <nav aria-label="KOJI Workspace Sidebar" className="space-y-1">
-          <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-white/40">
-            Workspaces
-          </p>
+          {!isCompact && (
+            <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-white/40">
+              Workspaces
+            </p>
+          )}
           {navItems.map((item) => {
             const active = item.id === activePortal;
             return (
               <button
                 key={item.id}
                 type="button"
+                title={item.label}
                 onClick={() => handleGo(item.path)}
-                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                className={`w-full flex items-center ${isCompact ? 'justify-center px-2' : 'justify-between px-3'} py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                   active
                     ? 'bg-[#E85B19] text-white shadow-sm shadow-[#E85B19]/30'
                     : 'text-white/75 hover:bg-white/10 hover:text-white'
                 }`}
               >
-                <span className="flex items-center gap-2.5 truncate">
+                <span className={`flex items-center ${isCompact ? '' : 'gap-2.5'} truncate`}>
                   {item.icon}
-                  <span className="truncate">{item.label}</span>
+                  {!isCompact && <span className="truncate">{item.label}</span>}
                 </span>
-                {item.badge && (
+                {!isCompact && item.badge && (
                   <span className="px-1.5 py-0.5 rounded-md bg-white/15 text-[10px] font-bold">
                     {item.badge}
                   </span>
@@ -162,36 +170,52 @@ export function KojiWorkspaceShell({
       </div>
 
       <div className="pt-5 border-t border-white/10 space-y-1.5 text-xs">
-        {actorEmail && (
-          <p className="px-3 pb-2 text-[11px] text-white/50 truncate" title={actorEmail}>
+        <button
+          type="button"
+          onClick={() => setCollapsed((v) => !v)}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          data-testid="sidebar-collapse-toggle"
+          className={`hidden lg:flex w-full items-center ${isCompact ? 'justify-center px-2' : 'gap-2 px-3'} py-2 rounded-xl text-white/60 hover:bg-white/10 hover:text-white cursor-pointer`}
+        >
+          {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+          {!isCompact && <span>Collapse Rail</span>}
+        </button>
+        {!isCompact && actorEmail && (
+          <p className="px-3 pb-1 text-[11px] text-white/50 truncate" title={actorEmail}>
             {actorEmail}
           </p>
         )}
         <button
           type="button"
+          title="Switch Portal"
           onClick={() => handleGo('/auth')}
-          className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-white/75 hover:bg-white/10 hover:text-white cursor-pointer"
+          className={`w-full flex items-center ${isCompact ? 'justify-center px-2' : 'gap-2 px-3'} py-2 rounded-xl text-white/75 hover:bg-white/10 hover:text-white cursor-pointer`}
         >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Switch Portal</span>
+          <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+          {!isCompact && <span>Switch Portal</span>}
         </button>
         <button
           type="button"
+          title="Sign Out"
           onClick={signOut}
-          className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-white/75 hover:bg-red-500/20 hover:text-red-200 cursor-pointer"
+          className={`w-full flex items-center ${isCompact ? 'justify-center px-2' : 'gap-2 px-3'} py-2 rounded-xl text-white/75 hover:bg-red-500/20 hover:text-red-200 cursor-pointer`}
         >
-          <LogOut className="w-3.5 h-3.5" />
-          <span>Sign Out</span>
+          <LogOut className="w-3.5 h-3.5 shrink-0" />
+          {!isCompact && <span>Sign Out</span>}
         </button>
       </div>
     </div>
   );
 
   return (
-    <div className="koji-portal-shell min-h-screen bg-[#F7F6F2] text-[#181B1D] flex flex-col lg:flex-row font-sans">
-      {/* Persistent Desktop Left Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 shrink-0 bg-[#181B1D] text-white flex-col p-4 sticky top-0 h-screen overflow-y-auto">
-        {sidebarContent}
+    <div className="koji-portal-shell min-h-screen bg-[var(--koji-v3-canvas)] text-[var(--koji-v3-text)] flex flex-col lg:flex-row font-sans">
+      {/* Persistent Collapsible Desktop Left Sidebar (248px / 76px) */}
+      <aside
+        className={`hidden lg:flex shrink-0 bg-[#181B1D] text-white flex-col p-4 sticky top-0 h-screen overflow-y-auto transition-all duration-200 ${
+          collapsed ? 'w-[76px]' : 'w-[248px]'
+        }`}
+      >
+        {sidebarContent(collapsed)}
       </aside>
 
       {/* Mobile Slide-Over Sidebar Drawer */}
@@ -201,16 +225,16 @@ export function KojiWorkspaceShell({
             className="fixed inset-0 bg-black/50 backdrop-blur-xs"
             onClick={() => setDrawerOpen(false)}
           />
-          <aside className="relative z-10 w-72 max-w-[85vw] bg-[#181B1D] text-white h-full p-4 shadow-2xl overflow-y-auto">
-            {sidebarContent}
+          <aside className="relative z-10 w-[264px] max-w-[85vw] bg-[#181B1D] text-white h-full p-4 shadow-2xl overflow-y-auto">
+            {sidebarContent(false)}
           </aside>
         </div>
       )}
 
       {/* Main Content Column */}
       <div className="flex-1 min-w-0 flex flex-col pb-20 lg:pb-0">
-        {/* Clean Sticky Glass Header */}
-        <header className="sticky top-0 z-20 px-4 sm:px-6 py-3 bg-white/88 backdrop-blur-md border-b border-[#DFE3DB] flex items-center justify-between gap-3">
+        {/* Selective Glass Sticky Topbar */}
+        <header className="koji-glass-topbar sticky top-0 z-20 px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -232,6 +256,18 @@ export function KojiWorkspaceShell({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setCmdOpen(true)}
+              data-testid="cmd-palette-trigger"
+              className="hidden md:inline-flex items-center gap-2 px-3 h-9 rounded-xl border border-[#DFE3DB] bg-white/80 text-xs text-[#64676D] hover:border-[#E85B19] cursor-pointer"
+            >
+              <Search className="w-3.5 h-3.5" />
+              <span>Search...</span>
+              <kbd className="px-1.5 py-0.5 rounded bg-[#ECEDE9] text-[10px] font-mono font-bold text-[#25292B]">
+                ⌘K
+              </kbd>
+            </button>
             <div className="hidden sm:flex lg:hidden items-center mr-1">
               <KojiSaasWordmark dark={isDark} heightPx={18} />
             </div>
@@ -252,7 +288,44 @@ export function KojiWorkspaceShell({
         </main>
       </div>
 
-      {/* Floating Glass Mobile Bottom Navbar (koji-space native feel) */}
+      {/* Cmd/Ctrl+K Authorized Command Palette */}
+      {cmdOpen && (
+        <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-start justify-center pt-20 p-4">
+          <div className="koji-glass-overlay w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden">
+            <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[var(--koji-v3-border)]">
+              <Search className="w-4 h-4 text-[#E85B19]" />
+              <input
+                autoFocus
+                value={cmdQuery}
+                onChange={(e) => setCmdQuery(e.target.value)}
+                placeholder="Jump to an authorized workspace..."
+                className="flex-1 bg-transparent text-sm outline-none"
+              />
+              <button type="button" onClick={() => setCmdOpen(false)} className="text-xs font-bold text-[#858D90] cursor-pointer">
+                ESC
+              </button>
+            </div>
+            <div className="p-2 max-h-72 overflow-y-auto space-y-1">
+              {filteredCmdItems.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleGo(item.path)}
+                  className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold hover:bg-[#FFF1E8] hover:text-[#CE480F] transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5">{item.icon}<span>{item.label}</span></span>
+                  <span className="font-mono text-[10px] opacity-60">{item.path}</span>
+                </button>
+              ))}
+              {filteredCmdItems.length === 0 && (
+                <p className="text-xs text-[#64676D] text-center py-6">No matching authorized destination.</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Floating Glass Mobile Bottom Navbar (<600px) */}
       <div className="lg:hidden fixed bottom-0 left-0 right-0 z-30 px-3 pb-3 pt-1 pointer-events-none">
         <nav
           aria-label="Mobile Workspace Navigation"
@@ -278,12 +351,8 @@ export function KojiWorkspaceShell({
                   }`}
                 >
                   <Icon className="w-[18px] h-[18px]" />
-                  <span className="text-[10px] font-semibold leading-tight whitespace-nowrap">
-                    {item.label}
-                  </span>
-                  {active && (
-                    <span className="absolute bottom-0.5 w-6 h-[3px] rounded-full bg-[#E85B19]" />
-                  )}
+                  <span className="text-[10px] font-semibold leading-tight whitespace-nowrap">{item.label}</span>
+                  {active && <span className="absolute bottom-0.5 w-6 h-[3px] rounded-full bg-[#E85B19]" />}
                 </button>
               );
             })}

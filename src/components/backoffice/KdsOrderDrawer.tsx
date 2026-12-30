@@ -533,7 +533,7 @@ export const KdsOrderDrawer: React.FC<KdsOrderDrawerProps> = ({
                         onClick={() =>
                           printThermalReceipt(order, storeConfig, loadThermalPaperWidth(), staffName)
                         }
-                        className="min-h-[44px] px-3 rounded-xl border border-neutral-300 dark:border-white/15 bg-white dark:bg-[#1A2E23] text-[#181B1D] dark:text-[#F7F6F2] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="min-h-[44px] px-3 rounded-xl border border-[#DFE3DB] bg-[#181B1D] text-white hover:bg-[#E85B19] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                       >
                         <Printer className="w-4 h-4" />
                         Cetak Struk

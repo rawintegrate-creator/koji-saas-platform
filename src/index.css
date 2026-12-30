@@ -2,6 +2,7 @@
 @import "./styles/command-center.css";
 @import "./styles/backoffice-clean.css";
 @import "./styles/portal-theme.css";
+@import "./styles/koji-v3-tokens.css";
 
 :root {
   --koji-orange-50: #FFF1E8;

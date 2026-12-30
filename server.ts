@@ -32,6 +32,7 @@ import { createStaffAuthModule } from './server/staffAuth';
 import { registerPlatformRoutes } from './server/platform/platformRoutes';
 import { registerEcosystemRoutes } from './server/platform/ecosystemRoutes';
 import { registerEnterpriseDomainRoutes } from './server/platform/enterpriseDomainsRoutes';
+import { registerBackofficeV3Routes } from './server/platform/backofficeV3Routes';
 import { registerCommerceRoutes } from './server/commerce/commerceRoutes';
 import { createTenantIsolationMiddleware, getActiveRequestTenantId } from './server/platform/tenantAsyncContext';
 import { resolveHostRoute, resolvePublicTenantContext } from './server/platform/tenantResolver';
@@ -192,6 +193,7 @@ async function startServer() {
 
   // Production-grade sliding-window rate limits on public & auth mutation endpoints
   app.use('/api/staff-auth/login', createRateLimiter({ bucket: 'auth-login', windowMs: 60_000, maxRequests: 40 }));
+  app.post('/api/staff-auth/claim-owner', createRateLimiter({ bucket: 'owner-claim', windowMs: 60_000, maxRequests: 10 }));
   app.post('/api/platform/leads', createRateLimiter({ bucket: 'public-leads', windowMs: 60_000, maxRequests: 30 }));
   app.use('/api/commerce/carts', createRateLimiter({ bucket: 'commerce-carts', windowMs: 60_000, maxRequests: 180 }));
   app.use('/api/chat', createRateLimiter({ bucket: 'live-chat', windowMs: 60_000, maxRequests: 120 }));
@@ -253,6 +255,13 @@ async function startServer() {
     staffAuth.verifyCsrfForCookieMutation
   );
   registerEnterpriseDomainRoutes(
+    app,
+    __dirname,
+    platformStore,
+    staffAuth.resolveAuthenticatedCaller,
+    staffAuth.verifyCsrfForCookieMutation
+  );
+  registerBackofficeV3Routes(
     app,
     __dirname,
     platformStore,

@@ -578,7 +578,9 @@ export function createStaffAuthModule(rootDir: string) {
     res.json({ hasUnclaimedOwner });
   });
 
-  // First-run Owner password setup (strictly bootstrap owner emails & unclaimed only)
+  const claimInFlight = new Set<string>();
+
+  // First-run Owner password setup (strictly bootstrap owner emails, atomic lock, optional claimToken & audit)
   app.post('/api/staff-auth/claim-owner', async (req: Request, res: Response) => {
     const email = normalizeEmail(req.body?.email);
     const password = String(req.body?.password || '');
@@ -590,54 +592,89 @@ export function createStaffAuthModule(rootDir: string) {
       });
       return;
     }
+
+    const expectedClaimToken = (process.env.OWNER_CLAIM_TOKEN || '').trim();
+    const requireClaimToken =
+      Boolean(expectedClaimToken) ||
+      (process.env.NODE_ENV === 'production' && process.env.REQUIRE_CLAIM_TOKEN === 'true');
+    if (requireClaimToken) {
+      const suppliedToken = String(
+        req.headers['x-owner-claim-token'] || req.body?.claimToken || ''
+      ).trim();
+      const bufA = Buffer.from(suppliedToken, 'utf8');
+      const bufB = Buffer.from(expectedClaimToken, 'utf8');
+      const tokenValid =
+        Boolean(expectedClaimToken) &&
+        bufA.length === bufB.length &&
+        crypto.timingSafeEqual(bufA, bufB);
+      if (!tokenValid) {
+        res.status(403).json({
+          error: 'Valid OWNER_CLAIM_TOKEN is required to initialize owner credentials.',
+          code: 'CLAIM_TOKEN_REQUIRED',
+        });
+        return;
+      }
+    }
+
     if (password.length < 8 || password.length > 128) {
-      res.status(400).json({ error: 'Password minimal 8 karakter dan maksimal 128 karakter.' });
+      res.status(400).json({ error: 'Password must be between 8 and 128 characters.' });
       return;
     }
 
-    const accounts = await readAccounts();
-    const existing = accounts.find((a) => a.email === email);
-    if (existing && existing.passwordHash) {
+    if (claimInFlight.has(email)) {
       res.status(409).json({
-        error: 'Password Owner untuk email ini sudah diaktivasi. Silakan langsung masuk.',
+        error: 'Owner credential initialization is already in progress for this email.',
       });
       return;
     }
+    claimInFlight.add(email);
+    try {
+      const accounts = await readAccounts();
+      const existing = accounts.find((a) => a.email === email);
+      if (existing && existing.passwordHash) {
+        res.status(409).json({
+          error: 'Owner password has already been initialized for this email. Please sign in.',
+        });
+        return;
+      }
 
-    const now = Date.now();
-    const record: StaffAccountRecord = {
-      id: existing?.id || `owner-${crypto.randomBytes(6).toString('hex')}`,
-      name: name || (email === 'adhibbagusnf009@gmail.com' ? 'Owner Adhib' : 'Owner Koji Space'),
-      phone: existing?.phone || '-',
-      email,
-      passwordHash: hashPassword(password),
-      authMethod: email.endsWith('@gmail.com') ? 'gmail' : 'email',
-      requestedRole: 'owner',
-      role: 'owner',
-      area: 'Management',
-      status: 'approved',
-      active: true,
-      approvedBy: email,
-      approvedAt: now,
-      createdAt: existing?.createdAt || now,
-      updatedAt: now,
-    };
+      const now = Date.now();
+      const record: StaffAccountRecord = {
+        id: existing?.id || `owner-${crypto.randomBytes(6).toString('hex')}`,
+        name: name || (email === 'adhibbagusnf009@gmail.com' ? 'Owner Adhib' : 'Owner Koji Space'),
+        phone: existing?.phone || '-',
+        email,
+        passwordHash: hashPassword(password),
+        authMethod: email.endsWith('@gmail.com') ? 'gmail' : 'email',
+        requestedRole: 'owner',
+        role: 'owner',
+        area: 'Management',
+        status: 'approved',
+        active: true,
+        approvedBy: email,
+        approvedAt: now,
+        createdAt: existing?.createdAt || now,
+        updatedAt: now,
+      };
 
-    const nextAccounts = existing
-      ? accounts.map((a) => (a.email === email ? record : a))
-      : [record, ...accounts];
-    await writeAccounts(nextAccounts);
+      const nextAccounts = existing
+        ? accounts.map((a) => (a.email === email ? record : a))
+        : [record, ...accounts];
+      await writeAccounts(nextAccounts);
 
-    const token = signToken({
-      sub: record.id,
-      email: record.email,
-      role: 'owner',
-      iat: now,
-      exp: now + TOKEN_TTL_MS,
-    });
-    setStaffSessionCookie(req, res, token);
-    broadcastLiveEvent('staff:updated', { action: 'owner_claimed' });
-    res.status(201).json({ token, staff: sanitizeAccount(record) });
+      const token = signToken({
+        sub: record.id,
+        email: record.email,
+        role: 'owner',
+        iat: now,
+        exp: now + TOKEN_TTL_MS,
+      });
+      setStaffSessionCookie(req, res, token);
+      broadcastLiveEvent('staff:updated', { action: 'owner_claimed' });
+      res.status(201).json({ token, staff: sanitizeAccount(record) });
+    } finally {
+      claimInFlight.delete(email);
+    }
   });
 
   // New Team Member Registration -> Pending Approval

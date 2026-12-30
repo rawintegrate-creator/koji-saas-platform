@@ -28,7 +28,12 @@ export interface RndProjectRecord {
   targetPriceIdr: number;
   estimatedHppIdr: number;
   allergens: string[];
-  releasedSnapshot: { releasedAt: string; version: string; hppIdr: number } | null;
+  releasedSnapshot: {
+    releasedAt: string;
+    version: string;
+    hppIdr: number;
+    snapshotHash: string;
+  } | null;
   createdAt: string;
 }
 
@@ -476,11 +481,26 @@ export class PlatformStore {
       );
     }
     const releasedAt = new Date().toISOString();
+    const snapshotHash = crypto
+      .createHash('sha256')
+      .update(
+        JSON.stringify({
+          tenantId: proj.tenantId,
+          projectId: proj.id,
+          code: proj.code,
+          version: proj.version,
+          hppIdr: proj.estimatedHppIdr,
+          targetPriceIdr: proj.targetPriceIdr,
+          allergens: proj.allergens,
+        })
+      )
+      .digest('hex');
     proj.stage = 'released';
     proj.releasedSnapshot = {
       releasedAt,
       version: proj.version,
       hppIdr: proj.estimatedHppIdr,
+      snapshotHash,
     };
     s.audit.push(
       recordAuditEvent({

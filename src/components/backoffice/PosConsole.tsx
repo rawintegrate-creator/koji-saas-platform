@@ -1261,7 +1261,7 @@ export function PosConsole({
               <div className="flex items-center gap-2 min-w-0">
                 <ShoppingBag className="w-4 h-4 text-[#FDBA74] shrink-0" />
                 <div className="min-w-0">
-                  <h3 className="font-bold text-sm m-0 truncate">Tiket Transaksi POS</h3>
+                  <h3 className="font-bold text-sm m-0 truncate text-[#F7F6F2]">Tiket Transaksi POS</h3>
                   <p className="text-[11px] text-[#F7F6F2]/70 m-0 font-mono tabular-nums">
                     {posCart.reduce((s, i) => s + i.qty, 0)} item · {formatIDR(finalTotal)}
                   </p>

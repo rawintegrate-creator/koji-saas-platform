@@ -54,6 +54,7 @@ import {
 } from '../../components/ui/KojiPrimitives';
 import { AnimatedList } from '../../components/ui/adopted/AnimatedList';
 import { ShimmerButton } from '../../components/ui/adopted/MagicUiPrimitives';
+import { FormBuilderPanel, NavigationBuilderPanel } from './NavigationFormBuildersPanel';
 import {
   createPhotoReport,
   executeOperationalRule,
@@ -305,7 +306,17 @@ export function DynamicBuildersWorkspace({ tenantId }: { tenantId: string }) {
           <KojiTabsTrigger value="kanban">Shift Kanban (dnd-kit)</KojiTabsTrigger>
           <KojiTabsTrigger value="calendar">Staff Roster (FullCalendar)</KojiTabsTrigger>
           <KojiTabsTrigger value="photos">Outlet Photo Reports</KojiTabsTrigger>
+          <KojiTabsTrigger value="navigation">Navigation Builder</KojiTabsTrigger>
+          <KojiTabsTrigger value="forms">Form Builder</KojiTabsTrigger>
         </KojiTabsList>
+
+        <KojiTabsContent value="navigation">
+          <NavigationBuilderPanel tenantId={tenantId} />
+        </KojiTabsContent>
+
+        <KojiTabsContent value="forms">
+          <FormBuilderPanel tenantId={tenantId} />
+        </KojiTabsContent>
 
         {/* REACT FLOW VISUAL OPERATIONAL RULES BUILDER */}
         <KojiTabsContent value="rules" className="space-y-4">

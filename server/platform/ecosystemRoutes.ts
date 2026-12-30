@@ -95,12 +95,43 @@ export function registerEcosystemRoutes(
     res.status(code).json({ error: err instanceof Error ? err.message : 'Internal server error' });
   }
 
+  /**
+   * R&D Trade-Secret Isolation (§48.1):
+   * Platform support / non-member superadmin roles do NOT have default read/write
+   * access to tenant R&D formulas, trials, or sensory evidence.
+   */
+  async function requireRndTenantScope(
+    caller: ResolvedStaffCaller,
+    req: Request
+  ): Promise<string> {
+    const activeMemberships =
+      Array.isArray(caller.memberships) && caller.memberships.length > 0
+        ? caller.memberships.filter((m) => m.status === 'active')
+        : [{ tenantId: (caller.tenantId || 'tenant-koji-space').trim(), role: caller.role, status: 'active' as const }];
+    const defaultTenantId = activeMemberships[0]?.tenantId || (caller.tenantId || 'tenant-koji-space').trim();
+    const requested =
+      (req.headers['x-koji-tenant-id'] as string | undefined) ||
+      (typeof req.query.tenantId === 'string' ? req.query.tenantId : undefined) ||
+      (typeof req.body?.tenantId === 'string' ? req.body.tenantId : undefined);
+    const tenantId = requested?.trim() || defaultTenantId;
+
+    const hasActiveMembership = activeMemberships.some((m) => m.tenantId === tenantId);
+    if (!hasActiveMembership || String(caller.platformRole || '') === 'platform_support') {
+      throw Object.assign(
+        new Error('Superadmin/platform support does not have default read access to tenant R&D formulas or trials.'),
+        { statusCode: 403, code: 'RND_TRADE_SECRET_DENIED' }
+      );
+    }
+
+    return requireTenantScope(caller, req, 'rnd.product_development');
+  }
+
   // ===================== KOJI R&D STUDIO FULL LIFECYCLE =====================
   app.get('/api/rnd/ingredients', async (req, res) => {
     const caller = await resolveAuthenticatedCaller(req);
     if (!caller) { res.status(401).json({ error: 'Authentication required.' }); return; }
     try {
-      const tenantId = await requireTenantScope(caller, req, 'rnd.product_development');
+      const tenantId = await requireRndTenantScope(caller, req);
       res.json({ ingredients: await eco.listIngredients(tenantId) });
     } catch (err) { handleError(res, err); }
   });
@@ -112,7 +143,7 @@ export function registerEcosystemRoutes(
       res.status(403).json({ error: 'R&D / Manager authorization required.' }); return;
     }
     try {
-      const tenantId = await requireTenantScope(caller, req, 'rnd.product_development');
+      const tenantId = await requireRndTenantScope(caller, req);
       const parsed = RndIngredientSchema.parse(req.body);
       const ingredient = await eco.createIngredient(tenantId, parsed);
       res.status(201).json({ ingredient });
@@ -123,7 +154,7 @@ export function registerEcosystemRoutes(
     const caller = await resolveAuthenticatedCaller(req);
     if (!caller) { res.status(401).json({ error: 'Authentication required.' }); return; }
     try {
-      const tenantId = await requireTenantScope(caller, req, 'rnd.product_development');
+      const tenantId = await requireRndTenantScope(caller, req);
       res.json({ versions: await eco.listFormulaVersions(tenantId, String(req.params.projectId)) });
     } catch (err) { handleError(res, err); }
   });
@@ -135,7 +166,7 @@ export function registerEcosystemRoutes(
       res.status(403).json({ error: 'R&D author role required.' }); return;
     }
     try {
-      const tenantId = await requireTenantScope(caller, req, 'rnd.product_development');
+      const tenantId = await requireRndTenantScope(caller, req);
       const parsed = RndFormulaVersionCreateSchema.parse(req.body);
       const version = await eco.createFormulaVersion({
         tenantId,
@@ -151,7 +182,7 @@ export function registerEcosystemRoutes(
     const caller = await resolveAuthenticatedCaller(req);
     if (!caller) { res.status(401).json({ error: 'Authentication required.' }); return; }
     try {
-      const tenantId = await requireTenantScope(caller, req, 'rnd.product_development');
+      const tenantId = await requireRndTenantScope(caller, req);
       const fromId = String(req.query.from || '');
       const toId = String(req.query.to || '');
       const diff = await eco.diffFormulaVersions(tenantId, String(req.params.projectId), fromId, toId);
@@ -163,7 +194,7 @@ export function registerEcosystemRoutes(
     const caller = await resolveAuthenticatedCaller(req);
     if (!caller) { res.status(401).json({ error: 'Authentication required.' }); return; }
     try {
-      const tenantId = await requireTenantScope(caller, req, 'rnd.product_development');
+      const tenantId = await requireRndTenantScope(caller, req);
       res.json({ trials: await eco.listTrials(tenantId, String(req.params.projectId)) });
     } catch (err) { handleError(res, err); }
   });
@@ -175,7 +206,7 @@ export function registerEcosystemRoutes(
       res.status(403).json({ error: 'Authorized R&D role required.' }); return;
     }
     try {
-      const tenantId = await requireTenantScope(caller, req, 'rnd.product_development');
+      const tenantId = await requireRndTenantScope(caller, req);
       const parsed = RndTrialBatchSchema.parse(req.body);
       const trial = await eco.createTrial({
         tenantId,
@@ -191,7 +222,7 @@ export function registerEcosystemRoutes(
     const caller = await resolveAuthenticatedCaller(req);
     if (!caller) { res.status(401).json({ error: 'Authentication required.' }); return; }
     try {
-      const tenantId = await requireTenantScope(caller, req, 'rnd.product_development');
+      const tenantId = await requireRndTenantScope(caller, req);
       res.json({ evaluations: await eco.listEvaluations(tenantId, String(req.params.projectId)) });
     } catch (err) { handleError(res, err); }
   });
@@ -201,7 +232,7 @@ export function registerEcosystemRoutes(
     const caller = await resolveAuthenticatedCaller(req);
     if (!caller) { res.status(401).json({ error: 'Authentication required.' }); return; }
     try {
-      const tenantId = await requireTenantScope(caller, req, 'rnd.product_development');
+      const tenantId = await requireRndTenantScope(caller, req);
       const parsed = RndSensoryEvaluationSchema.parse(req.body);
       const evaluation = await eco.createEvaluation({
         tenantId,
@@ -217,7 +248,7 @@ export function registerEcosystemRoutes(
     const caller = await resolveAuthenticatedCaller(req);
     if (!caller) { res.status(401).json({ error: 'Authentication required.' }); return; }
     try {
-      const tenantId = await requireTenantScope(caller, req, 'rnd.product_development');
+      const tenantId = await requireRndTenantScope(caller, req);
       res.json({ approvals: await eco.listApprovals(tenantId, String(req.params.projectId)) });
     } catch (err) { handleError(res, err); }
   });

@@ -91,12 +91,17 @@ const WELCOME_BONUS_POINTS = 10;
 const EPHEMERAL_MEMBER_SECRET = crypto.randomBytes(32).toString('hex');
 const inMemoryRevokedHashes = new Map<string, number>();
 
-function getMemberSessionSecret(): string {
-  return (
+export function getMemberSessionSecret(): string {
+  const configured =
     (process.env.MEMBER_SESSION_SECRET || '').trim() ||
-    (process.env.STAFF_SESSION_SECRET || '').trim() ||
-    EPHEMERAL_MEMBER_SECRET
-  );
+    (process.env.STAFF_SESSION_SECRET || '').trim();
+  if (configured) return configured;
+  if (process.env.NODE_ENV === 'production' && process.env.REQUIRE_STABLE_SECRETS === 'true') {
+    throw new Error(
+      'REQUIRE_STABLE_SECRETS=true in production requires MEMBER_SESSION_SECRET or STAFF_SESSION_SECRET.'
+    );
+  }
+  return EPHEMERAL_MEMBER_SECRET;
 }
 
 function computeTier(lifetimePoints: number): MemberTier {
