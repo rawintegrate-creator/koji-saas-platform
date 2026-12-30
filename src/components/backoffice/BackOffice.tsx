@@ -206,7 +206,6 @@ import { QrTablePrintModal } from './QrTablePrintModal';
 const ShiftRegisterPanel = React.lazy(() => import('./ShiftRegisterPanel').then((m) => ({ default: m.ShiftRegisterPanel })));
 const ShiftReportPanel = React.lazy(() => import('./ShiftReportPanel').then((m) => ({ default: m.ShiftReportPanel })));
 const StaffManagementTab = React.lazy(() => import('./StaffManagementTab').then((m) => ({ default: m.StaffManagementTab })));
-import { OnboardingDemoCard } from './OnboardingDemoCard';
 import { StoreReadinessModal, type ReadinessCheckItem } from './StoreReadinessModal';
 const WarehouseRecipeTab = React.lazy(() => import('./WarehouseRecipeTab').then((m) => ({ default: m.WarehouseRecipeTab })));
 import {
@@ -3974,7 +3973,7 @@ export function BackOffice({
               <button
                 type="button"
                 onClick={handleGateSignIn}
-                className="w-full py-3 rounded-full bg-[#181B1D] hover:bg-[#233D2B] text-[#F7F6F2] font-semibold text-sm transition-colors cursor-pointer"
+                className="w-full py-3 rounded-full bg-[#181B1D] hover:bg-[#25292B] text-[#F7F6F2] font-semibold text-sm transition-colors cursor-pointer"
               >
                 Masuk dengan Google (Live Sync)
               </button>
@@ -4532,7 +4531,7 @@ export function BackOffice({
           <button
             type="button"
             onClick={() => setFocusMode(false)}
-            className="fixed top-3 right-3 z-[80] min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#181B1D] text-[#F7F6F2] text-xs font-semibold shadow-lg inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#233D2B]"
+            className="fixed top-3 right-3 z-[80] min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#181B1D] text-[#F7F6F2] text-xs font-semibold shadow-lg inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#25292B]"
           >
             <Minimize2 className="w-3.5 h-3.5" />
             <span>Keluar Fokus</span>
@@ -4798,54 +4797,6 @@ export function BackOffice({
           {/* ================= OVERVIEW KPI DASHBOARD TAB ================= */}
           {tab === 'overview' && isManagerOrOwner && (
             <>
-              {isOwner && (
-                <OnboardingDemoCard
-                  hasDemoData={
-                    warehouseItems.some((w) => String(w.id).startsWith('demo-')) ||
-                    (erpState?.suppliers || []).some((s) => String(s.id).startsWith('demo-')) ||
-                    (erpState?.shiftSchedules || []).some((s) => String(s.id).startsWith('demo-')) ||
-                    (erpState?.purchaseOrders || []).some((p) => String(p.id).startsWith('demo-'))
-                  }
-                  steps={[
-                    {
-                      id: 'store-menu',
-                      label: 'Menu & Harga Siap',
-                      done: products.length > 0,
-                      actionLabel: 'Atur',
-                      onAction: () => setTab('products'),
-                    },
-                    {
-                      id: 'warehouse',
-                      label: 'Bahan Baku Gudang',
-                      done: warehouseItems.length > 0,
-                      actionLabel: 'Isi',
-                      onAction: () => setTab('warehouse'),
-                    },
-                    {
-                      id: 'shifts',
-                      label: 'Jadwal Shift Tim',
-                      done: (erpState?.shiftSchedules || []).length > 0,
-                      actionLabel: 'Atur',
-                      onAction: () => setTab('shifts'),
-                    },
-                    {
-                      id: 'alerts',
-                      label: 'Uji Notifikasi',
-                      done: erpState?.automationConfig?.lastTestStatus === 'ok',
-                      actionLabel: 'Cek',
-                      onAction: () => {
-                        setTab('settings');
-                        setSettingsSubTab('automation');
-                      },
-                    },
-                  ]}
-                  resolveBearer={resolvePortalBearer}
-                  onRefreshAll={() => {
-                    void refreshErpState();
-                  }}
-                  onToast={showToast}
-                />
-              )}
               {/* KPI Top Row */}
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 <div className="bg-white border border-neutral-200 rounded-xl p-5 space-y-1">
@@ -5306,7 +5257,7 @@ export function BackOffice({
                     <button
                       type="button"
                       onClick={() => setTab('orders')}
-                      className="min-h-[38px] px-3.5 py-2 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#233D2B]"
+                      className="min-h-[38px] px-3.5 py-2 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#25292B]"
                     >
                       <ShoppingBag className="w-3.5 h-3.5" />
                       <span>Buka Dapur &amp; Bar ({metrics.activeQueue})</span>
@@ -8406,21 +8357,6 @@ export function BackOffice({
               {/* 6. BACKUP & RESTORE */}
               {settingsSubTab === 'backup' && (
                 <div className="space-y-4 max-w-2xl">
-                  <OnboardingDemoCard
-                    compact
-                    hasDemoData={
-                      warehouseItems.some((w) => String(w.id).startsWith('demo-')) ||
-                      (erpState?.suppliers || []).some((s) => String(s.id).startsWith('demo-')) ||
-                      (erpState?.shiftSchedules || []).some((s) => String(s.id).startsWith('demo-')) ||
-                      (erpState?.purchaseOrders || []).some((p) => String(p.id).startsWith('demo-'))
-                    }
-                    steps={[]}
-                    resolveBearer={resolvePortalBearer}
-                    onRefreshAll={() => {
-                      void refreshErpState();
-                    }}
-                    onToast={showToast}
-                  />
                   <div className="bg-white border border-neutral-200 rounded-xl p-5 space-y-4">
                   <div>
                     <h2 className="font-bold text-base m-0 text-[#181B1D] flex items-center gap-2">
@@ -8646,7 +8582,7 @@ export function BackOffice({
                     Upload foto menu biasa — sistem otomatis menghapus background menjadi PNG Full HD tanpa kotak.
                   </p>
                 </div>
-                <label className="px-3 py-2 rounded-lg bg-[#181B1D] hover:bg-[#233D2B] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0">
+                <label className="px-3 py-2 rounded-lg bg-[#181B1D] hover:bg-[#25292B] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0">
                   {pngProcessing ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   ) : (

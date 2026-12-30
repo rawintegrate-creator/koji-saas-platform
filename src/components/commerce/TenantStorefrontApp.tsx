@@ -1044,7 +1044,7 @@ export default function TenantStorefrontApp({
               </span>
             </div>
 
-            {activePayment?.isSandbox && activePayment?.status === 'Pending' && (
+            {!import.meta.env.PROD && activePayment?.isSandbox && activePayment?.status === 'Pending' && (
               <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-2">
                 <p className="text-xs font-bold text-amber-900">SANDBOX Payment Simulator (Live gateway credentials not configured)</p>
                 <div className="flex flex-wrap gap-2">

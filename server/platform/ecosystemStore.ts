@@ -292,9 +292,42 @@ const DEFAULT_SHIFT_COLUMNS = (): ShiftColumn[] => [
   },
 ];
 
+const isCleanProduction = () =>
+  process.env.NODE_ENV === 'production' && process.env.KOJI_ALLOW_DEMO_SEEDS !== 'true';
+
 function defaultState(): EcosystemState {
   const nowIso = new Date().toISOString();
   const today = nowIso.slice(0, 10);
+  if (isCleanProduction()) {
+    return {
+      rndIngredients: [],
+      rndVersions: [],
+      rndTrials: [],
+      rndEvaluations: [],
+      rndApprovals: [],
+      shiftBoards: {
+        'tenant-koji-space': DEFAULT_SHIFT_COLUMNS(),
+      },
+      rosterEvents: [],
+      operationalRules: [],
+      ruleExecutions: [],
+      photoReports: [],
+      supportTickets: [],
+      featureFlags: [
+        { key: 'rnd.formula_diff_v2', enabled: true, rolloutPercentage: 100, notes: 'Side-by-side formula diff engine', updatedAt: nowIso },
+        { key: 'builders.xyflow_rules', enabled: true, rolloutPercentage: 100, notes: 'Visual React Flow operational rules', updatedAt: nowIso },
+        { key: 'kiosk.dual_screen_sse', enabled: true, rolloutPercentage: 100, notes: 'POS to Customer Display sync', updatedAt: nowIso },
+      ],
+      quotas: {
+        'tenant-koji-space': { tenantId: 'tenant-koji-space', maxOutlets: 10, maxUsers: 75, maxStorageMb: 10240, maxAiCallsMonthly: 2000 },
+      },
+      tables: [],
+      dispatches: [],
+      screens: [],
+      storefrontConfigs: {},
+      customerDisplays: {},
+    };
+  }
   return {
     rndIngredients: [
       { id: 'ing-1', tenantId: 'tenant-koji-space', code: 'ING-MTC', name: 'Ceremonial Uji Matcha Powder', supplier: 'Kyoto Tea Imports', unit: 'g', unitCostIdr: 1450, allergens: [], caloriesPer100: 324, provenanceStatus: 'lab_verified', createdAt: nowIso },

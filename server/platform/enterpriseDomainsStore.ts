@@ -150,11 +150,41 @@ interface EnterpriseDomainsState {
   investorUpdates: InvestorUpdateRecord[];
 }
 
+const isCleanProduction = () =>
+  process.env.NODE_ENV === 'production' && process.env.KOJI_ALLOW_DEMO_SEEDS !== 'true';
+
 function defaultState(): EnterpriseDomainsState {
   const now = new Date();
   const periodStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
   const periodEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString();
   const nowIso = now.toISOString();
+
+  if (isCleanProduction()) {
+    return {
+      subscriptions: [
+        {
+          id: 'sub-koji-space',
+          tenantId: 'tenant-koji-space',
+          planCode: 'enterprise',
+          status: 'active',
+          billingCycle: 'monthly',
+          outletCount: 3,
+          baseAmountIdr: 0,
+          currency: 'IDR',
+          currentPeriodStart: periodStart,
+          currentPeriodEnd: periodEnd,
+          graceUntil: null,
+          updatedBy: 'system',
+          updatedAt: nowIso,
+        },
+      ],
+      invoices: [],
+      franchiseAgreements: [],
+      royaltyStatements: [],
+      investorDocuments: [],
+      investorUpdates: [],
+    };
+  }
 
   return {
     subscriptions: [

@@ -10,6 +10,8 @@ import { registerBackofficeV3Routes } from './backofficeV3Routes';
 import { registerEcosystemRoutes } from './ecosystemRoutes';
 import { registerPlatformRoutes } from './platformRoutes';
 import { registerOpsStoreRoutes } from '../opsStore';
+import { registerErpStoreRoutes } from '../erpStore';
+import { defaultStorefrontSnapshot } from '../commerce/commerceStore';
 import { runWithTenantContext } from './tenantAsyncContext';
 import type { ResolvedStaffCaller } from '../staffAuth';
 
@@ -95,6 +97,7 @@ async function run() {
     );
   });
   registerOpsStoreRoutes(app, tmpDir, resolveCaller, verifyCsrf);
+  registerErpStoreRoutes(app, tmpDir, resolveCaller, verifyCsrf);
 
   // Seed Tenant B
   await platformStore.createTenant({
@@ -315,7 +318,32 @@ async function run() {
     assert.equal(erpAfterRefund.cashbookEntries.length, 2);
     assert.equal(erpAfterRefund.cashbookEntries[0].category, 'reversal');
 
-    console.log('ALL_BACKOFFICE_V3_SECURITY_BUILDERS_AND_RND_TESTS_PASSED (16/16)');
+    // 8. Clean Production Guard: no gateway_sandbox by default & /api/erp/demo/seed locked in production
+    const defaultSf = defaultStorefrontSnapshot('tenant-clean', 'Clean Tenant', 'draft');
+    assert.equal(
+      defaultSf.commerceSettings.enabledPaymentMethods.includes('gateway_sandbox'),
+      false,
+      'defaultStorefrontConfig MUST NOT enable gateway_sandbox'
+    );
+    const prevNodeEnv = process.env.NODE_ENV;
+    const prevAllowDemo = process.env.KOJI_ALLOW_DEMO_SEEDS;
+    try {
+      process.env.NODE_ENV = 'production';
+      delete process.env.KOJI_ALLOW_DEMO_SEEDS;
+      const demoSeedProd = await reqJson(baseUrl, 'POST', '/api/erp/demo/seed', {
+        token: 'tok-owner-a',
+        body: {},
+      });
+      assert.equal(demoSeedProd.status, 403, 'Demo seed endpoint MUST return 403 in production');
+      assert.equal(demoSeedProd.json?.code, 'DEMO_DISABLED');
+    } finally {
+      if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = prevNodeEnv;
+      if (prevAllowDemo === undefined) delete process.env.KOJI_ALLOW_DEMO_SEEDS;
+      else process.env.KOJI_ALLOW_DEMO_SEEDS = prevAllowDemo;
+    }
+
+    console.log('ALL_BACKOFFICE_V3_SECURITY_BUILDERS_AND_RND_TESTS_PASSED (18/18)');
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await fs.rm(tmpDir, { recursive: true, force: true });

@@ -300,9 +300,24 @@ export function registerCommerceRoutes(
       const categories = Array.from(new Set(catalog.map((p) => p.category))).sort();
       const activeZones = state.deliveryZones.filter((z) => z.isActive);
 
+      const isProdPay =
+        process.env.NODE_ENV === 'production' ||
+        String(process.env.PAYMENT_PROVIDER_MODE || '').trim().toLowerCase() === 'live';
+      const storefrontOut = isProdPay
+        ? {
+            ...state.published,
+            commerceSettings: {
+              ...state.published.commerceSettings,
+              enabledPaymentMethods: (state.published.commerceSettings.enabledPaymentMethods || []).filter(
+                (m) => m !== 'gateway_sandbox'
+              ),
+            },
+          }
+        : state.published;
+
       res.json({
         tenant: { id: tenant.id, slug: tenant.slug, name: tenant.name },
-        storefront: state.published,
+        storefront: storefrontOut,
         entitlements: {
           guestCheckout: state.entitlements.guestCheckout,
           delivery: state.entitlements.delivery,
@@ -622,6 +637,15 @@ export function registerCommerceRoutes(
         const orderNumber = store.generateOrderNumber(tenant.slug);
         const trackingToken = crypto.randomBytes(16).toString('hex');
         const paymentId = `pay-${crypto.randomBytes(6).toString('hex')}`;
+        const isProdPay =
+          process.env.NODE_ENV === 'production' ||
+          String(process.env.PAYMENT_PROVIDER_MODE || '').trim().toLowerCase() === 'live';
+        if (parsed.paymentProvider === 'gateway_sandbox' && isProdPay) {
+          throw Object.assign(
+            new Error('Sandbox payment gateway is disabled in production.'),
+            { statusCode: 403, code: 'SANDBOX_LOCKED' }
+          );
+        }
         const isSandbox = parsed.paymentProvider !== 'gateway_live';
 
         // Atomic voucher usage increment + `voucherRedemptions` ledger write inside tenant lock

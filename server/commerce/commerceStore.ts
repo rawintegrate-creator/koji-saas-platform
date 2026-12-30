@@ -125,7 +125,7 @@ export function defaultStorefrontSnapshot(
     commerceSettings: {
       guestCheckoutEnabled: true,
       enabledModes: ['dine_in', 'takeaway', 'pickup', 'delivery', 'scheduled', 'preorder'],
-      enabledPaymentMethods: ['cash', 'manual_transfer', 'qris', 'gateway_sandbox'],
+      enabledPaymentMethods: ['cash', 'manual_transfer', 'qris'],
       taxRatePct: 0,
       serviceFeePct: 0,
       minOrderIdr: 0,

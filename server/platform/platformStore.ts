@@ -121,6 +121,9 @@ const ENTERPRISE_TENANT_FEATURE_KEYS = KOJI_FEATURE_CATALOG.filter(
   (f) => f.key !== 'platform.superadmin'
 ).map((f) => f.key);
 
+const isCleanProduction = () =>
+  process.env.NODE_ENV === 'production' && process.env.KOJI_ALLOW_DEMO_SEEDS !== 'true';
+
 const DEFAULT_STATE = (): PlatformState => {
   const now = Date.now();
 
@@ -145,21 +148,23 @@ const DEFAULT_STATE = (): PlatformState => {
       effectiveFrom: now - 1000,
       effectiveUntil: null,
     })),
-    rndProjects: [
-      {
-        id: 'rnd-001',
-        tenantId: 'tenant-koji-space',
-        code: 'RND-101',
-        name: 'Matcha Cream Latte v3',
-        stage: 'approval',
-        version: '3.2',
-        targetPriceIdr: 35000,
-        estimatedHppIdr: 9450,
-        allergens: ['Dairy'],
-        releasedSnapshot: null,
-        createdAt: new Date().toISOString(),
-      },
-    ],
+    rndProjects: isCleanProduction()
+      ? []
+      : [
+          {
+            id: 'rnd-001',
+            tenantId: 'tenant-koji-space',
+            code: 'RND-101',
+            name: 'Matcha Cream Latte v3',
+            stage: 'approval',
+            version: '3.2',
+            targetPriceIdr: 35000,
+            estimatedHppIdr: 9450,
+            allergens: ['Dairy'],
+            releasedSnapshot: null,
+            createdAt: new Date().toISOString(),
+          },
+        ],
     navigationConfigs: {
       'tenant-koji-space': DEFAULT_NAV_CONFIG,
     },
