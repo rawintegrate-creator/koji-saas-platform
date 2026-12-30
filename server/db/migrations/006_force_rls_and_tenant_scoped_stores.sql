@@ -76,14 +76,15 @@ CREATE TABLE IF NOT EXISTS platform_global_documents (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- 4. Apply ENABLE + FORCE ROW LEVEL SECURITY + strict NULLIF UUID policy to ALL tenant-owned tables
+-- 4. Apply ENABLE + FORCE ROW LEVEL SECURITY + strict NULLIF typed policy to ALL tenant-owned tables
 DO $$
 DECLARE
-  tbl TEXT;
+  rec RECORD;
   pol TEXT;
+  rhs TEXT;
 BEGIN
-  FOR tbl IN
-    SELECT t.table_name
+  FOR rec IN
+    SELECT t.table_name, c.data_type
     FROM information_schema.tables t
     INNER JOIN information_schema.columns c
       ON c.table_schema = t.table_schema AND c.table_name = t.table_name AND c.column_name = 'tenant_id'
@@ -91,18 +92,23 @@ BEGIN
       AND t.table_type = 'BASE TABLE'
       AND t.table_name NOT IN ('tenants', 'audit_events')
   LOOP
-    pol := 'tenant_isolation_force_' || tbl;
-    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', tbl);
-    EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', tbl);
+    pol := 'tenant_isolation_force_' || rec.table_name;
+    rhs := CASE
+      WHEN rec.data_type = 'uuid' THEN 'NULLIF(current_setting(''app.current_tenant_id'', true), '''')::uuid'
+      ELSE 'NULLIF(current_setting(''app.current_tenant_id'', true), '''')'
+    END;
+    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', rec.table_name);
+    EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', rec.table_name);
     IF NOT EXISTS (
       SELECT 1 FROM pg_policies
-      WHERE schemaname = current_schema() AND tablename = tbl AND policyname = pol
+      WHERE schemaname = current_schema() AND tablename = rec.table_name AND policyname = pol
     ) THEN
-      -- Drop older identically named policy variants only if recreating isn't needed
       EXECUTE format(
-        'CREATE POLICY %I ON %I USING (tenant_id = NULLIF(current_setting(''app.current_tenant_id'', true), '''')::uuid) WITH CHECK (tenant_id = NULLIF(current_setting(''app.current_tenant_id'', true), '''')::uuid)',
+        'CREATE POLICY %I ON %I USING (tenant_id = %s) WITH CHECK (tenant_id = %s)',
         pol,
-        tbl
+        rec.table_name,
+        rhs,
+        rhs
       );
     END IF;
   END LOOP;
