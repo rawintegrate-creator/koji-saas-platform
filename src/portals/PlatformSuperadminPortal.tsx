@@ -81,7 +81,7 @@ const LEAD_STATUS_OPTIONS: LeadStatusDto[] = [
 ];
 
 export default function PlatformSuperadminPortal() {
-  const { context, loading: sessionLoading, signOut, navigatePortal } = usePortalSession();
+  const { context, loading: sessionLoading, signOut, navigatePortal, setActiveTenantId } = usePortalSession();
   const [section, setSection] = useState<SuperadminSection>('command');
 
   const [health, setHealth] = useState<PlatformHealthDto | null>(null);
@@ -616,6 +616,75 @@ export default function PlatformSuperadminPortal() {
                       </span>
                     </div>
 
+                    <div className="rounded-2xl bg-[#FFF7F2] border border-[#E85B19]/25 p-4 space-y-2.5">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#A9360C]">
+                        Quick Launch Workspaces &amp; Public Storefront
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTenantId(selectedTenant.id);
+                            navigatePortal('/app');
+                          }}
+                          className="px-3.5 h-9 rounded-xl bg-[#E85B19] hover:bg-[#CE480F] text-white text-xs font-bold cursor-pointer"
+                        >
+                          Open Back Office (/app)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTenantId(selectedTenant.id);
+                            navigatePortal('/enterprise');
+                          }}
+                          className="px-3 h-9 rounded-xl bg-white border border-[#DFE3DB] hover:border-[#E85B19] text-[#181B1D] text-xs font-semibold cursor-pointer"
+                        >
+                          Storefront Builder (/enterprise)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTenantId(selectedTenant.id);
+                            navigatePortal('/builders');
+                          }}
+                          className="px-3 h-9 rounded-xl bg-white border border-[#DFE3DB] hover:border-[#E85B19] text-[#181B1D] text-xs font-semibold cursor-pointer"
+                        >
+                          Dynamic Builders (/builders)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTenantId(selectedTenant.id);
+                            navigatePortal('/rnd');
+                          }}
+                          className="px-3 h-9 rounded-xl bg-white border border-[#DFE3DB] hover:border-[#E85B19] text-[#181B1D] text-xs font-semibold cursor-pointer"
+                        >
+                          KOJI R&amp;D Studio (/rnd)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTenantId(selectedTenant.id);
+                            navigatePortal('/staff');
+                          }}
+                          className="px-3 h-9 rounded-xl bg-white border border-[#DFE3DB] hover:border-[#E85B19] text-[#181B1D] text-xs font-semibold cursor-pointer"
+                        >
+                          Staff Hub (/staff)
+                        </button>
+                        <a
+                          href={`/s/${selectedTenant.slug}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center px-3 h-9 rounded-xl bg-[#181B1D] hover:bg-[#25292B] text-white text-xs font-semibold"
+                        >
+                          Open Public Storefront (/s/{selectedTenant.slug}) ↗
+                        </a>
+                      </div>
+                      <p className="text-[11px] text-[#64676D]">
+                        Tip: Publish the storefront inside Storefront Builder (/enterprise) before opening /s/{selectedTenant.slug}.
+                      </p>
+                    </div>
+
                     <div className="space-y-3">
                       <p className="text-xs font-bold uppercase tracking-wider text-[#64676D]">
                         Tenant Lifecycle Controls (Audited)
@@ -626,6 +695,18 @@ export default function PlatformSuperadminPortal() {
                         placeholder="Mandatory audit reason (e.g. billing grace expired / reactivated after settlement)"
                         className="w-full h-10 px-3.5 rounded-xl border border-[#DFE3DB] text-xs"
                       />
+                      <div className="flex flex-wrap gap-1.5">
+                        {['Initial activation', 'Trial onboarding', 'Billing hold'].map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => setStatusReason(preset)}
+                            className="px-2.5 h-7 rounded-lg bg-[#F5F6F8] hover:bg-[#E85B19]/10 border border-[#DFE3DB] text-[11px] font-medium text-[#52585D] cursor-pointer"
+                          >
+                            {preset}
+                          </button>
+                        ))}
+                      </div>
                       <div className="flex flex-wrap gap-2">
                         <button type="button" onClick={() => handleTenantLifecycle('active')} className="px-3.5 h-9 rounded-xl bg-[#16834A] text-white text-xs font-semibold cursor-pointer">
                           Activate

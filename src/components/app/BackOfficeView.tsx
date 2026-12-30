@@ -22,6 +22,7 @@ import {
   Type,
 } from 'lucide-react';
 import { useKoji } from '../../context/KojiContext';
+import { usePortalSession } from '../../context/PortalSessionContext';
 import {
   GOOGLE_FONT_OPTIONS,
   IMAGES,
@@ -297,6 +298,9 @@ export function BackOfficeView() {
   const [opsUser, setOpsUser] = useState<User | null>(auth.currentUser);
   const [isOpsAdmin, setIsOpsAdmin] = useState(false);
   const [opsStaffRole, setOpsStaffRole] = useState<StaffRole | null>(null);
+  const { activeTenantId } = usePortalSession();
+  const activeTenantSlug = (activeTenantId || 'workspace').replace(/^tenant-/, '');
+
   const isCleanSaaSMode =
     typeof window !== 'undefined' &&
     (window.location.hostname.toLowerCase() === 'usekoji.rawdigital.tech' || import.meta.env.PROD);
@@ -946,7 +950,7 @@ export function BackOfficeView() {
         setAuthError={setAuthError}
         authPendingNotice={authPendingNotice}
         setAuthPendingNotice={setAuthPendingNotice}
-        onBackToStorefront={() => window.location.assign('/auth')}
+        onBackToStorefront={() => window.open(`/s/${activeTenantSlug}`, '_blank', 'noopener,noreferrer')}
         onGoogleSignIn={() => void handlePortalSignIn()}
         onEmailLogin={handleEmailLogin}
         onRegisterRequest={handleRegisterRequest}
@@ -2716,7 +2720,7 @@ export function BackOfficeView() {
           onChangeWorkspace={isOwnerOnly ? setWorkspace : undefined}
           canAccessCms={isOwnerOnly}
           cmsContent={isOwnerOnly ? cmsContentNode : undefined}
-          onBackToStorefront={() => window.location.assign('/auth')}
+          onBackToStorefront={() => window.open(`/s/${activeTenantSlug}`, '_blank', 'noopener,noreferrer')}
         />
       </ErrorBoundary>
     </div>

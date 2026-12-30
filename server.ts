@@ -962,6 +962,23 @@ async function startServer() {
 
   if (process.env.NODE_ENV === 'production') {
     const distPath = path.resolve(__dirname, 'dist');
+    // Self-destruct any stale PWA Service Worker cached on usekoji.rawdigital.tech
+    app.get('/sw.js', (req, res, next) => {
+      const host = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+        .split(':')[0]
+        .toLowerCase();
+      if (host === 'usekoji.rawdigital.tech') {
+        res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+        res.send(
+          `self.addEventListener('install', () => self.skipWaiting());\n` +
+            `self.addEventListener('activate', (e) => { e.waitUntil((async () => { const keys = await caches.keys(); await Promise.all(keys.map((k) => caches.delete(k))); await self.registration.unregister(); const clients = await self.clients.matchAll({ type: 'window' }); clients.forEach((c) => c.navigate(c.url)); })()); });\n`
+        );
+        return;
+      }
+      next();
+    });
+
     app.use(express.static(distPath));
     app.get('*', (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));

@@ -289,9 +289,16 @@ export function registerCommerceRoutes(
         res.status(403).json({ error: 'Storefront entitlement is disabled for this tenant.', code: 'ENTITLEMENT_DISABLED' });
         return;
       }
-      if (!state.published) {
-        res.status(404).json({ error: 'This storefront has not been published yet.', code: 'STOREFRONT_UNPUBLISHED' });
-        return;
+      let activeStorefront = state.published;
+      if (!activeStorefront) {
+        if (!state.draft) {
+          activeStorefront = defaultStorefrontSnapshot(tenant.id, tenant.name, 'published');
+          state.published = activeStorefront;
+          await store.saveTenantState(tenant.id, state);
+        } else {
+          res.status(404).json({ error: 'This storefront has not been published yet.', code: 'STOREFRONT_UNPUBLISHED' });
+          return;
+        }
       }
       const catalog = await store.readTenantCatalog(tenant.id);
       const publicVouchers = state.vouchers.filter(
@@ -305,15 +312,15 @@ export function registerCommerceRoutes(
         String(process.env.PAYMENT_PROVIDER_MODE || '').trim().toLowerCase() === 'live';
       const storefrontOut = isProdPay
         ? {
-            ...state.published,
+            ...activeStorefront,
             commerceSettings: {
-              ...state.published.commerceSettings,
-              enabledPaymentMethods: (state.published.commerceSettings.enabledPaymentMethods || []).filter(
+              ...activeStorefront.commerceSettings,
+              enabledPaymentMethods: (activeStorefront.commerceSettings.enabledPaymentMethods || []).filter(
                 (m) => m !== 'gateway_sandbox'
               ),
             },
           }
-        : state.published;
+        : activeStorefront;
 
       res.json({
         tenant: { id: tenant.id, slug: tenant.slug, name: tenant.name },
@@ -326,7 +333,7 @@ export function registerCommerceRoutes(
           liveChat: state.entitlements.liveChat,
           loyalty: state.entitlements.loyalty,
         },
-        isOpenNow: isStoreOpenNow(state.published.openingHours),
+        isOpenNow: isStoreOpenNow(activeStorefront.openingHours),
         catalog: catalog.map((p) => ({
           ...p,
           isCurrentlyAvailable: store.isProductScheduledAvailable(p),
