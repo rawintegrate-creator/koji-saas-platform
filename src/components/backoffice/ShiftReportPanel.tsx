@@ -85,8 +85,8 @@ export function ShiftReportPanel({ resolveBearer, refreshKey = 0 }: ShiftReportP
     <div className="bg-white border border-neutral-200 rounded-xl p-4 sm:p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 pb-3">
         <div>
-          <h2 className="font-bold text-sm sm:text-base m-0 text-[#14261C] flex items-center gap-2">
-            <FileBarChart2 className="w-4 h-4 text-[#EA580C]" />
+          <h2 className="font-bold text-sm sm:text-base m-0 text-[#181B1D] flex items-center gap-2">
+            <FileBarChart2 className="w-4 h-4 text-[#E85B19]" />
             Laporan Tutup Shift &amp; Ringkasan Server (Z-Report)
           </h2>
           <p className="text-[11px] text-neutral-500 m-0 mt-0.5">
@@ -103,8 +103,8 @@ export function ShiftReportPanel({ resolveBearer, refreshKey = 0 }: ShiftReportP
                 onClick={() => setRangeDays(d)}
                 className={`px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer ${
                   rangeDays === d
-                    ? 'bg-[#14261C] text-[#F7F6F2]'
-                    : 'text-neutral-600 hover:text-[#14261C]'
+                    ? 'bg-[#181B1D] text-[#F7F6F2]'
+                    : 'text-neutral-600 hover:text-[#181B1D]'
                 }`}
               >
                 {d === 1 ? 'Hari Ini' : `${d} Hari`}
@@ -136,7 +136,7 @@ export function ShiftReportPanel({ resolveBearer, refreshKey = 0 }: ShiftReportP
             type="button"
             onClick={() => window.print()}
             disabled={!summary}
-            className="px-2.5 py-1.5 rounded-lg bg-[#14261C] hover:bg-[#1E3A2B] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+            className="px-2.5 py-1.5 rounded-lg bg-[#181B1D] hover:bg-[#1E3A2B] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
           >
             <Printer className="w-3.5 h-3.5" />
             Cetak
@@ -155,14 +155,14 @@ export function ShiftReportPanel({ resolveBearer, refreshKey = 0 }: ShiftReportP
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="p-3 rounded-xl bg-[#F7F6F2] border border-neutral-200">
               <div className="text-[11px] font-mono uppercase text-neutral-500">Omzet Lunas</div>
-              <div className="text-base sm:text-lg font-bold tabular-nums text-[#14261C]">
+              <div className="text-base sm:text-lg font-bold tabular-nums text-[#181B1D]">
                 {formatIDR(summary.metrics.revenue)}
               </div>
               <div className="text-[11px] text-neutral-500">{summary.metrics.paidCount} transaksi lunas</div>
             </div>
             <div className="p-3 rounded-xl bg-[#F7F6F2] border border-neutral-200">
               <div className="text-[11px] font-mono uppercase text-neutral-500">Total Order</div>
-              <div className="text-base sm:text-lg font-bold tabular-nums text-[#14261C]">
+              <div className="text-base sm:text-lg font-bold tabular-nums text-[#181B1D]">
                 {summary.metrics.orderCount}
               </div>
               <div className="text-[11px] text-neutral-500">
@@ -174,7 +174,7 @@ export function ShiftReportPanel({ resolveBearer, refreshKey = 0 }: ShiftReportP
             </div>
             <div className="p-3 rounded-xl bg-[#F7F6F2] border border-neutral-200">
               <div className="text-[11px] font-mono uppercase text-neutral-500">Rata-rata Nota</div>
-              <div className="text-base sm:text-lg font-bold tabular-nums text-[#14261C]">
+              <div className="text-base sm:text-lg font-bold tabular-nums text-[#181B1D]">
                 {formatIDR(summary.metrics.aov)}
               </div>
               <div className="text-[11px] text-neutral-500">
@@ -183,7 +183,7 @@ export function ShiftReportPanel({ resolveBearer, refreshKey = 0 }: ShiftReportP
             </div>
             <div className="p-3 rounded-xl bg-[#F7F6F2] border border-neutral-200">
               <div className="text-[11px] font-mono uppercase text-neutral-500">Peringatan Stok</div>
-              <div className="text-base sm:text-lg font-bold tabular-nums text-[#EA580C]">
+              <div className="text-base sm:text-lg font-bold tabular-nums text-[#E85B19]">
                 {summary.lowStockProducts.length} Menu
               </div>
               <div className="text-[11px] text-neutral-500">Habis atau ≤ 10 porsi</div>
@@ -192,7 +192,7 @@ export function ShiftReportPanel({ resolveBearer, refreshKey = 0 }: ShiftReportP
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
             <div className="p-3.5 rounded-xl border border-neutral-200 space-y-2">
-              <div className="font-bold text-[#14261C]">Per Metode Pembayaran</div>
+              <div className="font-bold text-[#181B1D]">Per Metode Pembayaran</div>
               {summary.paymentBreakdown.length === 0 ? (
                 <p className="text-neutral-500 m-0">Belum ada transaksi.</p>
               ) : (
@@ -212,7 +212,7 @@ export function ShiftReportPanel({ resolveBearer, refreshKey = 0 }: ShiftReportP
             </div>
 
             <div className="p-3.5 rounded-xl border border-neutral-200 space-y-2">
-              <div className="font-bold text-[#14261C]">Per Kanal Order</div>
+              <div className="font-bold text-[#181B1D]">Per Kanal Order</div>
               {summary.channelBreakdown.length === 0 ? (
                 <p className="text-neutral-500 m-0">Belum ada transaksi.</p>
               ) : (
@@ -232,7 +232,7 @@ export function ShiftReportPanel({ resolveBearer, refreshKey = 0 }: ShiftReportP
             </div>
 
             <div className="p-3.5 rounded-xl border border-neutral-200 space-y-2">
-              <div className="font-bold text-[#14261C]">Menu Terlaris</div>
+              <div className="font-bold text-[#181B1D]">Menu Terlaris</div>
               {summary.topProducts.length === 0 ? (
                 <p className="text-neutral-500 m-0">Belum ada transaksi.</p>
               ) : (
@@ -252,7 +252,7 @@ export function ShiftReportPanel({ resolveBearer, refreshKey = 0 }: ShiftReportP
 
           {summary.lowStockProducts.length > 0 && (
             <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex flex-wrap items-center gap-2 text-xs text-amber-950">
-              <AlertTriangle className="w-4 h-4 text-[#EA580C] shrink-0" />
+              <AlertTriangle className="w-4 h-4 text-[#E85B19] shrink-0" />
               <span className="font-bold">Perlu Restock:</span>
               <span>
                 {summary.lowStockProducts

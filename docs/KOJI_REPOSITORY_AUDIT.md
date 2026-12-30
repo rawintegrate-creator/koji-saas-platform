@@ -1,121 +1,94 @@
-# KOJI Repository Audit — Initial Risk Register
+# KOJI — Repository Intelligence & Baseline Audit
 
-Date: 2026-12-25  
-Branch: `redesign/backoffice-clean-system`  
-Scope: first-pass review of repository structure and selected core files. This is not a complete line-by-line security or dependency audit.
+**Date:** 2026-12-30  
+**Repository:** `https://github.com/rawintegrate-creator/koji-saas-platform`  
+**Active Branch:** `feat/koji-platform-foundation` (branched from `origin/main` @ `34db138`; current HEAD `ea3a680`)  
+**Product Specification:** `KOJI_MASTER_FINAL.md` (v3.0 Final Consolidated Baseline)
 
-## Verified repository observations
+---
 
-- Frontend stack includes React 19, TypeScript, Vite, Tailwind CSS 4 and Lucide.
-- Server stack includes Express and Firebase/Firestore integration.
-- Back Office is concentrated in a very large `src/components/backoffice/BackOffice.tsx` file, with domain components alongside it.
-- Existing domain surfaces include POS, orders, KDS, QR ordering, inventory, recipes, purchasing, suppliers, HR, attendance, payroll workflows, finance, reporting, CMS/site configuration, Knowledge Base and order chat.
-- Public landing experience is separate from Back Office components. Existing site configuration is a foundation for a tenant-aware Website & Commerce Studio.
-- ERP records include branch identifiers in several models. This does not prove tenant isolation.
-- Server persistence includes JSON-backed stores and staff account/token-revocation files.
-- Staff auth currently contains a fixed bootstrap-owner email allowlist. This is legacy KOJI SPACE-specific behavior and must be replaced with provisioned platform/tenant identity before general SaaS onboarding.
-- Firestore rules contain detailed schema validation, but tenant-level authorization must be audited collection by collection.
-- Existing order chat has useful order-linked behavior and should be migrated into a unified inbox without losing history.
+## 1. Baseline Verification Results (Executed 2026-12-30)
 
-## Priority risk register
-
-| Priority | Area | Finding / risk | Required action |
+| Check | Command | Result | Details |
 |---|---|---|---|
-| P0 | Tenant isolation | No verified end-to-end tenant context across every API, collection, file, job and realtime path | Build entity ownership matrix; implement server-side tenant context; add negative cross-tenant tests |
-| P0 | Staff identity | Bootstrap owner allowlist is hard-coded to a specific first tenant | Replace with platform operator and tenant membership provisioning; preserve a controlled migration for existing owner |
-| P0 | Session secret | Ephemeral fallback makes sessions unstable across restarts/instances | Production now fails closed without a configured 32+ character `STAFF_SESSION_SECRET`; provision via secret manager |
-| P0 | Persistence | JSON-backed mutable business data is unsafe as shared multi-instance transactional SaaS storage | Inventory stores; plan relational migration per domain with reconciliation and rollback |
-| P1 | Firestore rules | Existing validation does not by itself demonstrate tenant isolation | Review every collection rule and query; enforce tenant ownership and membership checks |
-| P1 | Branch authorization | Branch IDs exist in some entities, but ownership validation is unproven | Validate branch belongs to active tenant on every read/write |
-| P1 | Back Office structure | Large root component creates change and regression risk | Extract domain navigation, route boundaries and feature modules incrementally |
-| P1 | Public CMS/commerce | Existing site configuration is not yet proven tenant-aware or publish-workflow complete | Define tenant-scoped content model, preview, publish and public read API |
-| P1 | Chat | Existing order chat is order-centric | Preserve it; introduce unified inbox conversation model and channel adapters |
-| P2 | Quality | Package scripts expose typecheck/lint and build; test coverage baseline not established | Establish baseline and add unit, integration, isolation and end-to-end suites |
-| P2 | Observability | SaaS-wide tenant usage, audit, health and restore controls not verified | Add structured logs, metrics, audit, backups and restore drills |
+| Unit / Isolation Tests | `npx tsx server/platform/tenantContext.test.ts` | **PASS** | `8 / 8` tenant isolation & entitlement precedence tests passed |
+| TypeScript Check | `npm run lint` (`tsc --noEmit`) | **PASS** | `0` errors |
+| Production Build | `npm run build` (`vite build`) | **PASS** | Built in `3.98s`; `dist/assets/index-C0ymPlbc.js` is **3,811.98 kB** (`990.73 kB` gzip) — single monolithic chunk requiring route-level `React.lazy` splitting |
 
-## Immediate engineering sequence
+---
 
-1. Complete route/API/collection and read-write call graph inventory.
-2. Establish CI baseline: install, typecheck, build, and existing tests.
-3. Define canonical platform actor, tenant, membership, branch and request context.
-4. Implement and test authorization helpers before migrating business routes.
-5. Migrate one low-risk domain end-to-end as a reference slice.
-6. Apply the same tenant-scoped repository pattern domain by domain.
-7. Build Super Admin tenant lifecycle only after identity and tenant boundaries are reliable.
-8. Expand public CMS and commerce with tenant-domain resolution and draft/publish isolation.
+## 2. Actual Repository Structure & Component Inventory
 
-## Current patch in this branch
+### Frontend Entry & Routing (`src/`)
+- `src/App.tsx` (312 lines): Host-aware switch between `KojiOfficialMarketingSite` (default/`usekoji.rawdigital.tech`), `BackOfficeView` (`/backoffice`, `/staff`, `/admin`), and tenant storefront (`kojispace` host / `?tenant_storefront=1`). Lacks dedicated URL routing for `/auth/*`, `/platform/*`, `/app/*`, `/staff/*`, `/rnd/*` and lacks `React.lazy` code-splitting.
+- `src/components/marketing/` (13 files): Complete 20-section English-only tenant-neutral KOJI SaaS acquisition website (`KojiOfficialMarketingSite.tsx`, `MarketingHeader.tsx`, `MarketingHero.tsx`, `DeviceShowcaseSection.tsx`, `ModuleExplorerSection.tsx`, `DynamicBuildersSection.tsx`, `OperationalWorkflowsSection.tsx`, `PricingEstimatorSection.tsx`, `RequestDemoSection.tsx`, `KojiBuddyWidget.tsx`, `MarketingOverlays.tsx`, `MarketingThemeContext.tsx`, `marketingData.ts`).
+- `src/components/backoffice/` (33 files):
+  - `BackOffice.tsx` (**8,969 lines** verified) — monolithic workspace hosting legacy tabs + newly wired platform/R&D/builder tabs.
+  - `PlatformControlTab.tsx` (361 lines) — talks to `/api/platform/*`, TanStack Table v8 catalog, tenant create, entitlement override, audit viewer; embedded inside Back Office rather than standalone `/platform`.
+  - `DynamicBuildersTab.tsx` (385 lines) — `@dnd-kit/sortable` nav order + basic form field list on `/api/platform/builders/*`; currently hardcodes `'tenant-koji-space'`.
+  - `KojiRndStudioTab.tsx` (278 lines) — Recharts HPP vs Target Price bar chart + create/release on `/api/rnd/projects`; currently hardcodes `'tenant-koji-space'`.
+  - Existing domain modules: `PosConsole.tsx`, `KdsOrdersBoard.tsx`, `KdsOrderDrawer.tsx`, `AttendanceTab.tsx`, `ChecklistJobdeskTab.tsx`, `FinanceAutomationTabs.tsx`, `HrSuiteTabs.tsx`, `StockProcurementTabs.tsx`, `WarehouseRecipeTab.tsx`, `WarningLettersTab.tsx`, `StaffManagementTab.tsx`, `GrowthFlywheelTab.tsx`, `KnowledgeBaseTab.tsx`, `OrderChatPanel.tsx`, `ShiftRegisterPanel.tsx`, `ShiftReportPanel.tsx`, `StaffPortalAuthGate.tsx`, `CommandCenter.tsx`, `CommandPalette.tsx`.
+- `src/components/app/` (12 files): `BackOfficeView.tsx` (2,705 lines), `HomeView.tsx`, `CatalogView.tsx`, `BundleView.tsx`, `CartCheckoutView.tsx`, `OrderModeViews.tsx`, `TrackOrdersView.tsx`, `LoyaltyView.tsx`, `MyKojiView.tsx`, `SupportGuideWifiSettings.tsx`, `MemberAssistantPanel.tsx`, `AssetLibraryView.tsx`.
+- `src/components/public/` (4 files): `KojiFrontLanding.tsx` (Three.js 3D tenant storefront), `LandingView.tsx`, `AuthView.tsx`, `MemberOnboardingModal.tsx`.
 
-- Added KOJI platform blueprint and ADR-001.
-- Production staff session signing now requires an externally configured `STAFF_SESSION_SECRET` of at least 32 characters. Development retains an ephemeral local fallback.
-- Existing legacy bootstrap-owner identities remain temporarily intact; removing them without an identity migration could lock out the current flagship tenant.
-- No claim is made that tenant isolation, Super Admin, billing, or full SaaS conversion is complete.
+### Backend API & Persistence (`server.ts`, `server/`)
+- `server.ts` (789 lines): Express 4 server registering all route modules, file upload handlers, group orders, site-config, reverse geocoding, and SPA fallback.
+- `server/staffAuth.ts` (1,086 lines): Cookie + Bearer HMAC-SHA256 session auth, PBKDF2 password hashing, owner claim, registration approval queue, role updates. Persists to `data/staff-auth.json` + token revocation file. Production fails closed without 32+ char `STAFF_SESSION_SECRET`.
+- `server/platform/platformRoutes.ts` (319 lines) & `server/platform/platformStore.ts` (472 lines): Exposes `/api/platform/*` and `/api/rnd/*` including `POST /api/platform/leads`. Persists to `data/platform-state.json` even when `DATABASE_URL` is checked (SQL queries not yet wired into `PlatformStore`).
+- `server/db/migrations/001_multi_tenant_foundation.sql` (198 lines) & `server/db/postgresPool.ts` (68 lines): PostgreSQL DDL with RLS policies (`app.current_tenant_id`) on 7 tenant-owned tables (`brands`, `branches`, `tenant_memberships`, `tenant_entitlements`, `products`, `orders`, `rnd_projects`).
+- Legacy JSON / Firestore operational stores: `opsStore.ts`, `backofficeStore.ts`, `erpStore.ts`, `memberStore.ts`, `chatStore.ts`, `knowledgeStore.ts`, `notificationsStore.ts`, `liveHub.ts` (SSE partitioned by `tenantId` & `branchId`).
 
+---
 
-## Expanded route and persistence inventory (2026-12-25)
+## 3. Feature Implementation Matrix (Honest Status Classification)
 
-This section records the next-pass inspection of the current branch. It is an inventory, not a claim that every handler has received a line-by-line security review.
+States used per Section 1.3: `IMPLEMENTED` | `PARTIALLY_IMPLEMENTED` | `UI_ONLY` | `BLOCKED` | `NOT_IMPLEMENTED`.
 
-### Server route surfaces observed
+| Experience / Capability | Status | Evidence & Verified Gaps |
+|---|---|---|
+| KOJI Official Marketing Website (`usekoji.rawdigital.tech`) | `IMPLEMENTED` | 20 sections, English-only, zero tenant leaks, Light/Dark, 35-module explorer, Desktop/Tablet/Smartphone showcase, 10-param scope estimator, live `POST /api/platform/leads` verified |
+| Centralized Auth & Identity (`/auth/*`) | `PARTIALLY_IMPLEMENTED` | `staffAuth.ts` handles login/register/claim-owner/sessions; missing standalone `/auth/*` portal, password reset flow, MFA, active session management, tenant/outlet selection |
+| Experience 1: Platform Superadmin (`/platform/*`) | `PARTIALLY_IMPLEMENTED` | `PlatformControlTab.tsx` exists inside Back Office; missing standalone `/platform` shell, Tenant 360, suspend/reactivate, Lead Inbox UI + status/notes/assignment, Billing/Plans UI, Quotas, Feature Flags |
+| Experience 2: Tenant Back Office (`/app/*`) | `PARTIALLY_IMPLEMENTED` | Working POS, KDS, Attendance, Checklist, Finance, HR, Stock, Procurement, Warehouse, Recipe, SP, Loyalty, Chat; missing standalone `/app` shell, multi-tenant scoping across legacy stores, Menu & Pricing Studio versioning, Photo Reports, Table Mgmt, Delivery Dispatch, Digital Screens, HQ Command, Franchise, Investor Portal |
+| Dynamic Builders (Shift, Rules, Nav, Form) | `PARTIALLY_IMPLEMENTED` | `DynamicBuildersTab.tsx` persists basic nav order & form fields; missing Kanban Shift Builder (1–4+ shifts), Operational Rules Builder, role-preview navigation, conditional form logic, historical snapshots |
+| Experience 3: KOJI R&D Studio (`/rnd/*`) | `PARTIALLY_IMPLEMENTED` | `KojiRndStudioTab.tsx` creates/lists/releases basic projects; missing standalone `/rnd` portal, Ingredient Library, Formula Builder with sub-recipes/scaling, Versioning & Diff, Trial Batch Records, Sensory Scorecard, Compliance/Packaging, multi-role approval workflow |
+| Experience 4: Dedicated Staff Experience (`/staff/*`) | `NOT_IMPLEMENTED` | Staff currently reuse desktop Back Office; no dedicated mobile/tablet `/staff/*` portal |
+| Experience 5: Multi-Tenant Customer & Storefront | `PARTIALLY_IMPLEMENTED` | Working single-tenant storefront, cart, checkout, loyalty, QR, chat; missing multi-tenant domain resolution, Kiosk mode, dual-screen Customer Display, 3-domain chat separation |
+| PostgreSQL Production Persistence + RLS | `PARTIALLY_IMPLEMENTED` | `001_multi_tenant_foundation.sql` + `postgresPool.ts` exist; `DATABASE_URL` not yet provisioned on VPS; `PlatformStore` and legacy stores still persist to JSON files |
 
-The Express entry point is `server.ts`. It registers the following route modules:
+---
 
-- `server/staffAuth.ts` — staff status, owner claim, registration, login/logout, session introspection, password change, staff directory/requests, approval/rejection, activation, role changes and password reset.
-- `server/opsStore.ts` — order and POS operations (registered by `registerOpsStoreRoutes`).
-- `server/memberStore.ts` — member/customer operations.
-- `server/backofficeStore.ts` — warehouse items, recipes, inventory logs, attendance, QR tables/entries, service requests, job-desk templates/submissions, outlet issues, store config and shift register.
-- `server/erpStore.ts` — employees, shifts, payroll, stock checks/audits, central warehouse, transfers, suppliers, purchase orders, cashbook, automation, reports and warning-letter workflows.
-- `server/chatStore.ts` — order-linked customer/staff chat.
-- `server/knowledgeStore.ts` — Knowledge Base.
-- `server/notificationsStore.ts` — notifications.
-- Additional direct routes in `server.ts` include uploads, product image processing, Wi-Fi QR, attendance photo, QRIS settings, site config, group orders and map reverse lookup.
+## 4. Technical Debt & Risk Register
 
-### Verified architectural risks
+| Severity | Area | Verified Finding | Remediation Phase |
+|---|---|---|---|
+| **P0** | Cross-Tenant Context Bug | `platformRoutes.ts` reads `req.query.tenantId` / `req.body.tenantId` on `/api/rnd/*` and `/api/platform/builders/*` instead of resolving caller-verified tenant context | **Phase 1 (Immediate)** |
+| **P0** | Ephemeral Container JSON Storage | Live `usekoji-app` stores `data/platform-state.json` inside container without PostgreSQL or persistent volume | **Phase 1 / Phase 7** |
+| **P0** | Legacy Stores Single-Tenant | `opsStore`, `backofficeStore`, `erpStore`, `memberStore`, `chatStore` lack server-side `tenantId` + `branchId` enforcement | **Phase 1 → Phase 7** |
+| **P1** | Monolithic Initial Bundle | `dist/assets/index-*.js` is 3.81 MB because marketing, Back Office (8,969 lines), and Three.js load eagerly together | **Phase 1 (Immediate)** |
+| **P1** | Monolithic `BackOffice.tsx` | 8,969-line component creates high regression risk during feature development | **Phase 1 → Phase 4** |
+| **P1** | Hardcoded `'tenant-koji-space'` in Tabs | `KojiRndStudioTab`, `DynamicBuildersTab`, `PlatformControlTab` default to `'tenant-koji-space'` instead of active workspace context | **Phase 1 (Immediate)** |
+| **P2** | Dual Lockfiles (`package-lock.json` + `bun.lock`) | Risk of dependency drift between package managers | Standardize on `npm` / `package-lock.json` |
 
-1. **No canonical tenant request context is visible in the inspected route registration pattern.** Existing staff caller resolution returns email, role and staff account; it does not yet establish a trusted tenant membership + branch authorization context.
-2. **Branch defaults are unsafe as a SaaS boundary.** ERP shift, stock-check and transfer handlers include client/body-derived branch IDs and legacy defaults. Every such ID must be resolved against a branch owned by the authenticated tenant on the server.
-3. **JSON persistence is shared mutable state.** ERP, Back Office, chat and related stores use JSON read/write helpers. This is not a safe multi-instance transactional persistence layer for concurrent tenant workloads.
-4. **Legacy owner identity is product-specific.** Staff auth and Firestore rules both contain bootstrap owner email identities. Migration must provision platform operators and tenant memberships before retiring those identities.
-5. **Firestore schema validation is not tenant authorization.** The rules file has extensive field validation and a default-deny fallback, but collection-level access must separately prove tenant membership, branch access and immutable ownership.
-6. **Uploads and realtime need tenant boundaries too.** Static `/uploads`, live events, chat, notifications, exports, scheduled automation and backups must not become cross-tenant side channels.
-7. **CI/test baseline is absent from the current tree.** The repository currently has build and TypeScript lint scripts, but no checked-in workflow directory or test suite was found in the branch tree inspected for this pass.
+---
 
-### Required tenant ownership matrix
+## 5. Mandatory Reference Repository Evaluation Table
 
-Before changing a business endpoint, record for each entity:
-- owning `tenantId` (immutable after creation except controlled migration);
-- optional `branchId`, validated as belonging to that tenant;
-- permitted tenant roles and branch grants;
-- server route and service/repository that read or mutate it;
-- Firestore collection or current JSON file;
-- realtime topic, upload/export path and background job consumers;
-- migration source, idempotency key, reconciliation and rollback plan.
-
-### Mandatory request authorization contract
-
-- Resolve the actor from a verified server session.
-- Resolve platform-operator status separately from tenant membership.
-- Resolve the tenant from a trusted tenant domain / selected membership that the actor is authorized to access; never trust a raw client `tenantId` as authorization.
-- Resolve every requested branch by querying it under that tenant.
-- Apply tenant scope in the repository/service layer, not only in the UI.
-- Include tenant and branch context in audit events and realtime authorization.
-- Reject missing/ambiguous tenant context for tenant-owned writes.
-- Add negative tests proving Tenant A cannot read, mutate, enumerate, export or subscribe to Tenant B data.
-
-### Safe implementation order
-
-1. CI baseline and a test harness.
-2. Platform actor, tenant, membership and branch data model + migration plan.
-3. Central server-side tenant/branch authorization primitives and negative tests.
-4. One vertical reference slice (recommended: branch-scoped catalog or orders) with route, persistence, realtime and tests all tenant-aware.
-5. Migrate the next domain only after the reference slice passes isolation tests.
-6. Super Admin tenant lifecycle, entitlements and billing after identity boundaries exist.
-7. Tenant-aware CMS/storefront, domains and publishing.
-8. Inbox/channel adapters, AI context isolation, metering and commercial readiness.
-
-### Explicit non-goals for this pass
-
-- Do not remove existing POS, order, KDS, QR, loyalty, inventory, recipes, procurement, HR, finance, CMS, Knowledge Base or chat features.
-- Do not perform a blind JSON-to-database migration.
-- Do not make client-side hiding a substitute for server authorization.
-- Do not claim SaaS readiness until isolation tests, backup/restore drills and production deployment checks pass.
+| # | Repository | Relevant Capabilities | Why Relevant to KOJI | Existing KOJI Equivalent | Recommended Adoption | Integration Risks | Decision |
+|---|---|---|---|---|---|---|---|
+| 1 | `shadcn-ui/ui` | Accessible copy-owned UI primitives & patterns | Enterprise forms, dialogs, tabs, sheets, tables across 6 portals | Custom Tailwind components + `KojiDataGrid` | Adopt component patterns & shared `src/components/ui/` primitives selectively | Style drift if mixed with legacy CSS | **ADOPT PATTERNS** |
+| 2 | `radix-ui/primitives` | Accessible focus traps, popovers, dialogs, dropdowns | Complex enterprise overlays (Tenant 360 drawers, mega menus, modals) | Custom modal/overlay handlers | Add selectively when building complex menus/dialogs in Phases 2–4 | Bundle overhead if installed wholesale | **DEFER / SELECTIVE** |
+| 3 | `TanStack/table` | Headless sorting, filtering, pagination, column visibility | Tenant Directory, Lead Inbox, Feature Catalog, Audit Logs, Inventory Grids | **Already installed (`@tanstack/react-table@8.21.3`)** via `KojiDataGrid.tsx` | Expand `KojiDataGrid` across Superadmin, R&D & Back Office tables | v9 breaking changes (keep pinned at v8) | **ADOPTED (EXPAND)** |
+| 4 | `TanStack/query` | Server-state caching, invalidation, optimistic updates, retries | Multi-portal API state (`/platform`, `/app`, `/rnd`, `/staff`) | Manual `useEffect` + `useState` fetches | Evaluate/adopt in Phase 2 when portals grow multi-view data dependencies | Boilerplate if mixed half-way with `KojiContext` | **DEFER TO PHASE 2** |
+| 5 | `react-hook-form/react-hook-form` | Performant uncontrolled form state & field arrays | Formula Builder, Dynamic Form Builder, Tenant Onboarding, Menu Studio | Controlled `useState` forms | Adopt for complex multi-field forms (R&D Formula Builder & Menu Studio) | React 19 peer check required before install | **DEFER TO PHASE 3** |
+| 6 | `colinhacks/zod` | Runtime TypeScript schema validation (frontend + backend) | Shared API request/response contracts, dynamic form validation, safe env parsing | Manual `String(req.body?.x)` checks | Install `zod` in Phase 1/2 for shared backend/frontend API contracts | Minimal risk; tiny footprint | **RECOMMEND ADOPTION** |
+| 7 | `motiondivision/motion` | Layout animations, springs, AnimatePresence, reduced-motion | Floating glass header, device showcase, drawer transitions | **Already installed (`motion@12.23.24`)** | Keep as single animation engine; enforce restrained enterprise timing | Heavy animation on POS/KDS forbidden | **ADOPTED** |
+| 8 | `DavidHDev/react-bits` | Interactive UI micro-patterns & visual storytelling | Marketing polish & subtle enterprise micro-interactions | Custom CSS + `motion` | Extract isolated patterns only where UX benefits; never install blindly | Decorative bloat hurts enterprise density | **PATTERN REFERENCE ONLY** |
+| 9 | `magicuidesign/magicui` | SaaS marketing sections, animated flow beams, bento grids | Architecture flow diagrams & marketing visuals | Custom `OperationalWorkflowsSection` + `motion` | Reference for animated workflow connections only | Risk of generic startup look if overused | **PATTERN REFERENCE ONLY** |
+| 10 | `recharts/recharts` | Declarative responsive SVG charts | Executive analytics, R&D HPP vs Margin charts, quota consumption | **Already installed (`recharts@3.11.3`)** | Standardize all charts on Recharts with KOJI analytics palette | Needs accessible text/table fallback | **ADOPTED** |
+| 11 | `lucide-icons/lucide` | Consistent geometric stroke icon system | Unified iconography across all 6 portals | **Already installed (`lucide-react@1.87.0`)** + 35 custom module SVGs | Keep as sole UI icon library | None | **ADOPTED** |
+| 12 | `prisma/prisma` | Schema-first ORM & migration tooling | Relational PostgreSQL modeling | `pg@8.23.1` + raw SQL `001_multi_tenant_foundation.sql` | Do **not** adopt alongside raw `pg`/Drizzle; Prisma binary overhead + RLS transaction friction | Heavy client engine, slower cold starts in Alpine Docker | **REJECT (USE PG / DRIZZLE)** |
+| 13 | `drizzle-team/drizzle-orm` | Lightweight SQL-first typed TypeScript ORM | Clean typed PostgreSQL queries with full `withTenantTransaction` RLS control | `pg@8.23.1` pool + SQL migrations | Adopt when wiring PostgreSQL repositories in Phase 1/7 (works natively over existing `pg` Pool) | Requires disciplined migration generation | **RECOMMEND FOR PG LAYER** |
+| 14 | `postgres/postgres` | ACID relational DB + Row-Level Security (RLS) | System of record for multi-tenant SaaS transactions, inventory, R&D, billing | `pg@8.23.1` + `001_multi_tenant_foundation.sql` | Primary production database; deploy via Dokploy & wire `DATABASE_URL` | Requires zero-downtime migration from JSON | **ADOPTED (TARGET DB)** |
+| 15 | `taskforcesh/bullmq` | Redis-backed reliable job queues, retries, DLQ | Webhooks, scheduled menu publishing, payroll/export jobs, dunning | None (synchronous Express handlers) | Adopt in Phase 6/7 once Redis is provisioned | Adds Redis infrastructure dependency | **DEFER TO PHASE 6** |
+| 16 | `triggerdotdev/trigger.dev` | Managed background workflow orchestration | Long-running AI/report/integration jobs | None | Optional alternative to BullMQ only if managed cloud orchestration preferred | External service lock-in vs self-hosted VPS | **DEFER / OPTIONAL** |

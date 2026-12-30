@@ -939,36 +939,36 @@ export function BackOfficeView() {
   }
 
   const cmsContentNode = (
-    <div className="max-w-7xl mx-auto w-full space-y-5">
-      {/* Top Action Header */}
-      <div className="koji-card p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+    <div className="max-w-7xl mx-auto w-full space-y-5 font-sans">
+      {/* Top Action Header — Unified KOJI Clean Orange CMS */}
+      <div className="bg-white border border-[#E3E5E8] rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xs">
         <div className="flex items-start gap-3">
           <button
             type="button"
             onClick={() => navigate('home')}
-            aria-label="Lihat Storefront"
-            title="Lihat Storefront"
-            className="w-10 h-10 rounded-full bg-koji-canvas border border-koji-border flex items-center justify-center text-koji-forest shrink-0 cursor-pointer"
+            aria-label="Preview Storefront"
+            title="Preview Storefront"
+            className="w-10 h-10 rounded-xl bg-[#F5F6F8] border border-[#E3E5E8] hover:border-[#E85B19] flex items-center justify-center text-[#181B1D] shrink-0 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-koji-forest text-koji-cream text-[10px] font-bold uppercase tracking-wider">
-                <SlidersHorizontal className="w-3 h-3 text-koji-amber" />
-                Back Office CMS
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FFF1E8] text-[#CE480F] text-[10px] font-bold uppercase tracking-wider">
+                <SlidersHorizontal className="w-3 h-3 text-[#E85B19]" />
+                KOJI Storefront CMS
               </span>
               {isDirty && (
-                <span className="px-2.5 py-0.5 rounded-full bg-koji-amber/15 text-koji-amber text-[10px] font-bold">
-                  Belum Disimpan
+                <span className="px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-[#A96500] text-[10px] font-bold">
+                  Unsaved Changes
                 </span>
               )}
             </div>
-            <h1 className="font-display font-extrabold text-xl sm:text-2xl text-koji-forest mt-1">
-              Pengaturan Tampilan Depan & Konten Koji
+            <h1 className="font-display font-extrabold text-xl sm:text-2xl text-[#181B1D] mt-1">
+              Storefront Identity &amp; Content Studio
             </h1>
-            <p className="text-xs text-koji-ink/65 mt-0.5">
-              Atur logo, ikon Coffee Break, foto & overlay hitam, Mode Home, Cerita Koji, hingga info outlet secara langsung.
+            <p className="text-xs text-[#64676D] mt-0.5">
+              Configure tenant brand logo, photography, home slides, brand story, and outlet information live.
             </p>
           </div>
         </div>
@@ -977,46 +977,46 @@ export function BackOfficeView() {
           <button
             type="button"
             onClick={() => navigate('home')}
-            className="px-3.5 py-2 rounded-full bg-koji-canvas border border-koji-border text-xs font-semibold text-koji-forest inline-flex items-center gap-1.5 hover:border-koji-forest/35"
+            className="px-3.5 h-9 rounded-xl bg-[#F5F6F8] border border-[#E3E5E8] text-xs font-semibold text-[#181B1D] inline-flex items-center gap-1.5 hover:border-[#E85B19] cursor-pointer"
           >
             <Eye className="w-3.5 h-3.5" />
-            Lihat Home
+            Preview Home
           </button>
           <button
             type="button"
             onClick={() => navigate('landing')}
-            className="px-3.5 py-2 rounded-full bg-koji-canvas border border-koji-border text-xs font-semibold text-koji-forest inline-flex items-center gap-1.5 hover:border-koji-forest/35"
+            className="px-3.5 h-9 rounded-xl bg-[#F5F6F8] border border-[#E3E5E8] text-xs font-semibold text-[#181B1D] inline-flex items-center gap-1.5 hover:border-[#E85B19] cursor-pointer"
           >
             <BookOpen className="w-3.5 h-3.5" />
-            Lihat Cerita Koji
+            Brand Story
           </button>
 
           {!confirmReset ? (
             <button
               type="button"
               onClick={() => setConfirmReset(true)}
-              className="px-3.5 py-2 rounded-full bg-white border border-koji-border text-xs font-semibold text-koji-vermilion inline-flex items-center gap-1.5"
+              className="px-3.5 h-9 rounded-xl bg-white border border-red-200 text-xs font-semibold text-[#C73535] inline-flex items-center gap-1.5 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Reset Default
             </button>
           ) : (
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-koji-vermilion/10 border border-koji-vermilion/25">
-              <span className="text-[11px] font-semibold text-koji-vermilion">Reset semua?</span>
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-red-50 border border-red-200">
+              <span className="text-[11px] font-semibold text-[#C73535]">Reset all?</span>
               <button
                 type="button"
                 onClick={handleReset}
                 disabled={siteConfigSaving}
-                className="px-2.5 py-1 rounded-full bg-koji-vermilion text-white text-[11px] font-bold"
+                className="px-2.5 py-1 rounded-lg bg-[#C73535] text-white text-[11px] font-bold cursor-pointer"
               >
-                Ya
+                Confirm
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmReset(false)}
-                className="px-2 py-1 rounded-full bg-white text-[11px] font-semibold"
+                className="px-2 py-1 rounded-lg bg-white text-[11px] font-semibold cursor-pointer"
               >
-                Batal
+                Cancel
               </button>
             </div>
           )}
@@ -1025,16 +1025,16 @@ export function BackOfficeView() {
             type="button"
             onClick={handleSave}
             disabled={siteConfigSaving}
-            className="px-5 py-2.5 rounded-full bg-koji-cta hover:bg-koji-cta-hover disabled:opacity-60 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 shadow-md shadow-koji-cta/25 transition-colors"
+            className="px-5 h-10 rounded-xl bg-[#E85B19] hover:bg-[#CE480F] disabled:opacity-60 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
           >
             <Save className="w-4 h-4" />
-            {siteConfigSaving ? 'Menyimpan...' : 'Simpan & Terapkan'}
+            {siteConfigSaving ? 'Saving...' : 'Save & Publish'}
           </button>
         </div>
       </div>
 
-      {/* Section Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+      {/* Section Tabs — Unified KOJI Clean Orange Segmented Tabs */}
+      <div className="inline-flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-[#ECEDE9] border border-[#DFE3DB]">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -1043,13 +1043,13 @@ export function BackOfficeView() {
               key={t.id}
               type="button"
               onClick={() => setActiveTab(t.id)}
-              className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 active
-                  ? 'bg-koji-forest text-koji-cream'
-                  : 'bg-white border border-koji-border text-koji-ink/75 hover:border-koji-forest/35'
+                  ? 'bg-[#E85B19] text-white shadow-xs'
+                  : 'text-[#52585D] hover:text-[#181B1D] hover:bg-white/60'
               }`}
             >
-              <Icon className="w-4 h-4 text-koji-amber" />
+              <Icon className="w-3.5 h-3.5" />
               {t.label}
             </button>
           );

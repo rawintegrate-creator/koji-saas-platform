@@ -81,12 +81,12 @@ export function QrDigitalWelcomeModal({
     <div className="fixed inset-0 z-[105] flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div className="absolute inset-0 bg-black/65 backdrop-blur-xs" onClick={onClose} />
       <div
-        className="relative w-full sm:max-w-lg max-h-[92vh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl bg-[#F7F6F2] text-[#14261C] shadow-2xl border border-[#14261C]/15"
+        className="relative w-full sm:max-w-lg max-h-[92vh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl bg-[#F7F6F2] text-[#181B1D] shadow-2xl border border-[#181B1D]/15"
         role="dialog"
         aria-label="Sambutan Meja Koji Space"
       >
         {/* Top Hospitality Header */}
-        <div className="bg-[#14261C] text-[#F7F6F2] px-5 pt-6 pb-5 rounded-t-3xl relative">
+        <div className="bg-[#181B1D] text-[#F7F6F2] px-5 pt-6 pb-5 rounded-t-3xl relative">
           <button
             type="button"
             onClick={onClose}
@@ -99,7 +99,7 @@ export function QrDigitalWelcomeModal({
           <div className="flex items-center gap-3 pr-12">
             <KojiLogoMark
               className="w-10 h-10 shrink-0"
-              colors={['#F7F6F2', '#EA580C', '#F7F6F2', '#FFB27A']}
+              colors={['#F7F6F2', '#E85B19', '#F7F6F2', '#FFB27A']}
             />
             <div className="min-w-0">
               <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#FFB27A] font-semibold">
@@ -147,17 +147,17 @@ export function QrDigitalWelcomeModal({
           )}
 
           {activeCampaign && (
-            <div className="rounded-2xl bg-[#14261C]/6 border border-[#14261C]/15 p-3.5 space-y-1">
+            <div className="rounded-2xl bg-[#181B1D]/6 border border-[#181B1D]/15 p-3.5 space-y-1">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-mono uppercase tracking-wider font-bold text-[#EA580C]">
+                <span className="text-[11px] font-mono uppercase tracking-wider font-bold text-[#E85B19]">
                   {activeCampaign.badge}
                 </span>
-                <span className="text-[11px] font-mono text-[#14261C]/65">
+                <span className="text-[11px] font-mono text-[#181B1D]/65">
                   Campaign Aktif
                 </span>
               </div>
-              <div className="text-sm font-bold text-[#14261C]">{activeCampaign.offerText}</div>
-              <div className="text-xs text-[#14261C]/70">{activeCampaign.subheadline}</div>
+              <div className="text-sm font-bold text-[#181B1D]">{activeCampaign.offerText}</div>
+              <div className="text-xs text-[#181B1D]/70">{activeCampaign.subheadline}</div>
             </div>
           )}
 
@@ -169,7 +169,7 @@ export function QrDigitalWelcomeModal({
                 onClose();
                 onOrderNow();
               }}
-              className="min-h-[52px] px-4 py-3 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-xs flex items-center justify-between gap-2 cursor-pointer col-span-2"
+              className="min-h-[52px] px-4 py-3 rounded-2xl bg-[#E85B19] hover:bg-[#C2410C] text-white font-bold text-xs flex items-center justify-between gap-2 cursor-pointer col-span-2"
             >
               <span className="inline-flex items-center gap-2 text-sm">
                 <Coffee className="w-4 h-4" />
@@ -184,9 +184,9 @@ export function QrDigitalWelcomeModal({
                 onClose();
                 onExploreMenu();
               }}
-              className="min-h-[48px] px-3.5 py-2.5 rounded-2xl bg-white border border-[#14261C]/15 hover:border-[#14261C]/35 text-[#14261C] font-semibold text-xs flex items-center gap-2 cursor-pointer text-left"
+              className="min-h-[48px] px-3.5 py-2.5 rounded-2xl bg-white border border-[#181B1D]/15 hover:border-[#181B1D]/35 text-[#181B1D] font-semibold text-xs flex items-center gap-2 cursor-pointer text-left"
             >
-              <Compass className="w-4 h-4 text-[#EA580C] shrink-0" />
+              <Compass className="w-4 h-4 text-[#E85B19] shrink-0" />
               <span>Explore Menu</span>
             </button>
 
@@ -196,9 +196,9 @@ export function QrDigitalWelcomeModal({
                 onClose();
                 onViewBundles();
               }}
-              className="min-h-[48px] px-3.5 py-2.5 rounded-2xl bg-white border border-[#14261C]/15 hover:border-[#14261C]/35 text-[#14261C] font-semibold text-xs flex items-center gap-2 cursor-pointer text-left"
+              className="min-h-[48px] px-3.5 py-2.5 rounded-2xl bg-white border border-[#181B1D]/15 hover:border-[#181B1D]/35 text-[#181B1D] font-semibold text-xs flex items-center gap-2 cursor-pointer text-left"
             >
-              <Layers className="w-4 h-4 text-[#EA580C] shrink-0" />
+              <Layers className="w-4 h-4 text-[#E85B19] shrink-0" />
               <span>View Bundles</span>
             </button>
 
@@ -208,9 +208,9 @@ export function QrDigitalWelcomeModal({
                 onClose();
                 onAskBarista();
               }}
-              className="min-h-[48px] px-3.5 py-2.5 rounded-2xl bg-white border border-[#14261C]/15 hover:border-[#14261C]/35 text-[#14261C] font-semibold text-xs flex items-center gap-2 cursor-pointer text-left"
+              className="min-h-[48px] px-3.5 py-2.5 rounded-2xl bg-white border border-[#181B1D]/15 hover:border-[#181B1D]/35 text-[#181B1D] font-semibold text-xs flex items-center gap-2 cursor-pointer text-left"
             >
-              <MessageCircle className="w-4 h-4 text-[#14261C] shrink-0" />
+              <MessageCircle className="w-4 h-4 text-[#181B1D] shrink-0" />
               <span>Ask Barista</span>
             </button>
 
@@ -220,9 +220,9 @@ export function QrDigitalWelcomeModal({
                 onClose();
                 onAccessWifi();
               }}
-              className="min-h-[48px] px-3.5 py-2.5 rounded-2xl bg-white border border-[#14261C]/15 hover:border-[#14261C]/35 text-[#14261C] font-semibold text-xs flex items-center gap-2 cursor-pointer text-left"
+              className="min-h-[48px] px-3.5 py-2.5 rounded-2xl bg-white border border-[#181B1D]/15 hover:border-[#181B1D]/35 text-[#181B1D] font-semibold text-xs flex items-center gap-2 cursor-pointer text-left"
             >
-              <Wifi className="w-4 h-4 text-[#14261C] shrink-0" />
+              <Wifi className="w-4 h-4 text-[#181B1D] shrink-0" />
               <span>Access Wi-Fi</span>
             </button>
 
@@ -232,7 +232,7 @@ export function QrDigitalWelcomeModal({
                 onClose();
                 onExploreMyKoji();
               }}
-              className="min-h-[48px] px-3.5 py-2.5 rounded-2xl bg-[#14261C] text-[#F7F6F2] font-semibold text-xs flex items-center gap-2 cursor-pointer text-left"
+              className="min-h-[48px] px-3.5 py-2.5 rounded-2xl bg-[#181B1D] text-[#F7F6F2] font-semibold text-xs flex items-center gap-2 cursor-pointer text-left"
             >
               <Gift className="w-4 h-4 text-[#FFB27A] shrink-0" />
               <span>{member ? 'Explore My Koji' : 'Join My Koji'}</span>
@@ -244,36 +244,36 @@ export function QrDigitalWelcomeModal({
                 onClose();
                 onOpenMenu3D();
               }}
-              className="min-h-[48px] px-3.5 py-2.5 rounded-2xl bg-white border border-[#14261C]/15 hover:border-[#14261C]/35 text-[#14261C] font-semibold text-xs flex items-center gap-2 cursor-pointer text-left"
+              className="min-h-[48px] px-3.5 py-2.5 rounded-2xl bg-white border border-[#181B1D]/15 hover:border-[#181B1D]/35 text-[#181B1D] font-semibold text-xs flex items-center gap-2 cursor-pointer text-left"
             >
-              <Sparkles className="w-4 h-4 text-[#EA580C] shrink-0" />
+              <Sparkles className="w-4 h-4 text-[#E85B19] shrink-0" />
               <span>Menu 3D Showcase</span>
             </button>
           </div>
 
           {/* Progressive Disclosure: Branch Info & Facilities */}
-          <div className="rounded-2xl bg-white border border-[#14261C]/12 p-3.5 space-y-2">
+          <div className="rounded-2xl bg-white border border-[#181B1D]/12 p-3.5 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-semibold text-[#14261C]">
-                <MapPin className="w-3.5 h-3.5 text-[#EA580C] shrink-0" />
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#181B1D]">
+                <MapPin className="w-3.5 h-3.5 text-[#E85B19] shrink-0" />
                 <span className="truncate">{branch.openHours}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setShowFacilities((s) => !s)}
-                className="text-[11px] font-bold text-[#EA580C] cursor-pointer shrink-0 py-1 px-2"
+                className="text-[11px] font-bold text-[#E85B19] cursor-pointer shrink-0 py-1 px-2"
               >
                 {showFacilities ? 'Tutup Info' : 'Fasilitas & Lokasi'}
               </button>
             </div>
             {showFacilities && (
-              <div className="pt-2 border-t border-[#14261C]/10 space-y-2 text-xs text-[#14261C]/80">
+              <div className="pt-2 border-t border-[#181B1D]/10 space-y-2 text-xs text-[#181B1D]/80">
                 <p className="m-0">{branch.address}</p>
                 <div className="flex flex-wrap gap-1.5">
                   {(branch.facilities || []).map((fac) => (
                     <span
                       key={fac}
-                      className="px-2.5 py-1 rounded-lg bg-[#F7F6F2] border border-[#14261C]/10 text-[11px] font-medium"
+                      className="px-2.5 py-1 rounded-lg bg-[#F7F6F2] border border-[#181B1D]/10 text-[11px] font-medium"
                     >
                       {fac}
                     </span>
@@ -285,7 +285,7 @@ export function QrDigitalWelcomeModal({
                     onClose();
                     onOpenTablePicker();
                   }}
-                  className="text-[11px] font-semibold text-[#14261C] underline cursor-pointer"
+                  className="text-[11px] font-semibold text-[#181B1D] underline cursor-pointer"
                 >
                   {isTable ? 'Ganti nomor meja lain' : 'Sudah duduk? Pilih nomor meja Anda'}
                 </button>
@@ -345,7 +345,7 @@ export function WifiAccessSheet({
         aria-hidden="true"
       />
       <div
-        className="relative w-full max-w-[320px] max-h-[86dvh] overflow-y-auto rounded-[24px] bg-[#F2F1ED] text-[#14261C] shadow-[0_24px_64px_-12px_rgba(0,0,0,0.45)]"
+        className="relative w-full max-w-[320px] max-h-[86dvh] overflow-y-auto rounded-[24px] bg-[#F2F1ED] text-[#181B1D] shadow-[0_24px_64px_-12px_rgba(0,0,0,0.45)]"
         role="dialog"
         aria-modal="true"
         aria-label="Akses Wi-Fi Tamu Koji Space"
@@ -353,19 +353,19 @@ export function WifiAccessSheet({
         {/* Header */}
         <div className="px-4 pt-4 pb-2.5 flex items-start justify-between gap-2.5">
           <div className="min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#EA580C]">
+            <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#E85B19]">
               Wi-Fi Tamu
             </div>
             <h3 className="text-[20px] leading-tight font-bold tracking-[-0.02em] mt-0.5 m-0">
               Bergabung ke Wi-Fi
             </h3>
-            <p className="text-[11px] text-[#14261C]/55 mt-0.5 mb-0 truncate">{branch.name}</p>
+            <p className="text-[11px] text-[#181B1D]/55 mt-0.5 mb-0 truncate">{branch.name}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup Wi-Fi"
-            className="w-9 h-9 shrink-0 rounded-full bg-[#14261C]/8 hover:bg-[#14261C]/14 flex items-center justify-center cursor-pointer transition-colors"
+            className="w-9 h-9 shrink-0 rounded-full bg-[#181B1D]/8 hover:bg-[#181B1D]/14 flex items-center justify-center cursor-pointer transition-colors"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -391,12 +391,12 @@ export function WifiAccessSheet({
                   />
                 )}
               </div>
-              <p className="text-[11px] leading-snug text-[#14261C]/55 m-0 max-w-[220px]">
+              <p className="text-[11px] leading-snug text-[#181B1D]/55 m-0 max-w-[220px]">
                 Arahkan kamera ponsel ke QR ini untuk langsung tersambung ke{' '}
-                <span className="font-semibold text-[#14261C]">{branch.wifiSsid}</span>.
+                <span className="font-semibold text-[#181B1D]">{branch.wifiSsid}</span>.
               </p>
               {isCaptivePortal && (
-                <p className="text-[11px] leading-snug text-[#EA580C] m-0 max-w-[220px]">
+                <p className="text-[11px] leading-snug text-[#E85B19] m-0 max-w-[220px]">
                   Jaringan ini memakai captive portal: setelah tersambung, buka halaman login portal
                   untuk menyelesaikan autentikasi.
                 </p>
@@ -408,22 +408,22 @@ export function WifiAccessSheet({
           <div className="rounded-[12px] bg-white overflow-hidden shadow-[0_1px_2px_rgba(20,38,28,0.06)]">
             <div className="px-3 py-2 flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <div className="text-[11px] text-[#14261C]/50">Nama Jaringan</div>
+                <div className="text-[11px] text-[#181B1D]/50">Nama Jaringan</div>
                 <div className="text-[13px] font-semibold mt-0.5 truncate">{branch.wifiSsid}</div>
               </div>
               <button
                 type="button"
                 onClick={() => void copyValue('ssid')}
-                className="min-h-[44px] px-1 text-[12px] font-semibold text-[#EA580C] cursor-pointer shrink-0"
+                className="min-h-[44px] px-1 text-[12px] font-semibold text-[#E85B19] cursor-pointer shrink-0"
               >
                 {copied === 'ssid' ? 'Tersalin' : 'Salin'}
               </button>
             </div>
 
             {!isOpenNetwork && (
-              <div className="px-3 py-2 flex items-center justify-between gap-2 border-t border-[#14261C]/8">
+              <div className="px-3 py-2 flex items-center justify-between gap-2 border-t border-[#181B1D]/8">
                 <div className="min-w-0">
-                  <div className="text-[11px] text-[#14261C]/50">Kata Sandi</div>
+                  <div className="text-[11px] text-[#181B1D]/50">Kata Sandi</div>
                   <div className="text-[13px] font-semibold font-mono mt-0.5 truncate">
                     {branch.wifiPassword || 'Tidak memerlukan sandi'}
                   </div>
@@ -432,7 +432,7 @@ export function WifiAccessSheet({
                   <button
                     type="button"
                     onClick={() => void copyValue('password')}
-                    className="min-h-[44px] px-1 text-[12px] font-semibold text-[#EA580C] cursor-pointer shrink-0"
+                    className="min-h-[44px] px-1 text-[12px] font-semibold text-[#E85B19] cursor-pointer shrink-0"
                   >
                     {copied === 'password' ? 'Tersalin' : 'Salin'}
                   </button>
@@ -440,13 +440,13 @@ export function WifiAccessSheet({
               </div>
             )}
 
-            <div className="px-3 py-2 flex items-center justify-between gap-2 border-t border-[#14261C]/8">
-              <div className="text-[11px] text-[#14261C]/50">Keamanan</div>
+            <div className="px-3 py-2 flex items-center justify-between gap-2 border-t border-[#181B1D]/8">
+              <div className="text-[11px] text-[#181B1D]/50">Keamanan</div>
               <span className="text-[12px] font-semibold">{branch.wifiSecurity}</span>
             </div>
           </div>
 
-          <p className="text-[10.5px] leading-snug text-[#14261C]/55 m-0 px-1">
+          <p className="text-[10.5px] leading-snug text-[#181B1D]/55 m-0 px-1">
             {branch.wifiNote ||
               'Sambungkan perangkat Anda melalui menu Pengaturan Wi-Fi ke SSID di atas. Anda dapat langsung menjelajahi menu & memesan sebagai tamu tanpa wajib mendaftar.'}
           </p>
@@ -458,7 +458,7 @@ export function WifiAccessSheet({
               onClose();
               onContinueAsGuest();
             }}
-            className="w-full min-h-[44px] px-4 py-2.5 rounded-[12px] bg-[#EA580C] hover:bg-[#C2410C] active:scale-[0.99] text-white font-semibold text-[13px] inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+            className="w-full min-h-[44px] px-4 py-2.5 rounded-[12px] bg-[#E85B19] hover:bg-[#C2410C] active:scale-[0.99] text-white font-semibold text-[13px] inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
           >
             <span>Lanjutkan sebagai Guest</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -467,7 +467,7 @@ export function WifiAccessSheet({
           <button
             type="button"
             onClick={onClose}
-            className="w-full min-h-[40px] text-[12px] font-semibold text-[#14261C]/60 cursor-pointer"
+            className="w-full min-h-[40px] text-[12px] font-semibold text-[#181B1D]/60 cursor-pointer"
           >
             Nanti saja
           </button>
@@ -556,11 +556,11 @@ export function TableServiceSheet({
     <div className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div className="absolute inset-0 bg-black/65 backdrop-blur-xs" onClick={onClose} />
       <div
-        className="relative w-full sm:max-w-lg max-h-[90vh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl bg-[#F7F6F2] text-[#14261C] shadow-2xl border border-[#14261C]/15"
+        className="relative w-full sm:max-w-lg max-h-[90vh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl bg-[#F7F6F2] text-[#181B1D] shadow-2xl border border-[#181B1D]/15"
         role="dialog"
         aria-label="Layanan Meja & Panggil Barista"
       >
-        <div className="bg-[#14261C] text-[#F7F6F2] px-5 py-4 flex items-center justify-between">
+        <div className="bg-[#181B1D] text-[#F7F6F2] px-5 py-4 flex items-center justify-between">
           <div>
             <div className="text-[11px] font-mono uppercase tracking-wider text-[#FFB27A]">
               Hospitality Table Service
@@ -581,8 +581,8 @@ export function TableServiceSheet({
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           {!tableCode && (
-            <div className="rounded-2xl bg-white border border-[#14261C]/12 p-3 space-y-2">
-              <div className="text-xs font-bold text-[#14261C]">Pilih Nomor Meja Anda</div>
+            <div className="rounded-2xl bg-white border border-[#181B1D]/12 p-3 space-y-2">
+              <div className="text-xs font-bold text-[#181B1D]">Pilih Nomor Meja Anda</div>
               <div className="flex flex-wrap gap-1.5">
                 {qrTables
                   .filter((t) => t.active)
@@ -591,7 +591,7 @@ export function TableServiceSheet({
                       key={t.id}
                       type="button"
                       onClick={() => onSelectTableCode(t.tableCode)}
-                      className="min-h-[40px] px-3 py-1.5 rounded-xl border border-[#14261C]/20 bg-[#F7F6F2] text-xs font-bold cursor-pointer hover:bg-[#14261C] hover:text-[#F7F6F2]"
+                      className="min-h-[40px] px-3 py-1.5 rounded-xl border border-[#181B1D]/20 bg-[#F7F6F2] text-xs font-bold cursor-pointer hover:bg-[#181B1D] hover:text-[#F7F6F2]"
                     >
                       Meja {t.tableCode}
                     </button>
@@ -616,12 +616,12 @@ export function TableServiceSheet({
                   }}
                   className={`min-h-[56px] p-3 rounded-2xl border text-left cursor-pointer transition-colors ${
                     active
-                      ? 'bg-[#14261C] text-[#F7F6F2] border-[#14261C]'
-                      : 'bg-white text-[#14261C] border-[#14261C]/12 hover:border-[#14261C]/35'
+                      ? 'bg-[#181B1D] text-[#F7F6F2] border-[#181B1D]'
+                      : 'bg-white text-[#181B1D] border-[#181B1D]/12 hover:border-[#181B1D]/35'
                   }`}
                 >
                   <div className="text-xs font-bold">{opt.label}</div>
-                  <div className={`text-[11px] mt-0.5 ${active ? 'text-[#F7F6F2]/75' : 'text-[#14261C]/65'}`}>
+                  <div className={`text-[11px] mt-0.5 ${active ? 'text-[#F7F6F2]/75' : 'text-[#181B1D]/65'}`}>
                     {opt.description}
                   </div>
                 </button>
@@ -640,10 +640,10 @@ export function TableServiceSheet({
                 if (statusMsg) setStatusMsg(null);
               }}
               placeholder={SERVICE_NOTE_PLACEHOLDER[selectedType]}
-              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white border border-[#14261C]/15 text-xs focus:outline-none focus:border-[#14261C]"
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white border border-[#181B1D]/15 text-xs focus:outline-none focus:border-[#181B1D]"
             />
             {serviceNoteHint(selectedType) ? (
-              <p className="text-[11px] mt-1 text-[#14261C]/65">{serviceNoteHint(selectedType)}</p>
+              <p className="text-[11px] mt-1 text-[#181B1D]/65">{serviceNoteHint(selectedType)}</p>
             ) : null}
           </div>
 
@@ -663,37 +663,37 @@ export function TableServiceSheet({
           <button
             type="submit"
             disabled={submitting || !tableCode}
-            className="w-full min-h-[48px] px-5 py-3 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-xs cursor-pointer disabled:opacity-45"
+            className="w-full min-h-[48px] px-5 py-3 rounded-2xl bg-[#E85B19] hover:bg-[#C2410C] text-white font-bold text-xs cursor-pointer disabled:opacity-45"
           >
             {submitting ? 'Mengirim Permintaan...' : `Kirim Permintaan ke Tim Koji${tableCode ? ` (Meja ${tableCode})` : ''}`}
           </button>
 
           {recentRequests.length > 0 && (
-            <div className="pt-3 border-t border-[#14261C]/12 space-y-2">
-              <div className="text-[11px] font-mono uppercase tracking-wider text-[#14261C]/65">
+            <div className="pt-3 border-t border-[#181B1D]/12 space-y-2">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-[#181B1D]/65">
                 Status Permintaan Anda
               </div>
               <div className="space-y-1.5">
                 {recentRequests.slice(0, 4).map((req) => (
                   <div
                     key={req.id}
-                    className="rounded-xl bg-white border border-[#14261C]/10 px-3 py-2 text-xs"
+                    className="rounded-xl bg-white border border-[#181B1D]/10 px-3 py-2 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <div className="font-semibold truncate">
                           {serviceTypeLabel(req)} · Meja {req.tableCode}
                         </div>
-                        {req.note && <div className="text-[11px] text-[#14261C]/65 truncate">{req.note}</div>}
+                        {req.note && <div className="text-[11px] text-[#181B1D]/65 truncate">{req.note}</div>}
                       </div>
                       <span
                         className={`px-2 py-0.5 rounded-md text-[11px] font-mono font-bold uppercase shrink-0 ${
                           req.status === 'completed'
                             ? 'bg-emerald-600 text-white'
                             : req.status === 'in_progress'
-                            ? 'bg-[#14261C] text-[#F7F6F2]'
+                            ? 'bg-[#181B1D] text-[#F7F6F2]'
                             : req.status === 'acknowledged'
-                            ? 'bg-[#EA580C] text-white'
+                            ? 'bg-[#E85B19] text-white'
                             : req.status === 'cancelled'
                             ? 'bg-neutral-200 text-neutral-700'
                             : 'bg-amber-100 text-amber-900'
@@ -724,7 +724,7 @@ export function TableServiceSheet({
                           return (
                             <span
                               key={step}
-                              className={`h-1 rounded-full ${reached ? 'bg-[#EA580C]' : 'bg-[#14261C]/12'}`}
+                              className={`h-1 rounded-full ${reached ? 'bg-[#E85B19]' : 'bg-[#181B1D]/12'}`}
                             />
                           );
                         })}
@@ -750,9 +750,9 @@ interface ShareMomentModalProps {
 }
 
 const STORY_TEMPLATES = [
-  { id: 'forest', label: 'Forest Ritual', bg: '#14261C', fg: '#F7F6F2', accent: '#EA580C' },
-  { id: 'cream', label: 'Warm Cream', bg: '#F7F6F2', fg: '#14261C', accent: '#EA580C' },
-  { id: 'sunset', label: 'After Dark', bg: '#122117', fg: '#F7F6F2', accent: '#EA580C' },
+  { id: 'forest', label: 'Forest Ritual', bg: '#181B1D', fg: '#F7F6F2', accent: '#E85B19' },
+  { id: 'cream', label: 'Warm Cream', bg: '#F7F6F2', fg: '#181B1D', accent: '#E85B19' },
+  { id: 'sunset', label: 'After Dark', bg: '#122117', fg: '#F7F6F2', accent: '#E85B19' },
 ] as const;
 
 export function ShareMomentModal({
@@ -891,13 +891,13 @@ export function ShareMomentModal({
     <div className="fixed inset-0 z-[115] flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div className="absolute inset-0 bg-black/70 backdrop-blur-xs" onClick={onClose} />
       <div
-        className="relative w-full sm:max-w-lg max-h-[92vh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl bg-[#F7F6F2] text-[#14261C] shadow-2xl border border-[#14261C]/15"
+        className="relative w-full sm:max-w-lg max-h-[92vh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl bg-[#F7F6F2] text-[#181B1D] shadow-2xl border border-[#181B1D]/15"
         role="dialog"
         aria-label="Share Your Koji Moment"
       >
-        <div className="px-5 py-4 border-b border-[#14261C]/12 flex items-center justify-between">
+        <div className="px-5 py-4 border-b border-[#181B1D]/12 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-mono uppercase tracking-wider text-[#EA580C] font-bold">
+            <div className="text-[11px] font-mono uppercase tracking-wider text-[#E85B19] font-bold">
               Share Your Koji Moment
             </div>
             <h3 className="koji-cond text-2xl leading-none mt-0.5 m-0">KOJI STORY CARD STUDIO</h3>
@@ -906,7 +906,7 @@ export function ShareMomentModal({
             type="button"
             onClick={onClose}
             aria-label="Tutup studio story"
-            className="min-w-[44px] min-h-[44px] rounded-full bg-white border border-[#14261C]/12 flex items-center justify-center cursor-pointer"
+            className="min-w-[44px] min-h-[44px] rounded-full bg-white border border-[#181B1D]/12 flex items-center justify-center cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -954,8 +954,8 @@ export function ShareMomentModal({
                 onClick={() => setTemplateIdx(idx)}
                 className={`flex-1 min-h-[40px] px-2.5 py-2 rounded-xl text-xs font-semibold border cursor-pointer ${
                   templateIdx === idx
-                    ? 'bg-[#14261C] text-[#F7F6F2] border-[#14261C]'
-                    : 'bg-white text-[#14261C] border-[#14261C]/15'
+                    ? 'bg-[#181B1D] text-[#F7F6F2] border-[#181B1D]'
+                    : 'bg-white text-[#181B1D] border-[#181B1D]/15'
                 }`}
               >
                 {t.label}
@@ -970,7 +970,7 @@ export function ShareMomentModal({
               value={caption}
               onChange={(e) => setCaption(e.target.value)}
               placeholder="Tulis caption momen Koji Anda..."
-              className="flex-1 min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-[#14261C]/15 text-xs"
+              className="flex-1 min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-[#181B1D]/15 text-xs"
             />
             <input
               ref={fileRef}
@@ -982,7 +982,7 @@ export function ShareMomentModal({
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-[#14261C]/20 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-[#181B1D]/20 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
             >
               <Upload className="w-3.5 h-3.5" /> Foto
             </button>
@@ -992,14 +992,14 @@ export function ShareMomentModal({
             <button
               type="button"
               onClick={handleDownloadStory}
-              className="min-h-[46px] px-4 py-2.5 rounded-2xl bg-[#14261C] text-[#F7F6F2] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              className="min-h-[46px] px-4 py-2.5 rounded-2xl bg-[#181B1D] text-[#F7F6F2] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Download className="w-4 h-4" /> Unduh Story PNG
             </button>
             <button
               type="button"
               onClick={handleNativeShare}
-              className="min-h-[46px] px-4 py-2.5 rounded-2xl bg-[#EA580C] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              className="min-h-[46px] px-4 py-2.5 rounded-2xl bg-[#E85B19] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Share2 className="w-4 h-4" /> {copiedCaption ? 'Caption Tersalin' : 'Bagikan Sekarang'}
             </button>
@@ -1010,9 +1010,9 @@ export function ShareMomentModal({
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => void trackGrowthEvent({ eventType: 'share_ugc', qrContext, orderId: order?.id })}
-            className="w-full min-h-[42px] px-4 py-2 rounded-xl bg-white border border-[#14261C]/15 text-xs font-semibold text-[#14261C] flex items-center justify-center gap-2 no-underline hover:bg-neutral-50"
+            className="w-full min-h-[42px] px-4 py-2 rounded-xl bg-white border border-[#181B1D]/15 text-xs font-semibold text-[#181B1D] flex items-center justify-center gap-2 no-underline hover:bg-neutral-50"
           >
-            <Instagram className="w-4 h-4 text-[#EA580C]" />
+            <Instagram className="w-4 h-4 text-[#E85B19]" />
             <span>Tag {branch.instagramHandle || '@kojispace.id'} di Instagram</span>
             <ExternalLink className="w-3.5 h-3.5 opacity-60" />
           </a>
@@ -1034,20 +1034,20 @@ export function VoluntaryGoogleReviewCard({
   onOpenShareMoment?: () => void;
 }) {
   return (
-    <div className="rounded-2xl bg-[#F7F6F2] border border-[#14261C]/15 p-3.5 space-y-2.5">
+    <div className="rounded-2xl bg-[#F7F6F2] border border-[#181B1D]/15 p-3.5 space-y-2.5">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <div className="text-[11px] font-mono uppercase tracking-wider text-[#EA580C] font-bold">
+          <div className="text-[11px] font-mono uppercase tracking-wider text-[#E85B19] font-bold">
             Masukan &amp; Cerita Pengalaman
           </div>
-          <div className="text-xs font-bold text-[#14261C] mt-0.5">
+          <div className="text-xs font-bold text-[#181B1D] mt-0.5">
             Bagikan pengalaman jujur Anda di Koji Space
           </div>
-          <p className="text-[11px] text-[#14261C]/70 m-0 mt-0.5 leading-snug">
+          <p className="text-[11px] text-[#181B1D]/70 m-0 mt-0.5 leading-snug">
             Ulasan bersifat sukarela tanpa syarat atau imbalan. Terima kasih telah berkunjung!
           </p>
         </div>
-        <Star className="w-4 h-4 text-[#EA580C] shrink-0 mt-0.5" />
+        <Star className="w-4 h-4 text-[#E85B19] shrink-0 mt-0.5" />
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -1062,7 +1062,7 @@ export function VoluntaryGoogleReviewCard({
               orderId: order?.id,
             })
           }
-          className="flex-1 min-h-[42px] px-3.5 py-2 rounded-xl bg-[#14261C] text-[#F7F6F2] text-xs font-bold inline-flex items-center justify-center gap-1.5 no-underline"
+          className="flex-1 min-h-[42px] px-3.5 py-2 rounded-xl bg-[#181B1D] text-[#F7F6F2] text-xs font-bold inline-flex items-center justify-center gap-1.5 no-underline"
         >
           <span>Tulis Ulasan Google</span>
           <ExternalLink className="w-3.5 h-3.5" />
@@ -1072,7 +1072,7 @@ export function VoluntaryGoogleReviewCard({
           <button
             type="button"
             onClick={onOpenShareMoment}
-            className="flex-1 min-h-[42px] px-3.5 py-2 rounded-xl bg-[#EA580C] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            className="flex-1 min-h-[42px] px-3.5 py-2 rounded-xl bg-[#E85B19] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Share2 className="w-3.5 h-3.5" />
             <span>Share Koji Moment</span>
@@ -1093,7 +1093,7 @@ export function GuestToMemberBanner({
   hasGuestOrders?: boolean;
 }) {
   return (
-    <div className="rounded-2xl bg-[#14261C] text-[#F7F6F2] border border-[#14261C]/20 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="rounded-2xl bg-[#181B1D] text-[#F7F6F2] border border-[#181B1D]/20 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div className="space-y-1">
         <div className="text-[11px] font-mono uppercase tracking-wider text-[#FFB27A] font-bold">
           Mode Tamu Aktif · Eksplorasi Bebas
@@ -1111,7 +1111,7 @@ export function GuestToMemberBanner({
         type="button"
         disabled={upgrading}
         onClick={() => void onUpgrade()}
-        className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer shrink-0 disabled:opacity-50"
+        className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#E85B19] hover:bg-[#C2410C] text-white text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer shrink-0 disabled:opacity-50"
       >
         <UserPlus className="w-4 h-4" />
         <span>{upgrading ? 'Menghubungkan...' : 'Gabung My Koji'}</span>

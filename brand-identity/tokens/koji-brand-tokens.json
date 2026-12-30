@@ -1,0 +1,112 @@
+{
+  "$schema": "https://design-tokens.org/schema.json",
+  "brand": {
+    "name": "KOJI",
+    "descriptor": "F&B & HOSPITALITY OPERATING SYSTEM",
+    "parentCompany": "RAW DIGITAL TECH",
+    "tagline": "ONE PLATFORM. EVERY OPERATION. COMPLETE BUSINESS CONTROL.",
+    "designLanguage": "KOJI MODERN GLASS DESIGN SYSTEM — CLEAN ORANGE EDITION"
+  },
+  "color": {
+    "brand": {
+      "signatureOrange": { "value": "#E85B19", "role": "Primary brand accent & primary actions" },
+      "deepOrange": { "value": "#CE480F", "role": "Hover, active, pressed states" },
+      "softOrange": { "value": "#FFF1E8", "role": "Selected tints & warm brand highlights" },
+      "scale": {
+        "50": "#FFF1E8",
+        "100": "#FFDCC8",
+        "200": "#FFBD96",
+        "300": "#F99560",
+        "400": "#F2763A",
+        "500": "#E85B19",
+        "600": "#CE480F",
+        "700": "#A9360C",
+        "800": "#81290D",
+        "900": "#5C210F",
+        "950": "#351A13",
+        "softAccent": "#EBA36D"
+      }
+    },
+    "neutral": {
+      "charcoal": "#25292B",
+      "deepCharcoal": "#181B1D",
+      "midnight": "#101214",
+      "warmIvory": "#F7F6F2",
+      "pureWhite": "#FFFFFF",
+      "metallicSilver": "#C9CECA",
+      "softGrey": "#ECEDE9",
+      "slate": "#858D90"
+    },
+    "interface": {
+      "light": {
+        "canvas": "#F5F6F8",
+        "surface": "#FFFFFF",
+        "subtleSurface": "#F0F1F3",
+        "raisedSurface": "#FFFFFF",
+        "primaryText": "#17181B",
+        "secondaryText": "#64676D",
+        "mutedText": "#858992",
+        "border": "#E3E5E8"
+      },
+      "dark": {
+        "canvas": "#101214",
+        "surface": "#181B1D",
+        "subtleSurface": "#202427",
+        "raisedSurface": "#25292B",
+        "primaryText": "#FAFAF7",
+        "secondaryText": "#B8BFBC",
+        "mutedText": "#858D90",
+        "border": "#343A3D"
+      }
+    },
+    "semantic": {
+      "success": { "light": "#16834A", "dark": "#4BC784" },
+      "warning": { "light": "#A96500", "dark": "#F3B94F" },
+      "danger": { "light": "#C73535", "dark": "#FF7777" },
+      "information": { "light": "#1769AA", "dark": "#74B9F2" },
+      "neutral": { "light": "#858992", "dark": "#858B95" }
+    },
+    "analytics": ["#E85B19", "#3478C6", "#18A58A", "#8463C7", "#D6A34A", "#64717A"]
+  },
+  "glass": {
+    "light": {
+      "backgroundMin": "rgba(255, 255, 255, 0.68)",
+      "backgroundDefault": "rgba(255, 255, 255, 0.78)",
+      "backgroundMax": "rgba(255, 255, 255, 0.86)",
+      "border": "rgba(255, 255, 255, 0.75)",
+      "blurMin": "16px",
+      "blurDefault": "20px",
+      "blurMax": "24px"
+    },
+    "dark": {
+      "backgroundDefault": "rgba(24, 27, 29, 0.78)",
+      "border": "rgba(255, 255, 255, 0.14)",
+      "blurDefault": "20px"
+    }
+  },
+  "typography": {
+    "primaryFont": "Inter",
+    "displayPairing": "Inter / Manrope",
+    "monoFont": "JetBrains Mono",
+    "scale": {
+      "display": { "size": "32px", "lineHeight": "40px", "weight": 600, "letterSpacing": "-0.025em" },
+      "h1": { "size": "28px", "lineHeight": "36px", "weight": 600, "letterSpacing": "-0.022em" },
+      "h2": { "size": "22px", "lineHeight": "30px", "weight": 600, "letterSpacing": "-0.018em" },
+      "h3": { "size": "18px", "lineHeight": "26px", "weight": 600, "letterSpacing": "-0.014em" },
+      "body": { "size": "14px", "lineHeight": "22px", "weight": 400, "letterSpacing": "-0.006em" },
+      "bodyStrong": { "size": "14px", "lineHeight": "22px", "weight": 600, "letterSpacing": "-0.006em" },
+      "label": { "size": "12px", "lineHeight": "16px", "weight": 600, "letterSpacing": "0.01em" },
+      "caption": { "size": "11px", "lineHeight": "16px", "weight": 400, "letterSpacing": "0.01em" },
+      "numericKpi": { "size": "28px-36px", "lineHeight": "1.1", "weight": 600, "letterSpacing": "-0.02em", "fontVariantNumeric": "tabular-nums" },
+      "denseTable": { "size": "13px", "lineHeight": "18px", "weight": "400 / 500", "letterSpacing": "0", "fontVariantNumeric": "tabular-nums" }
+    }
+  },
+  "spacing": [4, 8, 12, 16, 20, 24, 32, 40, 48, 64],
+  "radius": { "xs": 6, "sm": 10, "md": 14, "lg": 18, "pill": 9999 },
+  "controls": { "compact": 32, "standard": 40, "touchMin": 44, "touchComfortable": 48 },
+  "motion": {
+    "standardDuration": "150ms-250ms",
+    "pressDuration": "80ms-120ms",
+    "easing": "cubic-bezier(0.2, 0.8, 0.2, 1)"
+  }
+}

@@ -1,96 +1,75 @@
 <!doctype html>
-<html lang="id">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>KOJI SPACE — Take your Pleasure in your Leisure</title>
+    <title>KOJI — F&amp;B &amp; Hospitality Operating System | RAW DIGITAL TECH</title>
     <meta
       name="description"
-      content="KOJI SPACE · Take your Pleasure in your Leisure. Green Cozy Industrial Coffee Space at Griya Shanta, Blk. K No. 360, Malang — Coffee Break, Coffeetalk, KojiListen™, Streak Mingguan & Group Order."
+      content="KOJI by RAW DIGITAL TECH — One platform. Every operation. Complete business control. Modular enterprise F&B and Hospitality Operating System connecting POS, KDS, menu, inventory, workforce, finance, CRM, and KOJI R&D Studio."
     />
-    <meta name="theme-color" content="#132217" />
+    <meta name="theme-color" content="#E85B19" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="apple-mobile-web-app-title" content="My Koji" />
+    <meta name="apple-mobile-web-app-title" content="KOJI" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="canonical" href="https://kojispace.rawdigital.tech/" />
-    <meta property="og:title" content="KOJI SPACE — Take your Pleasure in your Leisure" />
+    <link rel="canonical" href="https://usekoji.rawdigital.tech/" />
+    <meta property="og:title" content="KOJI — F&amp;B &amp; Hospitality Operating System | RAW DIGITAL TECH" />
     <meta
       property="og:description"
-      content="Take your Pleasure in your Leisure at KOJI SPACE Griya Shanta, Malang. Specialty Single-Origin coffee, Dine In, Takeaway, Delivery & My Koji rewards."
+      content="An integrated operating system for food and hospitality businesses — connecting sales, inventory, people, finance, customer experiences, research, and intelligent operations."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://kojispace.rawdigital.tech/" />
-    <meta property="og:locale" content="id_ID" />
-    <meta property="og:site_name" content="KOJI SPACE" />
-    <meta property="og:image" content="https://kojispace.rawdigital.tech/pwa-512x512.png" />
+    <meta property="og:url" content="https://usekoji.rawdigital.tech/" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:site_name" content="KOJI by RAW DIGITAL TECH" />
+    <meta property="og:image" content="https://usekoji.rawdigital.tech/pwa-512x512.png" />
     <meta property="og:image:width" content="512" />
     <meta property="og:image:height" content="512" />
-    <meta property="og:image:alt" content="KOJI SPACE — Coffee Space at Griya Shanta Malang" />
+    <meta property="og:image:alt" content="KOJI — F&amp;B &amp; Hospitality Operating System" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="KOJI SPACE — Take your Pleasure in your Leisure" />
+    <meta name="twitter:title" content="KOJI — F&amp;B &amp; Hospitality Operating System" />
     <meta
       name="twitter:description"
-      content="Specialty Single-Origin coffee, Dine In, Takeaway & Delivery di Griya Shanta, Malang."
+      content="One platform. Every operation. Complete business control. Enterprise F&amp;B &amp; Hospitality Operating System by RAW DIGITAL TECH."
     />
-    <meta name="twitter:image" content="https://kojispace.rawdigital.tech/pwa-512x512.png" />
+    <meta name="twitter:image" content="https://usekoji.rawdigital.tech/pwa-512x512.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@500;600&family=Playfair+Display:ital,wght@0,500;0,600;1,400;1,500;1,600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&family=Manrope:wght@600;700;800&display=swap"
       rel="stylesheet"
     />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('koji-marketing-theme');
+          var theme = saved === 'dark' ? 'dark' : 'light';
+          document.documentElement.dataset.kojiTheme = theme;
+          if (theme === 'dark') document.documentElement.classList.add('koji-dark');
+        } catch (e) {}
+      })();
+    </script>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "CafeOrCoffeeShop",
-        "name": "KOJI SPACE",
-        "slogan": "Take your Pleasure in your Leisure",
-        "url": "https://kojispace.rawdigital.tech/",
-        "image": "https://kojispace.rawdigital.tech/pwa-512x512.png",
-        "logo": "https://kojispace.rawdigital.tech/icon.svg",
-        "telephone": "+62 812-3456-7890",
-        "email": "hello@kojispace.id",
-        "priceRange": "$$",
-        "servesCuisine": ["Coffee", "Non-Coffee", "Tea", "Indonesian Food"],
-        "address": {
-          "@type": "PostalAddress",
-          "streetAddress": "Perumahan Griya Shanta, Blok K No. 360, Mojolangu",
-          "addressLocality": "Malang",
-          "addressRegion": "Jawa Timur",
-          "postalCode": "65142",
-          "addressCountry": "ID"
-        },
-        "geo": {
-          "@type": "GeoCoordinates",
-          "latitude": -7.9437,
-          "longitude": 112.6164
-        },
-        "openingHoursSpecification": [
-          {
-            "@type": "OpeningHoursSpecification",
-            "dayOfWeek": [
-              "Monday",
-              "Tuesday",
-              "Wednesday",
-              "Thursday",
-              "Friday",
-              "Saturday",
-              "Sunday"
-            ],
-            "opens": "07:00",
-            "closes": "22:00"
-          }
-        ],
-        "sameAs": ["https://instagram.com/kojispace.mlg"],
-        "acceptsReservations": "False",
-        "hasMenu": "https://kojispace.rawdigital.tech/?tab=menu"
+        "@type": "SoftwareApplication",
+        "name": "KOJI",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web, Desktop, Tablet, Mobile",
+        "description": "Integrated enterprise F&B and Hospitality Operating System connecting POS, KDS, menu management, inventory, procurement, workforce, finance, CRM, and KOJI R&D Studio.",
+        "url": "https://usekoji.rawdigital.tech/",
+        "publisher": {
+          "@type": "Organization",
+          "name": "RAW DIGITAL TECH"
+        }
       }
     </script>
   </head>
-  <body class="bg-koji-canvas text-koji-ink-strong antialiased selection:bg-koji-forest selection:text-koji-cream">
+  <body class="bg-[#F7F6F2] text-[#181B1D] antialiased selection:bg-[#E85B19] selection:text-white">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

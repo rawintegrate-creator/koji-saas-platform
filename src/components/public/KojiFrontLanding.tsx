@@ -29,6 +29,9 @@ interface KojiFrontLandingProps {
   onToggleLang: () => void;
   onExplore: () => void;
   customLogoUrl?: string;
+  brandName?: string;
+  tagline?: string;
+  primaryColor?: string;
 }
 
 type CameraPresetId = 'hero' | 'bar' | 'bench' | 'aerial';
@@ -81,6 +84,9 @@ export function KojiFrontLanding({
   onToggleLang,
   onExplore,
   customLogoUrl,
+  brandName = 'Tenant Storefront',
+  tagline,
+  primaryColor = '#E85B19',
 }: KojiFrontLandingProps) {
   const [mood, setMood] = useState<KojiMood>('morning');
   const [preset, setPreset] = useState<CameraPresetId>('hero');
@@ -478,22 +484,19 @@ export function KojiFrontLanding({
               : 'bg-[#FAF8F2]/88 border-[#132217]/12 text-[#132217]'
           }`}
         >
-          {/* Left: Brand Wordmark */}
+          {/* Left: Dynamic Tenant Brand Wordmark */}
           <div className="flex items-center gap-2 shrink-0">
             <span
-              className={`w-6.5 h-6.5 rounded-full flex items-center justify-center shrink-0 border ${
-                isDarkUi ? 'bg-white/10 border-white/15' : 'bg-white border-[#132217]/10'
-              }`}
+              className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 text-white font-black text-xs shadow-xs"
+              style={{ backgroundColor: primaryColor }}
             >
-              <KojiLogoMark
-                variant="tri-color"
-                darkMode={isDarkUi}
-                customLogoUrl={customLogoUrl}
-                className="w-4 h-4"
-              />
+              {brandName.slice(0, 1).toUpperCase()}
             </span>
-            <span className="koji-cond text-[17px] sm:text-[18px] tracking-wider leading-none whitespace-nowrap">
-              KOJI SPACE
+            <span className="font-display font-extrabold text-[15px] sm:text-[16px] tracking-tight leading-none whitespace-nowrap">
+              {brandName}
+            </span>
+            <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-[#FFF1E8] text-[#CE480F] text-[10px] font-bold">
+              3D Template
             </span>
           </div>
 
@@ -547,27 +550,24 @@ export function KojiFrontLanding({
       <div className="pointer-events-none fixed left-4 sm:left-8 top-[72px] sm:top-[78px] z-10 max-w-[min(390px,calc(100vw-32px))]">
         <p
           className={`text-[10px] sm:text-[11px] font-mono tracking-[0.12em] uppercase mb-1 ${
-            isDarkUi ? 'text-amber-200' : 'text-[#132217]/78'
+            isDarkUi ? 'text-amber-200' : 'text-[#181B1D]/75'
           }`}
         >
-          {copy.kicker}
+          {tagline || copy.kicker}
         </p>
         <h1
           className={`font-display font-extrabold text-[clamp(1.45rem,3.3vw,2.35rem)] leading-[1.06] tracking-tight [text-wrap:balance] ${
-            isDarkUi ? 'text-[#F8F5EE]' : 'text-[#132217]'
+            isDarkUi ? 'text-[#F8F5EE]' : 'text-[#181B1D]'
           }`}
         >
-          {copy.headline}
+          {brandName}
         </h1>
         <div className="mt-3 flex flex-wrap items-center gap-2.5 pointer-events-auto">
           <button
             type="button"
             onClick={onExplore}
-            className={`group inline-flex items-center justify-center gap-2 h-10 sm:h-11 px-6 rounded-full font-display font-bold text-xs tracking-[0.07em] shadow-[0_10px_24px_rgba(14,22,16,0.24)] hover:-translate-y-0.5 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E8751A] ${
-              isDarkUi
-                ? 'bg-[#E8751A] hover:bg-[#F18329] text-white'
-                : 'bg-[#132217] hover:bg-[#1E3526] text-[#FAF8F2]'
-            }`}
+            style={{ backgroundColor: primaryColor }}
+            className="group inline-flex items-center justify-center gap-2 h-10 sm:h-11 px-6 rounded-xl font-display font-bold text-xs tracking-[0.04em] text-white shadow-md hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
           >
             <span>{copy.cta}</span>
             <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />

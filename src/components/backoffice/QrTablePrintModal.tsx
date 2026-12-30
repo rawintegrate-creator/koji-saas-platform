@@ -104,11 +104,11 @@ export function QrTablePrintModal({
         {/* Controls Header (Hidden during print) */}
         <div className="no-print px-6 py-4 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-3 bg-[#F7F6F2]">
           <div>
-            <div className="text-[11px] font-mono uppercase tracking-wider text-[#14261C] font-bold flex items-center gap-1.5">
-              <QrCode className="w-3.5 h-3.5 text-[#EA580C]" />
+            <div className="text-[11px] font-mono uppercase tracking-wider text-[#181B1D] font-bold flex items-center gap-1.5">
+              <QrCode className="w-3.5 h-3.5 text-[#E85B19]" />
               Preview Cetak QR Asli (Real Print Sheet)
             </div>
-            <h3 className="koji-cond text-2xl m-0 leading-none mt-1 text-[#14261C]">
+            <h3 className="koji-cond text-2xl m-0 leading-none mt-1 text-[#181B1D]">
               KARTU MEJA, VENUE &amp; GUEST WI-FI KOJI SPACE
             </h3>
           </div>
@@ -121,7 +121,7 @@ export function QrTablePrintModal({
                   onClick={() => setScope('tables')}
                   className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
                     scope === 'tables'
-                      ? 'bg-[#14261C] text-[#F7F6F2]'
+                      ? 'bg-[#181B1D] text-[#F7F6F2]'
                       : 'text-neutral-700 hover:bg-neutral-100'
                   }`}
                 >
@@ -132,7 +132,7 @@ export function QrTablePrintModal({
                   onClick={() => setScope('entries')}
                   className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
                     scope === 'entries'
-                      ? 'bg-[#14261C] text-[#F7F6F2]'
+                      ? 'bg-[#181B1D] text-[#F7F6F2]'
                       : 'text-neutral-700 hover:bg-neutral-100'
                   }`}
                 >
@@ -147,7 +147,7 @@ export function QrTablePrintModal({
                 onClick={() => setMode('single')}
                 className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
                   mode === 'single'
-                    ? 'bg-[#14261C] text-[#F7F6F2]'
+                    ? 'bg-[#181B1D] text-[#F7F6F2]'
                     : 'text-neutral-700 hover:bg-neutral-100'
                 }`}
               >
@@ -158,7 +158,7 @@ export function QrTablePrintModal({
                 onClick={() => setMode('grid')}
                 className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer inline-flex items-center gap-1 ${
                   mode === 'grid'
-                    ? 'bg-[#14261C] text-[#F7F6F2]'
+                    ? 'bg-[#181B1D] text-[#F7F6F2]'
                     : 'text-neutral-700 hover:bg-neutral-100'
                 }`}
               >
@@ -198,7 +198,7 @@ export function QrTablePrintModal({
             <button
               type="button"
               onClick={() => window.print()}
-              className="px-4 py-2 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-lg bg-[#E85B19] hover:bg-[#C2410C] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Printer className="w-4 h-4" /> Cetak / Save PDF
             </button>
@@ -238,15 +238,15 @@ export function QrTablePrintModal({
                     return (
                       <div
                         key={tbl.id}
-                        className={`koji-print-card bg-[#F7F6F2] text-[#14261C] border-2 border-[#14261C] rounded-3xl overflow-hidden shadow-lg flex flex-col justify-between ${
+                        className={`koji-print-card bg-[#F7F6F2] text-[#181B1D] border-2 border-[#181B1D] rounded-3xl overflow-hidden shadow-lg flex flex-col justify-between ${
                           mode === 'single' ? 'w-full max-w-[360px]' : 'w-full'
                         }`}
                       >
-                        <div className="bg-[#14261C] text-[#F7F6F2] px-5 py-4 flex items-center justify-between gap-3">
+                        <div className="bg-[#181B1D] text-[#F7F6F2] px-5 py-4 flex items-center justify-between gap-3">
                           <div className="flex items-center gap-2.5">
                             <KojiLogoMark
                               className="w-8 h-8"
-                              colors={['#F7F6F2', '#EA580C', '#F7F6F2', '#FFB27A']}
+                              colors={['#F7F6F2', '#E85B19', '#F7F6F2', '#FFB27A']}
                             />
                             <div>
                               <div className="koji-cond text-lg tracking-wider leading-none">
@@ -257,38 +257,38 @@ export function QrTablePrintModal({
                               </div>
                             </div>
                           </div>
-                          <div className="px-3 py-1 rounded-full bg-[#EA580C] text-white font-mono text-xs font-bold">
+                          <div className="px-3 py-1 rounded-full bg-[#E85B19] text-white font-mono text-xs font-bold">
                             MEJA {tbl.tableCode}
                           </div>
                         </div>
 
                         <div className="px-6 py-5 flex flex-col items-center text-center space-y-3 bg-[#F7F6F2]">
-                          <div className="text-[11px] font-mono uppercase tracking-[0.16em] text-[#14261C] font-bold">
+                          <div className="text-[11px] font-mono uppercase tracking-[0.16em] text-[#181B1D] font-bold">
                             SCAN UNTUK PESAN &amp; WI-FI
                           </div>
 
-                          <div className="p-3 bg-white rounded-2xl border-2 border-[#14261C]/20 shadow-xs">
+                          <div className="p-3 bg-white rounded-2xl border-2 border-[#181B1D]/20 shadow-xs">
                             <QrCodeBox
                               value={scanUrl}
                               size={mode === 'single' ? 210 : 168}
-                              darkColor="#14261C"
+                              darkColor="#181B1D"
                               lightColor="#ffffff"
                             />
                           </div>
 
                           <div>
-                            <div className="koji-cond text-3xl text-[#14261C] leading-none">
+                            <div className="koji-cond text-3xl text-[#181B1D] leading-none">
                               {tbl.label.toUpperCase()}
                             </div>
-                            <p className="text-[11px] text-[#14261C]/75 mt-1.5 m-0 leading-snug max-w-[240px]">
+                            <p className="text-[11px] text-[#181B1D]/75 mt-1.5 m-0 leading-snug max-w-[240px]">
                               Pesan langsung sebagai Tamu atau Member My Koji. Bayar cepat via QRIS.
                             </p>
                           </div>
                         </div>
 
-                        <div className="bg-white/85 border-t border-[#14261C]/15 px-5 py-2.5 flex items-center justify-between text-[11px] font-mono text-[#14261C]">
+                        <div className="bg-white/85 border-t border-[#181B1D]/15 px-5 py-2.5 flex items-center justify-between text-[11px] font-mono text-[#181B1D]">
                           <span className="truncate max-w-[180px]">?meja={tbl.tableCode}</span>
-                          <span className="font-bold text-[#EA580C]">QRIS · TABLE SERVICE</span>
+                          <span className="font-bold text-[#E85B19]">QRIS · TABLE SERVICE</span>
                         </div>
                       </div>
                     );
@@ -324,15 +324,15 @@ export function QrTablePrintModal({
                   return (
                     <div
                       key={entry.id}
-                      className={`koji-print-card bg-[#F7F6F2] text-[#14261C] border-2 border-[#14261C] rounded-3xl overflow-hidden shadow-lg flex flex-col justify-between ${
+                      className={`koji-print-card bg-[#F7F6F2] text-[#181B1D] border-2 border-[#181B1D] rounded-3xl overflow-hidden shadow-lg flex flex-col justify-between ${
                         mode === 'single' ? 'w-full max-w-[360px]' : 'w-full'
                       }`}
                     >
-                      <div className="bg-[#14261C] text-[#F7F6F2] px-5 py-4 flex items-center justify-between gap-3">
+                      <div className="bg-[#181B1D] text-[#F7F6F2] px-5 py-4 flex items-center justify-between gap-3">
                         <div className="flex items-center gap-2.5">
                           <KojiLogoMark
                             className="w-8 h-8"
-                            colors={['#F7F6F2', '#EA580C', '#F7F6F2', '#FFB27A']}
+                            colors={['#F7F6F2', '#E85B19', '#F7F6F2', '#FFB27A']}
                           />
                           <div>
                             <div className="koji-cond text-lg tracking-wider leading-none">
@@ -343,30 +343,30 @@ export function QrTablePrintModal({
                             </div>
                           </div>
                         </div>
-                        <div className="px-3 py-1 rounded-full bg-[#EA580C] text-white font-mono text-[11px] font-bold">
+                        <div className="px-3 py-1 rounded-full bg-[#E85B19] text-white font-mono text-[11px] font-bold">
                           {badgeLabel}
                         </div>
                       </div>
 
                       <div className="px-6 py-5 flex flex-col items-center text-center space-y-3 bg-[#F7F6F2]">
-                        <div className="text-[11px] font-mono uppercase tracking-[0.16em] text-[#14261C] font-bold">
+                        <div className="text-[11px] font-mono uppercase tracking-[0.16em] text-[#181B1D] font-bold">
                           {ctaTitle}
                         </div>
 
-                        <div className="p-3 bg-white rounded-2xl border-2 border-[#14261C]/20 shadow-xs">
+                        <div className="p-3 bg-white rounded-2xl border-2 border-[#181B1D]/20 shadow-xs">
                           <QrCodeBox
                             value={scanUrl}
                             size={mode === 'single' ? 210 : 168}
-                            darkColor="#14261C"
+                            darkColor="#181B1D"
                             lightColor="#ffffff"
                           />
                         </div>
 
                         <div>
-                          <div className="koji-cond text-3xl text-[#14261C] leading-none">
+                          <div className="koji-cond text-3xl text-[#181B1D] leading-none">
                             {entry.title.toUpperCase()}
                           </div>
-                          <p className="text-[11px] text-[#14261C]/75 mt-1.5 m-0 leading-snug max-w-[240px]">
+                          <p className="text-[11px] text-[#181B1D]/75 mt-1.5 m-0 leading-snug max-w-[240px]">
                             {entry.qrType === 'wifi'
                               ? 'Lihat SSID & kata sandi Wi-Fi langsung tanpa wajib daftar.'
                               : 'Akses sambutan meja, menu Koji, dan promo aktif.'}
@@ -374,9 +374,9 @@ export function QrTablePrintModal({
                         </div>
                       </div>
 
-                      <div className="bg-white/85 border-t border-[#14261C]/15 px-5 py-2.5 flex items-center justify-between text-[11px] font-mono text-[#14261C]">
+                      <div className="bg-white/85 border-t border-[#181B1D]/15 px-5 py-2.5 flex items-center justify-between text-[11px] font-mono text-[#181B1D]">
                         <span className="truncate max-w-[180px]">?qr={entry.slug}</span>
-                        <span className="font-bold text-[#EA580C]">{entry.source || 'KOJI'}</span>
+                        <span className="font-bold text-[#E85B19]">{entry.source || 'KOJI'}</span>
                       </div>
                     </div>
                   );

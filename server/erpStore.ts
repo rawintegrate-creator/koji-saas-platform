@@ -1989,6 +1989,13 @@ export function registerErpStoreRoutes(
 
   // ==================== 13. OWNER-ONLY ONE-CLICK DEMO SEED & CLEAR ====================
   app.post('/api/erp/demo/seed', async (req: Request, res: Response) => {
+    if (process.env.NODE_ENV === 'production' && process.env.KOJI_ALLOW_DEMO_SEEDS !== 'true') {
+      res.status(403).json({
+        error: 'Demo data seeding is permanently disabled in production.',
+        code: 'DEMO_DISABLED',
+      });
+      return;
+    }
     if (!verifyStaffCsrf(req)) {
       res.status(403).json({ error: 'Permintaan tidak valid.' });
       return;

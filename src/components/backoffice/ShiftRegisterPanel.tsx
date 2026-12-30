@@ -167,21 +167,21 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
   if (compact) {
     return (
       <>
-        <div className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl bg-white border border-[#14261C]/12 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl bg-white border border-[#181B1D]/12 text-xs">
           <div className="flex items-center gap-2 min-w-0">
-            <Banknote className="w-4 h-4 text-[#14261C] shrink-0" />
+            <Banknote className="w-4 h-4 text-[#181B1D] shrink-0" />
             {activeShift ? (
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[#14261C]">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[#181B1D]">
                 <span className="font-bold">Shift Aktif</span>
-                <span className="font-mono text-[#14261C]/60">{activeShift.id}</span>
-                <span className="text-[#14261C]/40">·</span>
+                <span className="font-mono text-[#181B1D]/60">{activeShift.id}</span>
+                <span className="text-[#181B1D]/40">·</span>
                 <span>
                   Laci:{' '}
                   <strong className="font-mono tabular-nums">{formatIDR(expectedCash)}</strong>
                 </span>
               </div>
             ) : (
-              <span className="text-[#14261C]/70">
+              <span className="text-[#181B1D]/70">
                 {loading ? 'Memuat status shift...' : 'Shift kasir belum dibuka'}
               </span>
             )}
@@ -193,7 +193,7 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowMoveModal(true)}
-                    className="px-2.5 py-1.5 rounded-lg border border-[#14261C]/15 bg-[#F7F6F2] hover:bg-[#ECEAE3] text-[#14261C] text-[11px] font-semibold cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-lg border border-[#181B1D]/15 bg-[#F7F6F2] hover:bg-[#ECEAE3] text-[#181B1D] text-[11px] font-semibold cursor-pointer"
                   >
                     Kas +/-
                   </button>
@@ -203,7 +203,7 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
                       setActualCashInput(String(expectedCash));
                       setShowCloseModal(true);
                     }}
-                    className="px-2.5 py-1.5 rounded-lg bg-[#14261C] hover:bg-[#1E3A2B] text-[#F7F6F2] text-[11px] font-semibold cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-lg bg-[#181B1D] hover:bg-[#1E3A2B] text-[#F7F6F2] text-[11px] font-semibold cursor-pointer"
                   >
                     Tutup Shift
                   </button>
@@ -212,7 +212,7 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowOpenModal(true)}
-                  className="px-2.5 py-1.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-[11px] font-semibold cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-lg bg-[#E85B19] hover:bg-[#C2410C] text-white text-[11px] font-semibold cursor-pointer"
                 >
                   Buka Shift
                 </button>
@@ -233,12 +233,12 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
           <div className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs">
             <form
               onSubmit={handleOpenShift}
-              className="w-full max-w-sm rounded-2xl bg-white border border-[#14261C]/15 p-5 space-y-4 shadow-2xl"
+              className="w-full max-w-sm rounded-2xl bg-white border border-[#181B1D]/15 p-5 space-y-4 shadow-2xl"
             >
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-sm font-bold text-[#14261C] m-0">Buka Shift Kasir</h3>
-                  <p className="text-[11px] text-[#14261C]/60 m-0 mt-0.5">
+                  <h3 className="text-sm font-bold text-[#181B1D] m-0">Buka Shift Kasir</h3>
+                  <p className="text-[11px] text-[#181B1D]/60 m-0 mt-0.5">
                     Masukkan modal awal uang tunai di laci kasir.
                   </p>
                 </div>
@@ -247,11 +247,11 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
                   onClick={() => setShowOpenModal(false)}
                   className="p-1.5 rounded-lg hover:bg-neutral-100 cursor-pointer"
                 >
-                  <X className="w-4 h-4 text-[#14261C]" />
+                  <X className="w-4 h-4 text-[#181B1D]" />
                 </button>
               </div>
               <div className="space-y-2">
-                <label className="block text-[11px] font-semibold text-[#14261C]/80">
+                <label className="block text-[11px] font-semibold text-[#181B1D]/80">
                   Modal Awal (Rp)
                 </label>
                 <input
@@ -260,7 +260,7 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
                   value={openingCashInput}
                   onChange={(e) => setOpeningCashInput(e.target.value.replace(/\D+/g, ''))}
                   placeholder="300000"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#14261C]/20 font-mono text-base font-bold text-[#14261C] focus:outline-none focus:border-[#14261C]"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#181B1D]/20 font-mono text-base font-bold text-[#181B1D] focus:outline-none focus:border-[#181B1D]"
                   autoFocus
                 />
                 <div className="grid grid-cols-4 gap-1.5">
@@ -269,7 +269,7 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
                       key={val}
                       type="button"
                       onClick={() => setOpeningCashInput(String(val))}
-                      className="py-1.5 rounded-lg border border-[#14261C]/15 bg-[#F7F6F2] hover:bg-[#14261C] hover:text-[#F7F6F2] font-mono text-[11px] font-semibold text-[#14261C] cursor-pointer transition-colors"
+                      className="py-1.5 rounded-lg border border-[#181B1D]/15 bg-[#F7F6F2] hover:bg-[#181B1D] hover:text-[#F7F6F2] font-mono text-[11px] font-semibold text-[#181B1D] cursor-pointer transition-colors"
                     >
                       {val / 1000}k
                     </button>
@@ -279,7 +279,7 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
               <button
                 type="submit"
                 disabled={busy}
-                className="w-full py-2.5 rounded-xl bg-[#14261C] hover:bg-[#1E3A2B] text-[#F7F6F2] text-xs font-bold cursor-pointer disabled:opacity-50"
+                className="w-full py-2.5 rounded-xl bg-[#181B1D] hover:bg-[#1E3A2B] text-[#F7F6F2] text-xs font-bold cursor-pointer disabled:opacity-50"
               >
                 {busy ? 'Membuka Shift...' : 'Konfirmasi Buka Shift'}
               </button>
@@ -292,12 +292,12 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
           <div className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs">
             <form
               onSubmit={handleAddMovement}
-              className="w-full max-w-sm rounded-2xl bg-white border border-[#14261C]/15 p-5 space-y-4 shadow-2xl"
+              className="w-full max-w-sm rounded-2xl bg-white border border-[#181B1D]/15 p-5 space-y-4 shadow-2xl"
             >
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-sm font-bold text-[#14261C] m-0">Catat Kas Masuk / Keluar</h3>
-                  <p className="text-[11px] text-[#14261C]/60 m-0 mt-0.5">
+                  <h3 className="text-sm font-bold text-[#181B1D] m-0">Catat Kas Masuk / Keluar</h3>
+                  <p className="text-[11px] text-[#181B1D]/60 m-0 mt-0.5">
                     Shift {activeShift.id} · otomatis terhitung di rekonsiliasi laci.
                   </p>
                 </div>
@@ -306,7 +306,7 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
                   onClick={() => setShowMoveModal(false)}
                   className="p-1.5 rounded-lg hover:bg-neutral-100 cursor-pointer"
                 >
-                  <X className="w-4 h-4 text-[#14261C]" />
+                  <X className="w-4 h-4 text-[#181B1D]" />
                 </button>
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -315,8 +315,8 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
                   onClick={() => setMoveType('out')}
                   className={`py-2 rounded-xl text-xs font-bold border inline-flex items-center justify-center gap-1.5 cursor-pointer ${
                     moveType === 'out'
-                      ? 'bg-[#EA580C] text-white border-[#EA580C]'
-                      : 'bg-[#F7F6F2] text-[#14261C] border-[#14261C]/15'
+                      ? 'bg-[#E85B19] text-white border-[#E85B19]'
+                      : 'bg-[#F7F6F2] text-[#181B1D] border-[#181B1D]/15'
                   }`}
                 >
                   <ArrowUpRight className="w-3.5 h-3.5" /> Kas Keluar
@@ -326,15 +326,15 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
                   onClick={() => setMoveType('in')}
                   className={`py-2 rounded-xl text-xs font-bold border inline-flex items-center justify-center gap-1.5 cursor-pointer ${
                     moveType === 'in'
-                      ? 'bg-[#14261C] text-[#F7F6F2] border-[#14261C]'
-                      : 'bg-[#F7F6F2] text-[#14261C] border-[#14261C]/15'
+                      ? 'bg-[#181B1D] text-[#F7F6F2] border-[#181B1D]'
+                      : 'bg-[#F7F6F2] text-[#181B1D] border-[#181B1D]/15'
                   }`}
                 >
                   <ArrowDownLeft className="w-3.5 h-3.5" /> Kas Masuk
                 </button>
               </div>
               <div className="space-y-1.5">
-                <label className="block text-[11px] font-semibold text-[#14261C]/80">
+                <label className="block text-[11px] font-semibold text-[#181B1D]/80">
                   Nominal (Rp)
                 </label>
                 <input
@@ -343,12 +343,12 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
                   value={moveAmountInput}
                   onChange={(e) => setMoveAmountInput(e.target.value.replace(/\D+/g, ''))}
                   placeholder="25000"
-                  className="w-full px-3.5 py-2 rounded-xl border border-[#14261C]/20 font-mono text-sm font-bold text-[#14261C] focus:outline-none focus:border-[#14261C]"
+                  className="w-full px-3.5 py-2 rounded-xl border border-[#181B1D]/20 font-mono text-sm font-bold text-[#181B1D] focus:outline-none focus:border-[#181B1D]"
                   autoFocus
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-[11px] font-semibold text-[#14261C]/80">
+                <label className="block text-[11px] font-semibold text-[#181B1D]/80">
                   Alasan / Keperluan
                 </label>
                 <input
@@ -356,13 +356,13 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
                   value={moveReason}
                   onChange={(e) => setMoveReason(e.target.value)}
                   placeholder="Contoh: Beli es batu / tambahan uang kembalian"
-                  className="w-full px-3.5 py-2 rounded-xl border border-[#14261C]/20 text-xs text-[#14261C] focus:outline-none focus:border-[#14261C]"
+                  className="w-full px-3.5 py-2 rounded-xl border border-[#181B1D]/20 text-xs text-[#181B1D] focus:outline-none focus:border-[#181B1D]"
                 />
               </div>
               <button
                 type="submit"
                 disabled={busy}
-                className="w-full py-2.5 rounded-xl bg-[#14261C] hover:bg-[#1E3A2B] text-[#F7F6F2] text-xs font-bold cursor-pointer disabled:opacity-50"
+                className="w-full py-2.5 rounded-xl bg-[#181B1D] hover:bg-[#1E3A2B] text-[#F7F6F2] text-xs font-bold cursor-pointer disabled:opacity-50"
               >
                 {busy ? 'Menyimpan...' : 'Simpan Catatan Kas'}
               </button>
@@ -375,12 +375,12 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
           <div className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs">
             <form
               onSubmit={handleCloseShift}
-              className="w-full max-w-md rounded-2xl bg-white border border-[#14261C]/15 p-5 space-y-4 shadow-2xl"
+              className="w-full max-w-md rounded-2xl bg-white border border-[#181B1D]/15 p-5 space-y-4 shadow-2xl"
             >
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-sm font-bold text-[#14261C] m-0">Tutup Shift & Rekonsiliasi</h3>
-                  <p className="text-[11px] text-[#14261C]/60 m-0 mt-0.5">
+                  <h3 className="text-sm font-bold text-[#181B1D] m-0">Tutup Shift & Rekonsiliasi</h3>
+                  <p className="text-[11px] text-[#181B1D]/60 m-0 mt-0.5">
                     Hitung uang fisik di laci lalu bandingkan dengan ekspektasi sistem.
                   </p>
                 </div>
@@ -389,35 +389,35 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
                   onClick={() => setShowCloseModal(false)}
                   className="p-1.5 rounded-lg hover:bg-neutral-100 cursor-pointer"
                 >
-                  <X className="w-4 h-4 text-[#14261C]" />
+                  <X className="w-4 h-4 text-[#181B1D]" />
                 </button>
               </div>
-              <div className="rounded-xl bg-[#F7F6F2] border border-[#14261C]/10 p-3.5 space-y-1.5 text-xs">
+              <div className="rounded-xl bg-[#F7F6F2] border border-[#181B1D]/10 p-3.5 space-y-1.5 text-xs">
                 <div className="flex justify-between">
-                  <span className="text-[#14261C]/70">Modal Awal</span>
+                  <span className="text-[#181B1D]/70">Modal Awal</span>
                   <span className="font-mono tabular-nums font-semibold">
                     {formatIDR(activeShift.openingCash)}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#14261C]/70">Penjualan Tunai ({stats?.orderCount || 0} order)</span>
+                  <span className="text-[#181B1D]/70">Penjualan Tunai ({stats?.orderCount || 0} order)</span>
                   <span className="font-mono tabular-nums font-semibold">
                     +{formatIDR(stats?.cashSales || 0)}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#14261C]/70">Kas Masuk / Keluar</span>
+                  <span className="text-[#181B1D]/70">Kas Masuk / Keluar</span>
                   <span className="font-mono tabular-nums font-semibold">
                     +{formatIDR(stats?.cashInTotal || 0)} / -{formatIDR(stats?.cashOutTotal || 0)}
                   </span>
                 </div>
-                <div className="flex justify-between pt-1.5 border-t border-[#14261C]/12 text-[#14261C] font-bold">
+                <div className="flex justify-between pt-1.5 border-t border-[#181B1D]/12 text-[#181B1D] font-bold">
                   <span>Ekspektasi Uang di Laci</span>
                   <span className="font-mono tabular-nums">{formatIDR(expectedCash)}</span>
                 </div>
               </div>
               <div className="space-y-1.5">
-                <label className="block text-[11px] font-semibold text-[#14261C]/80">
+                <label className="block text-[11px] font-semibold text-[#181B1D]/80">
                   Hasil Hitung Uang Fisik (Rp)
                 </label>
                 <input
@@ -425,7 +425,7 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
                   inputMode="numeric"
                   value={actualCashInput}
                   onChange={(e) => setActualCashInput(e.target.value.replace(/\D+/g, ''))}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#14261C]/20 font-mono text-base font-bold text-[#14261C] focus:outline-none focus:border-[#14261C]"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#181B1D]/20 font-mono text-base font-bold text-[#181B1D] focus:outline-none focus:border-[#181B1D]"
                   autoFocus
                 />
                 {liveDiscrepancy !== null && (
@@ -453,7 +453,7 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
                 )}
               </div>
               <div className="space-y-1.5">
-                <label className="block text-[11px] font-semibold text-[#14261C]/80">
+                <label className="block text-[11px] font-semibold text-[#181B1D]/80">
                   Catatan Penutupan (opsional)
                 </label>
                 <input
@@ -461,13 +461,13 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
                   value={closingNote}
                   onChange={(e) => setClosingNote(e.target.value)}
                   placeholder="Misal: Setor ke brankas pagi"
-                  className="w-full px-3.5 py-2 rounded-xl border border-[#14261C]/20 text-xs text-[#14261C] focus:outline-none focus:border-[#14261C]"
+                  className="w-full px-3.5 py-2 rounded-xl border border-[#181B1D]/20 text-xs text-[#181B1D] focus:outline-none focus:border-[#181B1D]"
                 />
               </div>
               <button
                 type="submit"
                 disabled={busy}
-                className="w-full py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                className="w-full py-2.5 rounded-xl bg-[#E85B19] hover:bg-[#C2410C] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
               >
                 {busy ? 'Menutup Shift...' : 'Simpan & Tutup Shift'}
               </button>
@@ -478,14 +478,14 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
         {/* Closed Shift Printable Summary Modal */}
         {closedPreview && (
           <div className="fixed inset-0 z-[135] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-            <div className="w-full max-w-sm rounded-2xl bg-white border border-[#14261C]/15 overflow-hidden shadow-2xl">
-              <div className="no-print px-4 py-3 bg-[#F7F6F2] border-b border-[#14261C]/10 flex items-center justify-between">
-                <span className="text-xs font-bold text-[#14261C]">Laporan Tutup Shift</span>
+            <div className="w-full max-w-sm rounded-2xl bg-white border border-[#181B1D]/15 overflow-hidden shadow-2xl">
+              <div className="no-print px-4 py-3 bg-[#F7F6F2] border-b border-[#181B1D]/10 flex items-center justify-between">
+                <span className="text-xs font-bold text-[#181B1D]">Laporan Tutup Shift</span>
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => window.print()}
-                    className="px-3 py-1.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Printer className="w-3.5 h-3.5" /> Cetak
                   </button>
@@ -494,11 +494,11 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
                     onClick={() => setClosedPreview(null)}
                     className="p-1.5 rounded-lg hover:bg-neutral-200 cursor-pointer"
                   >
-                    <X className="w-4 h-4 text-[#14261C]" />
+                    <X className="w-4 h-4 text-[#181B1D]" />
                   </button>
                 </div>
               </div>
-              <div className="p-5 font-mono text-xs text-[#14261C] space-y-2.5">
+              <div className="p-5 font-mono text-xs text-[#181B1D] space-y-2.5">
                 <div className="text-center border-b border-dashed border-neutral-400 pb-2.5">
                   <div className="font-bold text-sm">KOJI SPACE · TUTUP SHIFT</div>
                   <div className="text-[11px] opacity-70">{closedPreview.id}</div>
@@ -570,14 +570,14 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
   }
 
   return (
-    <div className="bg-white border border-[#14261C]/12 rounded-xl p-4 sm:p-5 space-y-4">
+    <div className="bg-white border border-[#181B1D]/12 rounded-xl p-4 sm:p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-bold text-sm m-0 text-[#14261C] flex items-center gap-2">
-            <Banknote className="w-4 h-4 text-[#14261C]" />
+          <h2 className="font-bold text-sm m-0 text-[#181B1D] flex items-center gap-2">
+            <Banknote className="w-4 h-4 text-[#181B1D]" />
             Register Shift & Kas Laci
           </h2>
-          <p className="text-[11px] text-[#14261C]/60 m-0 mt-0.5">
+          <p className="text-[11px] text-[#181B1D]/60 m-0 mt-0.5">
             {activeShift
               ? `Aktif ${activeShift.id} · dibuka ${formatKojiDateTime(activeShift.openedAt)} oleh ${activeShift.openedBy}`
               : 'Buka shift sebelum mulai transaksi tunai agar rekonsiliasi laci akurat.'}
@@ -588,7 +588,7 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
           <button
             type="button"
             onClick={() => void loadShifts()}
-            className="p-2 rounded-lg border border-[#14261C]/12 hover:bg-[#F7F6F2] text-[#14261C] cursor-pointer"
+            className="p-2 rounded-lg border border-[#181B1D]/12 hover:bg-[#F7F6F2] text-[#181B1D] cursor-pointer"
             title="Muat ulang status shift"
           >
             <RefreshCw className="w-3.5 h-3.5" />
@@ -599,7 +599,7 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowMoveModal(true)}
-                  className="px-3 py-1.5 rounded-lg border border-[#14261C]/15 bg-[#F7F6F2] hover:bg-[#ECEAE3] text-[#14261C] text-xs font-semibold cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg border border-[#181B1D]/15 bg-[#F7F6F2] hover:bg-[#ECEAE3] text-[#181B1D] text-xs font-semibold cursor-pointer"
                 >
                   Catat Kas +/-
                 </button>
@@ -609,7 +609,7 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
                     setActualCashInput(String(expectedCash));
                     setShowCloseModal(true);
                   }}
-                  className="px-3 py-1.5 rounded-lg bg-[#14261C] hover:bg-[#1E3A2B] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-[#181B1D] hover:bg-[#1E3A2B] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Lock className="w-3.5 h-3.5" /> Tutup Shift
                 </button>
@@ -618,7 +618,7 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
               <button
                 type="button"
                 onClick={() => setShowOpenModal(true)}
-                className="px-3.5 py-1.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-3.5 py-1.5 rounded-lg bg-[#E85B19] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Unlock className="w-3.5 h-3.5" /> Buka Shift Kasir
               </button>
@@ -628,29 +628,29 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
 
       {activeShift && stats && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="rounded-xl bg-[#F7F6F2] border border-[#14261C]/10 p-3">
-            <div className="text-[11px] font-semibold text-[#14261C]/60">Modal Awal</div>
-            <div className="font-mono tabular-nums font-bold text-base text-[#14261C] mt-0.5">
+          <div className="rounded-xl bg-[#F7F6F2] border border-[#181B1D]/10 p-3">
+            <div className="text-[11px] font-semibold text-[#181B1D]/60">Modal Awal</div>
+            <div className="font-mono tabular-nums font-bold text-base text-[#181B1D] mt-0.5">
               {formatIDR(activeShift.openingCash)}
             </div>
           </div>
-          <div className="rounded-xl bg-[#F7F6F2] border border-[#14261C]/10 p-3">
-            <div className="text-[11px] font-semibold text-[#14261C]/60">Penjualan Tunai</div>
-            <div className="font-mono tabular-nums font-bold text-base text-[#14261C] mt-0.5">
+          <div className="rounded-xl bg-[#F7F6F2] border border-[#181B1D]/10 p-3">
+            <div className="text-[11px] font-semibold text-[#181B1D]/60">Penjualan Tunai</div>
+            <div className="font-mono tabular-nums font-bold text-base text-[#181B1D] mt-0.5">
               {formatIDR(stats.cashSales)}
             </div>
-            <div className="text-[11px] text-[#14261C]/55 mt-0.5">{stats.orderCount} transaksi lunas</div>
+            <div className="text-[11px] text-[#181B1D]/55 mt-0.5">{stats.orderCount} transaksi lunas</div>
           </div>
-          <div className="rounded-xl bg-[#F7F6F2] border border-[#14261C]/10 p-3">
-            <div className="text-[11px] font-semibold text-[#14261C]/60">QRIS & Partner</div>
-            <div className="font-mono tabular-nums font-bold text-base text-[#14261C] mt-0.5">
+          <div className="rounded-xl bg-[#F7F6F2] border border-[#181B1D]/10 p-3">
+            <div className="text-[11px] font-semibold text-[#181B1D]/60">QRIS & Partner</div>
+            <div className="font-mono tabular-nums font-bold text-base text-[#181B1D] mt-0.5">
               {formatIDR(stats.qrisSales + stats.partnerSales + stats.otherSales)}
             </div>
-            <div className="text-[11px] text-[#14261C]/55 mt-0.5">
+            <div className="text-[11px] text-[#181B1D]/55 mt-0.5">
               Kas: +{formatIDR(stats.cashInTotal)} / -{formatIDR(stats.cashOutTotal)}
             </div>
           </div>
-          <div className="rounded-xl bg-[#14261C] text-[#F7F6F2] p-3">
+          <div className="rounded-xl bg-[#181B1D] text-[#F7F6F2] p-3">
             <div className="text-[11px] font-semibold text-[#F7F6F2]/70">Ekspektasi Uang Laci</div>
             <div className="font-mono tabular-nums font-bold text-base mt-0.5">
               {formatIDR(stats.expectedCash)}
@@ -661,8 +661,8 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
       )}
 
       {activeShift && activeShift.cashMovements.length > 0 && (
-        <div className="border-t border-[#14261C]/10 pt-3 space-y-1.5">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-[#14261C]/55">
+        <div className="border-t border-[#181B1D]/10 pt-3 space-y-1.5">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[#181B1D]/55">
             Catatan Kas Shift Ini
           </div>
           <div className="space-y-1 max-h-32 overflow-y-auto">
@@ -674,14 +674,14 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
                 <div className="flex items-center gap-2 min-w-0">
                   <span
                     className={`font-semibold text-[11px] ${
-                      mv.type === 'in' ? 'text-emerald-700' : 'text-[#EA580C]'
+                      mv.type === 'in' ? 'text-emerald-700' : 'text-[#E85B19]'
                     }`}
                   >
                     {mv.type === 'in' ? 'MASUK' : 'KELUAR'}
                   </span>
-                  <span className="truncate text-[#14261C]">{mv.reason}</span>
+                  <span className="truncate text-[#181B1D]">{mv.reason}</span>
                 </div>
-                <span className="font-mono tabular-nums font-semibold text-[#14261C] shrink-0">
+                <span className="font-mono tabular-nums font-semibold text-[#181B1D] shrink-0">
                   {mv.type === 'in' ? '+' : '-'}
                   {formatIDR(mv.amount)}
                 </span>
@@ -692,14 +692,14 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
       )}
 
       {recentShifts.length > 0 && (
-        <div className="border-t border-[#14261C]/10 pt-3 space-y-2">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-[#14261C]/55 flex items-center gap-1.5">
+        <div className="border-t border-[#181B1D]/10 pt-3 space-y-2">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[#181B1D]/55 flex items-center gap-1.5">
             <Clock className="w-3.5 h-3.5" /> Riwayat Tutup Shift
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-[#14261C]/10 text-[11px] text-[#14261C]/60">
+                <tr className="border-b border-[#181B1D]/10 text-[11px] text-[#181B1D]/60">
                   <th className="py-1.5 pr-3 font-semibold">Shift</th>
                   <th className="py-1.5 px-2 font-semibold">Kasir</th>
                   <th className="py-1.5 px-2 font-semibold text-right">Omzet</th>
@@ -712,14 +712,14 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
                   const diff = sh.discrepancy || 0;
                   return (
                     <tr key={sh.id} className="border-b border-neutral-100 last:border-0">
-                      <td className="py-2 pr-3 font-mono text-[11px] text-[#14261C]">
+                      <td className="py-2 pr-3 font-mono text-[11px] text-[#181B1D]">
                         <div>{sh.id}</div>
-                        <div className="text-[#14261C]/50">
+                        <div className="text-[#181B1D]/50">
                           {formatKojiDateTime(sh.closedAt || sh.openedAt)}
                         </div>
                       </td>
-                      <td className="py-2 px-2 text-[#14261C]/80">{sh.closedBy || sh.openedBy}</td>
-                      <td className="py-2 px-2 text-right font-mono tabular-nums font-semibold text-[#14261C]">
+                      <td className="py-2 px-2 text-[#181B1D]/80">{sh.closedBy || sh.openedBy}</td>
+                      <td className="py-2 px-2 text-right font-mono tabular-nums font-semibold text-[#181B1D]">
                         {formatIDR(sh.summary?.totalSales || 0)}
                       </td>
                       <td
@@ -737,7 +737,7 @@ export const ShiftRegisterPanel: React.FC<ShiftRegisterPanelProps> = ({
                         <button
                           type="button"
                           onClick={() => setClosedPreview(sh)}
-                          className="text-[11px] font-semibold text-[#14261C] underline cursor-pointer bg-transparent border-0 p-0"
+                          className="text-[11px] font-semibold text-[#181B1D] underline cursor-pointer bg-transparent border-0 p-0"
                         >
                           Laporan
                         </button>

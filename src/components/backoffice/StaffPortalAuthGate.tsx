@@ -174,81 +174,72 @@ export function StaffPortalAuthGate({
     setClaimConfirmPassword('');
   };
 
-  const resolvedHero = heroPhoto || IMAGES.gardenOutdoor;
-
   return (
-    <div className="min-h-[100dvh] w-full overflow-x-hidden bg-[#14261C] text-[#F7F6F2] flex flex-col justify-center p-3 sm:p-6 lg:p-10">
-      <div className="w-full max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 rounded-2xl overflow-hidden border border-white/12 shadow-2xl bg-[#F7F6F2] text-[#14261C]">
-        {/* Left / Top Brand & Team Spirit Hero */}
-        <div className="lg:col-span-5 relative bg-[#0F1E15] text-[#F7F6F2] p-6 sm:p-8 flex flex-col justify-between gap-6 overflow-hidden">
-          <img
-            src={resolvedHero}
-            alt="Suasana KOJI SPACE"
-            referrerPolicy="no-referrer"
-            className="absolute inset-0 w-full h-full object-cover opacity-35"
-          />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#0F1E15]/85 via-[#14261C]/80 to-[#0B1710]/95" />
+    <div className="min-h-[100dvh] w-full overflow-x-hidden bg-[#F7F6F2] text-[#181B1D] flex flex-col justify-center p-3 sm:p-6 lg:p-10 font-sans">
+      <div className="w-full max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 rounded-3xl overflow-hidden border border-[#DFE3DB] shadow-xl bg-white text-[#181B1D]">
+        {/* Left / Top Brand Hero — Unified KOJI Clean Orange Enterprise Identity */}
+        <div className="lg:col-span-5 relative bg-[#181B1D] text-[#FAFAF7] p-6 sm:p-8 flex flex-col justify-between gap-6 overflow-hidden">
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(232,91,25,0.22),transparent_58%)] pointer-events-none" />
 
           <div className="relative z-10 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <KojiLogoMark
-                  className="w-10 h-10 shrink-0"
-                  colors={['#F7F6F2', '#EA580C', '#F7F6F2', '#FFB27A']}
-                />
+                <div className="w-10 h-10 rounded-xl bg-[#E85B19] text-white font-black text-lg flex items-center justify-center shrink-0 shadow-sm">
+                  K
+                </div>
                 <div className="min-w-0">
-                  <div className="koji-cond text-xl sm:text-2xl leading-none tracking-wide uppercase">
-                    KOJI SPACE PORTAL
+                  <div className="text-lg font-extrabold leading-none tracking-tight text-white">
+                    KOJI Back Office
                   </div>
-                  <div className="text-[11px] font-mono text-[#FFB27A] mt-1">
-                    Ruang Kerja Tim · Kasir · Back Office
+                  <div className="text-[11px] font-mono text-[#F2763A] mt-1">
+                    Operations · POS · KDS · Enterprise Portal
                   </div>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={onBackToStorefront}
-                className="lg:hidden text-xs font-semibold px-3 py-2 rounded-full bg-white/12 hover:bg-white/20 text-[#F7F6F2] border border-white/20 cursor-pointer inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap"
+                className="lg:hidden text-xs font-semibold px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-[#FAFAF7] border border-white/15 cursor-pointer inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap"
               >
                 <Store className="w-3.5 h-3.5" />
-                Lihat Toko
+                Storefront
               </button>
             </div>
 
             <div className="space-y-2.5 pt-1">
-              <p className="text-xs font-semibold uppercase tracking-widest text-[#FFB27A] m-0">
-                Brew Better Together
-              </p>
+              <span className="inline-flex px-2.5 py-0.5 rounded-full bg-[#E85B19]/20 text-[#F2763A] text-[10px] font-bold uppercase tracking-widest">
+                F&amp;B &amp; Hospitality Operating System
+              </span>
               <h1 className="font-display font-extrabold text-2xl sm:text-3xl leading-tight text-white m-0">
-                Satu Ritme, Satu Ruang, Satu Rasa.
+                One Platform. Every Operation.
               </h1>
-              <p className="text-xs sm:text-sm text-[#F7F6F2]/80 leading-relaxed m-0">
-                Masuk untuk mulai shift hari ini, kelola pesanan meja &amp; POS, atau ajukan akses anggota tim baru untuk disetujui Owner.
+              <p className="text-xs sm:text-sm text-[#FAFAF7]/75 leading-relaxed m-0">
+                Sign in with your verified staff account to access POS, KDS, Shift Attendance, Inventory, Finance, R&amp;D, and Multi-Outlet Controls.
               </p>
             </div>
           </div>
 
-          <div className="relative z-10 space-y-4 pt-4 border-t border-white/12">
-            <div className="space-y-2.5 text-xs text-[#F7F6F2]/85">
+          <div className="relative z-10 space-y-4 pt-4 border-t border-white/10">
+            <div className="space-y-2.5 text-xs text-[#FAFAF7]/85">
               <div className="flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-[#FFB27A] shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-4 h-4 text-[#E85B19] shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-semibold text-white">Barista, Kasir &amp; Runner</span>
-                  <span className="text-[#F7F6F2]/65"> · Absensi GPS, POS Kasir &amp; KDS Order</span>
+                  <span className="font-semibold text-white">Barista, Cashier &amp; Kitchen</span>
+                  <span className="text-[#FAFAF7]/65"> · GPS Attendance, POS Checkout &amp; Live KDS</span>
                 </div>
               </div>
               <div className="flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-[#FFB27A] shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-4 h-4 text-[#E85B19] shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-semibold text-white">Manager &amp; Owner</span>
-                  <span className="text-[#F7F6F2]/65"> · Laporan Shift, Menu Live, Approval Tim &amp; CMS</span>
+                  <span className="font-semibold text-white">Manager &amp; Tenant Owner</span>
+                  <span className="text-[#FAFAF7]/65"> · Shift Reconciliation, Inventory, ERP &amp; Approvals</span>
                 </div>
               </div>
               <div className="flex items-start gap-2.5">
-                <Clock className="w-4 h-4 text-[#FFB27A] shrink-0 mt-0.5" />
+                <Clock className="w-4 h-4 text-[#E85B19] shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-semibold text-white">Sesi Aman &amp; Persisten</span>
-                  <span className="text-[#F7F6F2]/65"> · Tetap login saat halaman di-refresh</span>
+                  <span className="font-semibold text-white">Server-Verified Sessions</span>
+                  <span className="text-[#FAFAF7]/65"> · HMAC HttpOnly cookies with instant revocation</span>
                 </div>
               </div>
             </div>
@@ -256,18 +247,18 @@ export function StaffPortalAuthGate({
             <button
               type="button"
               onClick={onBackToStorefront}
-              className="hidden lg:inline-flex items-center gap-2 text-xs font-semibold px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-[#F7F6F2] border border-white/15 cursor-pointer transition-colors"
+              className="hidden lg:inline-flex items-center gap-2 text-xs font-semibold px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-[#FAFAF7] border border-white/15 cursor-pointer transition-colors"
             >
               <Store className="w-3.5 h-3.5" />
-              Kembali ke Storefront
+              Back to Storefront
             </button>
           </div>
         </div>
 
         {/* Right Auth & Team Request Workspace */}
-        <div className="lg:col-span-7 p-5 sm:p-8 lg:p-10 space-y-5 bg-[#F7F6F2]">
+        <div className="lg:col-span-7 p-5 sm:p-8 lg:p-10 space-y-5 bg-white">
           {!opsUser && (
-            <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#14261C]/8 rounded-xl">
+            <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#181B1D]/8 rounded-xl">
               <button
                 type="button"
                 onClick={() => {
@@ -277,8 +268,8 @@ export function StaffPortalAuthGate({
                 }}
                 className={`py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer inline-flex items-center justify-center gap-2 ${
                   portalAuthMode === 'login' || portalAuthMode === 'claim-owner'
-                    ? 'bg-[#14261C] text-[#F7F6F2] shadow-sm'
-                    : 'text-[#14261C]/75 hover:text-[#14261C]'
+                    ? 'bg-[#181B1D] text-[#F7F6F2] shadow-sm'
+                    : 'text-[#181B1D]/75 hover:text-[#181B1D]'
                 }`}
               >
                 <Lock className="w-3.5 h-3.5" />
@@ -294,8 +285,8 @@ export function StaffPortalAuthGate({
                 }}
                 className={`py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer inline-flex items-center justify-center gap-2 ${
                   portalAuthMode === 'register'
-                    ? 'bg-[#EA580C] text-white shadow-sm'
-                    : 'text-[#14261C]/75 hover:text-[#14261C]'
+                    ? 'bg-[#E85B19] text-white shadow-sm'
+                    : 'text-[#181B1D]/75 hover:text-[#181B1D]'
                 }`}
               >
                 <UserPlus className="w-3.5 h-3.5" />
@@ -308,7 +299,7 @@ export function StaffPortalAuthGate({
             <div className="space-y-4">
               <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs space-y-2">
                 <div className="font-bold flex items-center gap-1.5 text-sm">
-                  <ShieldAlert className="w-4 h-4 text-[#EA580C]" />
+                  <ShieldAlert className="w-4 h-4 text-[#E85B19]" />
                   Akun Google Belum Aktif di Tim Internal
                 </div>
                 <p className="m-0 leading-relaxed">
@@ -330,7 +321,7 @@ export function StaffPortalAuthGate({
                     setPortalAuthMode('register');
                     void signOut(auth);
                   }}
-                  className="flex-1 py-3 px-4 rounded-full bg-[#EA580C] hover:bg-[#D44D06] text-white font-semibold text-xs cursor-pointer inline-flex items-center justify-center gap-1.5"
+                  className="flex-1 py-3 px-4 rounded-full bg-[#E85B19] hover:bg-[#D44D06] text-white font-semibold text-xs cursor-pointer inline-flex items-center justify-center gap-1.5"
                 >
                   <UserPlus className="w-3.5 h-3.5" />
                   Ajukan Akses dengan Gmail Ini
@@ -338,7 +329,7 @@ export function StaffPortalAuthGate({
                 <button
                   type="button"
                   onClick={() => void signOut(auth)}
-                  className="py-3 px-4 rounded-full border border-[#14261C]/25 bg-white font-semibold text-xs hover:bg-[#14261C]/5 cursor-pointer inline-flex items-center justify-center gap-1.5"
+                  className="py-3 px-4 rounded-full border border-[#181B1D]/25 bg-white font-semibold text-xs hover:bg-[#181B1D]/5 cursor-pointer inline-flex items-center justify-center gap-1.5"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   Keluar Akun Google
@@ -347,40 +338,40 @@ export function StaffPortalAuthGate({
             </div>
           ) : portalAuthMode === 'register' ? (
             regSuccessStaff ? (
-              <div className="p-5 sm:p-6 rounded-2xl bg-white border border-[#14261C]/12 space-y-4">
+              <div className="p-5 sm:p-6 rounded-2xl bg-white border border-[#181B1D]/12 space-y-4">
                 <div className="w-11 h-11 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center">
                   <CheckCircle2 className="w-6 h-6" />
                 </div>
                 <div className="space-y-1">
-                  <h2 className="font-display font-bold text-lg text-[#14261C] m-0">
+                  <h2 className="font-display font-bold text-lg text-[#181B1D] m-0">
                     Permintaan Gabung Tim Terkirim!
                   </h2>
-                  <p className="text-xs sm:text-sm text-[#14261C]/75 m-0 leading-relaxed">
+                  <p className="text-xs sm:text-sm text-[#181B1D]/75 m-0 leading-relaxed">
                     Data kamu sudah masuk ke antrean <strong>Approval Owner / Manager</strong>. Setelah disetujui, kamu bisa langsung login memakai email dan password yang baru didaftarkan.
                   </p>
                 </div>
-                <div className="p-3.5 rounded-xl bg-[#F7F6F2] border border-[#14261C]/10 text-xs space-y-1.5">
+                <div className="p-3.5 rounded-xl bg-[#F7F6F2] border border-[#181B1D]/10 text-xs space-y-1.5">
                   <div className="flex justify-between gap-2">
-                    <span className="text-[#14261C]/60">Nama</span>
-                    <span className="font-semibold text-[#14261C]">{regSuccessStaff.name}</span>
+                    <span className="text-[#181B1D]/60">Nama</span>
+                    <span className="font-semibold text-[#181B1D]">{regSuccessStaff.name}</span>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <span className="text-[#14261C]/60">Email / Gmail</span>
-                    <span className="font-mono text-[#14261C]">{regSuccessStaff.email}</span>
+                    <span className="text-[#181B1D]/60">Email / Gmail</span>
+                    <span className="font-mono text-[#181B1D]">{regSuccessStaff.email}</span>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <span className="text-[#14261C]/60">Nomor HP</span>
-                    <span className="font-mono text-[#14261C]">{regSuccessStaff.phone}</span>
+                    <span className="text-[#181B1D]/60">Nomor HP</span>
+                    <span className="font-mono text-[#181B1D]">{regSuccessStaff.phone}</span>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <span className="text-[#14261C]/60">Role &amp; Area</span>
-                    <span className="font-semibold text-[#14261C] capitalize">
+                    <span className="text-[#181B1D]/60">Role &amp; Area</span>
+                    <span className="font-semibold text-[#181B1D] capitalize">
                       {regSuccessStaff.requestedRole} · {regSuccessStaff.area}
                     </span>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <span className="text-[#14261C]/60">Status</span>
-                    <span className="font-semibold text-[#EA580C]">Menunggu Approval</span>
+                    <span className="text-[#181B1D]/60">Status</span>
+                    <span className="font-semibold text-[#E85B19]">Menunggu Approval</span>
                   </div>
                 </div>
                 <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
@@ -391,7 +382,7 @@ export function StaffPortalAuthGate({
                       setRegSuccessStaff(null);
                       setPortalAuthMode('login');
                     }}
-                    className="flex-1 py-3 px-4 rounded-full bg-[#14261C] hover:bg-[#233D2B] text-[#F7F6F2] font-semibold text-xs sm:text-sm cursor-pointer"
+                    className="flex-1 py-3 px-4 rounded-full bg-[#181B1D] hover:bg-[#233D2B] text-[#F7F6F2] font-semibold text-xs sm:text-sm cursor-pointer"
                   >
                     Ke Halaman Masuk
                   </button>
@@ -403,7 +394,7 @@ export function StaffPortalAuthGate({
                       setRegEmail('');
                       setRegSuccessStaff(null);
                     }}
-                    className="py-3 px-4 rounded-full border border-[#14261C]/20 bg-white text-xs sm:text-sm font-semibold cursor-pointer"
+                    className="py-3 px-4 rounded-full border border-[#181B1D]/20 bg-white text-xs sm:text-sm font-semibold cursor-pointer"
                   >
                     Daftarkan Anggota Lain
                   </button>
@@ -413,26 +404,26 @@ export function StaffPortalAuthGate({
               <form onSubmit={handleRegisterSubmit} className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="font-display font-bold text-lg text-[#14261C] m-0">
+                    <h2 className="font-display font-bold text-lg text-[#181B1D] m-0">
                       Form Pengajuan Tim Baru
                     </h2>
-                    <p className="text-xs text-[#14261C]/65 m-0 mt-0.5">
+                    <p className="text-xs text-[#181B1D]/65 m-0 mt-0.5">
                       Isi data diri dan Gmail/email aktif untuk diajukan ke Owner.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => void handleGooglePrefill()}
-                    className="px-3 py-1.5 rounded-full bg-white border border-[#14261C]/20 hover:border-[#14261C]/40 text-xs font-semibold text-[#14261C] inline-flex items-center gap-1.5 cursor-pointer"
+                    className="px-3 py-1.5 rounded-full bg-white border border-[#181B1D]/20 hover:border-[#181B1D]/40 text-xs font-semibold text-[#181B1D] inline-flex items-center gap-1.5 cursor-pointer"
                   >
-                    <Mail className="w-3.5 h-3.5 text-[#EA580C]" />
+                    <Mail className="w-3.5 h-3.5 text-[#E85B19]" />
                     Pakai Gmail Google
                   </button>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-[#14261C] mb-1">
+                    <label className="block text-xs font-semibold text-[#181B1D] mb-1">
                       Nama Lengkap *
                     </label>
                     <input
@@ -443,22 +434,22 @@ export function StaffPortalAuthGate({
                       value={regName}
                       onChange={(e) => setRegName(e.target.value)}
                       placeholder="Contoh: Bima Pratama"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#14261C]/15 focus:outline-none focus:border-[#14261C] text-sm"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#181B1D]/15 focus:outline-none focus:border-[#181B1D] text-sm"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#14261C] mb-1">
+                    <label className="block text-xs font-semibold text-[#181B1D] mb-1">
                       Nomor HP / WhatsApp *
                     </label>
                     <div className="relative">
-                      <Phone className="w-4 h-4 text-[#14261C]/40 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <Phone className="w-4 h-4 text-[#181B1D]/40 absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
                         type="tel"
                         required
                         value={regPhone}
                         onChange={(e) => setRegPhone(e.target.value)}
                         placeholder="081234567890"
-                        className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-white border border-[#14261C]/15 focus:outline-none focus:border-[#14261C] text-sm font-mono"
+                        className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-white border border-[#181B1D]/15 focus:outline-none focus:border-[#181B1D] text-sm font-mono"
                       />
                     </div>
                   </div>
@@ -466,15 +457,15 @@ export function StaffPortalAuthGate({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-[#14261C] mb-1">
+                    <label className="block text-xs font-semibold text-[#181B1D] mb-1">
                       Posisi / Role Diajukan *
                     </label>
                     <div className="relative">
-                      <Briefcase className="w-4 h-4 text-[#14261C]/40 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <Briefcase className="w-4 h-4 text-[#181B1D]/40 absolute left-3 top-1/2 -translate-y-1/2" />
                       <select
                         value={regRole}
                         onChange={(e) => setRegRole(e.target.value as Exclude<StaffRole, 'owner'>)}
-                        className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-white border border-[#14261C]/15 focus:outline-none focus:border-[#14261C] text-sm font-medium"
+                        className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-white border border-[#181B1D]/15 focus:outline-none focus:border-[#181B1D] text-sm font-medium"
                       >
                         <option value="barista">Barista Lapangan</option>
                         <option value="kasir">Kasir / Frontliner</option>
@@ -486,7 +477,7 @@ export function StaffPortalAuthGate({
                     </div>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#14261C] mb-1">
+                    <label className="block text-xs font-semibold text-[#181B1D] mb-1">
                       Area Kerja
                     </label>
                     <input
@@ -495,17 +486,17 @@ export function StaffPortalAuthGate({
                       value={regArea}
                       onChange={(e) => setRegArea(e.target.value)}
                       placeholder="Bar Espresso / Kasir Depan"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#14261C]/15 focus:outline-none focus:border-[#14261C] text-sm"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#181B1D]/15 focus:outline-none focus:border-[#181B1D] text-sm"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#14261C] mb-1">
+                  <label className="block text-xs font-semibold text-[#181B1D] mb-1">
                     Alamat Gmail / Email *
                   </label>
                   <div className="relative">
-                    <Mail className="w-4 h-4 text-[#14261C]/40 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Mail className="w-4 h-4 text-[#181B1D]/40 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="email"
                       required
@@ -518,14 +509,14 @@ export function StaffPortalAuthGate({
                         }
                       }}
                       placeholder="nama@gmail.com"
-                      className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-white border border-[#14261C]/15 focus:outline-none focus:border-[#14261C] text-sm"
+                      className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-white border border-[#181B1D]/15 focus:outline-none focus:border-[#181B1D] text-sm"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-[#14261C] mb-1">
+                    <label className="block text-xs font-semibold text-[#181B1D] mb-1">
                       Password (min. 8 karakter) *
                     </label>
                     <div className="relative">
@@ -537,20 +528,20 @@ export function StaffPortalAuthGate({
                         value={regPassword}
                         onChange={(e) => setRegPassword(e.target.value)}
                         placeholder="Minimal 8 karakter"
-                        className="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-white border border-[#14261C]/15 focus:outline-none focus:border-[#14261C] text-sm"
+                        className="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-white border border-[#181B1D]/15 focus:outline-none focus:border-[#181B1D] text-sm"
                       />
                       <button
                         type="button"
                         onClick={() => setShowRegPassword((v) => !v)}
                         aria-label={showRegPassword ? 'Sembunyikan password' : 'Lihat password'}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#14261C]/50 hover:text-[#14261C] cursor-pointer"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#181B1D]/50 hover:text-[#181B1D] cursor-pointer"
                       >
                         {showRegPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#14261C] mb-1">
+                    <label className="block text-xs font-semibold text-[#181B1D] mb-1">
                       Ulangi Password *
                     </label>
                     <input
@@ -561,7 +552,7 @@ export function StaffPortalAuthGate({
                       value={regConfirmPassword}
                       onChange={(e) => setRegConfirmPassword(e.target.value)}
                       placeholder="Ketik ulang password"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#14261C]/15 focus:outline-none focus:border-[#14261C] text-sm"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#181B1D]/15 focus:outline-none focus:border-[#181B1D] text-sm"
                     />
                   </div>
                 </div>
@@ -575,7 +566,7 @@ export function StaffPortalAuthGate({
                 <button
                   type="submit"
                   disabled={authSubmitting}
-                  className="w-full py-3 px-4 rounded-full bg-[#EA580C] hover:bg-[#D44D06] disabled:opacity-60 text-white font-bold text-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-2 shadow-md shadow-[#EA580C]/20"
+                  className="w-full py-3 px-4 rounded-full bg-[#E85B19] hover:bg-[#D44D06] disabled:opacity-60 text-white font-bold text-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-2 shadow-md shadow-[#E85B19]/20"
                 >
                   {authSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-4 h-4" />}
                   {authSubmitting ? 'Mengirim Pengajuan...' : 'Kirim Request Gabung Tim'}
@@ -586,10 +577,10 @@ export function StaffPortalAuthGate({
             <form onSubmit={handleOwnerClaimSubmit} className="space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h2 className="font-display font-bold text-lg text-[#14261C] m-0">
+                  <h2 className="font-display font-bold text-lg text-[#181B1D] m-0">
                     Aktivasi Password Owner Pertama Kali
                   </h2>
-                  <p className="text-xs text-[#14261C]/65 m-0 mt-0.5">
+                  <p className="text-xs text-[#181B1D]/65 m-0 mt-0.5">
                     Atur password portal untuk email Owner resmi agar bisa login cepat tanpa popup Google.
                   </p>
                 </div>
@@ -599,21 +590,21 @@ export function StaffPortalAuthGate({
                     setPortalAuthMode('login');
                     setAuthError(null);
                   }}
-                  className="text-xs font-semibold text-[#14261C]/70 hover:text-[#14261C] underline cursor-pointer shrink-0"
+                  className="text-xs font-semibold text-[#181B1D]/70 hover:text-[#181B1D] underline cursor-pointer shrink-0"
                 >
                   Kembali
                 </button>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#14261C] mb-1">
+                <label className="block text-xs font-semibold text-[#181B1D] mb-1">
                   Email Owner Terdaftar *
                 </label>
-                <input type="email" name="email" autoComplete="email" inputMode="email" required maxLength={120} value={claimEmail} onChange={(e)=>setClaimEmail(e.target.value)} placeholder="kojispace@gmail.com" className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#14261C]/15 focus:outline-none focus:border-[#14261C] text-sm font-mono" />
+                <input type="email" name="email" autoComplete="email" inputMode="email" required maxLength={120} value={claimEmail} onChange={(e)=>setClaimEmail(e.target.value)} placeholder="kojispace@gmail.com" className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#181B1D]/15 focus:outline-none focus:border-[#181B1D] text-sm font-mono" />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#14261C] mb-1">
+                <label className="block text-xs font-semibold text-[#181B1D] mb-1">
                   Nama Tampilan Owner
                 </label>
                 <input
@@ -622,13 +613,13 @@ export function StaffPortalAuthGate({
                   value={claimName}
                   onChange={(e) => setClaimName(e.target.value)}
                   placeholder="Owner Koji Space"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#14261C]/15 text-sm"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#181B1D]/15 text-sm"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#14261C] mb-1">
+                  <label className="block text-xs font-semibold text-[#181B1D] mb-1">
                     Password Baru (min. 8 karakter) *
                   </label>
                   <div className="relative">
@@ -640,20 +631,20 @@ export function StaffPortalAuthGate({
                       value={claimPassword}
                       onChange={(e) => setClaimPassword(e.target.value)}
                       placeholder="Buat password Owner"
-                      className="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-white border border-[#14261C]/15 focus:outline-none focus:border-[#14261C] text-sm"
+                      className="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-white border border-[#181B1D]/15 focus:outline-none focus:border-[#181B1D] text-sm"
                     />
                     <button
                       type="button"
                       onClick={() => setShowClaimPassword((v) => !v)}
                       aria-label={showClaimPassword ? 'Sembunyikan password' : 'Lihat password'}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#14261C]/50 hover:text-[#14261C] cursor-pointer"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#181B1D]/50 hover:text-[#181B1D] cursor-pointer"
                     >
                       {showClaimPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#14261C] mb-1">
+                  <label className="block text-xs font-semibold text-[#181B1D] mb-1">
                     Ulangi Password *
                   </label>
                   <div className="relative">
@@ -668,14 +659,14 @@ export function StaffPortalAuthGate({
                       className={`w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-white border focus:outline-none text-sm ${
                         claimConfirmPassword && claimConfirmPassword !== claimPassword
                           ? 'border-red-400 focus:border-red-500'
-                          : 'border-[#14261C]/15 focus:border-[#14261C]'
+                          : 'border-[#181B1D]/15 focus:border-[#181B1D]'
                       }`}
                     />
                     <button
                       type="button"
                       onClick={() => setShowClaimPassword((v) => !v)}
                       aria-label={showClaimPassword ? 'Sembunyikan password' : 'Lihat password'}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#14261C]/50 hover:text-[#14261C] cursor-pointer"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#181B1D]/50 hover:text-[#181B1D] cursor-pointer"
                     >
                       {showClaimPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -697,7 +688,7 @@ export function StaffPortalAuthGate({
               <button
                 type="submit"
                 disabled={authSubmitting}
-                className="w-full py-3 px-4 rounded-full bg-[#14261C] hover:bg-[#233D2B] disabled:opacity-60 text-[#F7F6F2] font-bold text-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
+                className="w-full py-3 px-4 rounded-full bg-[#181B1D] hover:bg-[#233D2B] disabled:opacity-60 text-[#F7F6F2] font-bold text-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
               >
                 <KeyRound className="w-4 h-4" />
                 {authSubmitting ? 'Mengaktivasi...' : 'Simpan Password Owner & Masuk'}
@@ -706,21 +697,21 @@ export function StaffPortalAuthGate({
           ) : (
             <div className="space-y-4">
               <div>
-                <h2 className="font-display font-bold text-lg sm:text-xl text-[#14261C] m-0">
+                <h2 className="font-display font-bold text-lg sm:text-xl text-[#181B1D] m-0">
                   Masuk ke Ruang Kerja Tim
                 </h2>
-                <p className="text-xs text-[#14261C]/65 m-0 mt-0.5">
+                <p className="text-xs text-[#181B1D]/65 m-0 mt-0.5">
                   Gunakan email / Gmail &amp; password akun staf yang sudah disetujui Owner.
                 </p>
               </div>
 
               <form onSubmit={handleLoginSubmit} className="space-y-3.5">
                 <div>
-                  <label className="block text-xs font-semibold text-[#14261C] mb-1">
+                  <label className="block text-xs font-semibold text-[#181B1D] mb-1">
                     Email / Gmail
                   </label>
                   <div className="relative">
-                    <Mail className="w-4 h-4 text-[#14261C]/40 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Mail className="w-4 h-4 text-[#181B1D]/40 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="email"
                       required
@@ -728,17 +719,17 @@ export function StaffPortalAuthGate({
                       value={loginEmail}
                       onChange={(e) => setLoginEmail(e.target.value)}
                       placeholder="tim@gmail.com"
-                      className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-white border border-[#14261C]/15 focus:outline-none focus:border-[#14261C] text-sm"
+                      className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-white border border-[#181B1D]/15 focus:outline-none focus:border-[#181B1D] text-sm"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#14261C] mb-1">
+                  <label className="block text-xs font-semibold text-[#181B1D] mb-1">
                     Password
                   </label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-[#14261C]/40 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Lock className="w-4 h-4 text-[#181B1D]/40 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type={showLoginPassword ? 'text' : 'password'}
                       required
@@ -746,13 +737,13 @@ export function StaffPortalAuthGate({
                       value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
                       placeholder="Masukkan password Anda"
-                      className="w-full pl-9 pr-10 py-2.5 rounded-xl bg-white border border-[#14261C]/15 focus:outline-none focus:border-[#14261C] text-sm"
+                      className="w-full pl-9 pr-10 py-2.5 rounded-xl bg-white border border-[#181B1D]/15 focus:outline-none focus:border-[#181B1D] text-sm"
                     />
                     <button
                       type="button"
                       onClick={() => setShowLoginPassword((v) => !v)}
                       aria-label={showLoginPassword ? 'Sembunyikan password' : 'Lihat password'}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#14261C]/50 hover:text-[#14261C] cursor-pointer"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#181B1D]/50 hover:text-[#181B1D] cursor-pointer"
                     >
                       {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -762,7 +753,7 @@ export function StaffPortalAuthGate({
                 {authPendingNotice && (
                   <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs space-y-1">
                     <div className="font-bold flex items-center gap-1.5">
-                      <Clock className="w-4 h-4 text-[#EA580C]" />
+                      <Clock className="w-4 h-4 text-[#E85B19]" />
                       Menunggu Persetujuan Owner / Manager
                     </div>
                     <p className="m-0 leading-relaxed">{authPendingNotice.message}</p>
@@ -778,7 +769,7 @@ export function StaffPortalAuthGate({
                 <button
                   type="submit"
                   disabled={authSubmitting}
-                  className="w-full py-3 px-4 rounded-full bg-[#14261C] hover:bg-[#233D2B] disabled:opacity-60 text-[#F7F6F2] font-bold text-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
+                  className="w-full py-3 px-4 rounded-full bg-[#181B1D] hover:bg-[#233D2B] disabled:opacity-60 text-[#F7F6F2] font-bold text-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
                 >
                   {authSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
                   {authSubmitting ? 'Memverifikasi...' : 'Masuk ke Portal Tim'}
@@ -786,21 +777,21 @@ export function StaffPortalAuthGate({
               </form>
 
               <div className="relative py-1 flex items-center gap-3">
-                <div className="flex-1 h-px bg-[#14261C]/12" />
-                <span className="text-[11px] font-medium text-[#14261C]/50">atau</span>
-                <div className="flex-1 h-px bg-[#14261C]/12" />
+                <div className="flex-1 h-px bg-[#181B1D]/12" />
+                <span className="text-[11px] font-medium text-[#181B1D]/50">atau</span>
+                <div className="flex-1 h-px bg-[#181B1D]/12" />
               </div>
 
               <button
                 type="button"
                 onClick={onGoogleSignIn}
-                className="w-full py-2.5 px-4 rounded-full bg-white hover:bg-neutral-50 text-[#14261C] border border-[#14261C]/20 font-semibold text-xs sm:text-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
+                className="w-full py-2.5 px-4 rounded-full bg-white hover:bg-neutral-50 text-[#181B1D] border border-[#181B1D]/20 font-semibold text-xs sm:text-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
               >
-                <Mail className="w-4 h-4 text-[#EA580C]" />
+                <Mail className="w-4 h-4 text-[#E85B19]" />
                 Masuk Cepat dengan Google (Staff / Owner)
               </button>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#14261C]/10 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#181B1D]/10 text-xs">
                 {hasUnclaimedOwner ? (
                   <button
                     type="button"
@@ -808,13 +799,13 @@ export function StaffPortalAuthGate({
                       setPortalAuthMode('claim-owner');
                       setAuthError(null);
                     }}
-                    className="font-semibold text-[#14261C] hover:text-[#EA580C] underline cursor-pointer inline-flex items-center gap-1"
+                    className="font-semibold text-[#181B1D] hover:text-[#E85B19] underline cursor-pointer inline-flex items-center gap-1"
                   >
                     <KeyRound className="w-3.5 h-3.5" />
                     Aktivasi Password Owner Pertama Kali
                   </button>
                 ) : (
-                  <span className="text-[#14261C]/60">Anggota tim baru?</span>
+                  <span className="text-[#181B1D]/60">Anggota tim baru?</span>
                 )}
                 <button
                   type="button"
@@ -823,7 +814,7 @@ export function StaffPortalAuthGate({
                     setAuthError(null);
                     setAuthPendingNotice(null);
                   }}
-                  className="font-bold text-[#EA580C] hover:underline cursor-pointer"
+                  className="font-bold text-[#E85B19] hover:underline cursor-pointer"
                 >
                   Ajukan Akses Tim &rarr;
                 </button>

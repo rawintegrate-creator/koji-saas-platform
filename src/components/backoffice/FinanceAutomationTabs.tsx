@@ -149,7 +149,7 @@ export function CashbookTab({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-white border border-neutral-200 rounded-xl p-4">
           <div className="text-[11px] font-mono uppercase text-neutral-500">Saldo Kas Disetujui</div>
-          <div className="text-xl font-bold font-mono text-[#14261C] mt-1">{formatIDR(cashBalance)}</div>
+          <div className="text-xl font-bold font-mono text-[#181B1D] mt-1">{formatIDR(cashBalance)}</div>
         </div>
         <div className="bg-white border border-neutral-200 rounded-xl p-4">
           <div className="text-[11px] font-mono uppercase text-neutral-500">Total Kas Masuk</div>
@@ -157,7 +157,7 @@ export function CashbookTab({
         </div>
         <div className="bg-white border border-neutral-200 rounded-xl p-4">
           <div className="text-[11px] font-mono uppercase text-neutral-500">Pembelian &amp; Supplier</div>
-          <div className="text-xl font-bold font-mono text-[#EA580C] mt-1">{formatIDR(totals.persediaan)}</div>
+          <div className="text-xl font-bold font-mono text-[#E85B19] mt-1">{formatIDR(totals.persediaan)}</div>
         </div>
         <div className="bg-white border border-neutral-200 rounded-xl p-4">
           <div className="text-[11px] font-mono uppercase text-neutral-500">Biaya Operasional</div>
@@ -166,7 +166,7 @@ export function CashbookTab({
       </div>
 
       <form onSubmit={handleSubmit} className="bg-white border border-neutral-200 rounded-2xl p-5 space-y-3">
-        <div className="font-bold text-sm text-[#14261C] inline-flex items-center gap-2"><Landmark className="w-4 h-4 text-[#EA580C]" /> Catat Kas Masuk / Keluar (Histori Tidak Dihapus — Gunakan Reversal)</div>
+        <div className="font-bold text-sm text-[#181B1D] inline-flex items-center gap-2"><Landmark className="w-4 h-4 text-[#E85B19]" /> Catat Kas Masuk / Keluar (Histori Tidak Dihapus — Gunakan Reversal)</div>
         <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
           <select value={type} onChange={(e) => setType(e.target.value as 'in' | 'out')} className="px-3 py-2 rounded-lg border border-neutral-200 text-xs font-semibold">
             <option value="out">Kas Keluar (-)</option>
@@ -186,7 +186,7 @@ export function CashbookTab({
                 catch { onToast('Gagal unggah bukti.'); }
               }} />
             </label>
-            <button type="submit" disabled={busy} className="flex-1 px-3 py-2 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-bold cursor-pointer disabled:opacity-50">Catat</button>
+            <button type="submit" disabled={busy} className="flex-1 px-3 py-2 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-xs font-bold cursor-pointer disabled:opacity-50">Catat</button>
           </div>
         </div>
       </form>
@@ -496,7 +496,7 @@ export function ReportsTab({
               type="button"
               onClick={() => setRange(key)}
               className={`min-h-[36px] px-3 py-1 rounded-md text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                range === key ? 'bg-[#14261C] text-[#F7F6F2]' : 'text-neutral-600 hover:text-[#14261C]'
+                range === key ? 'bg-[#181B1D] text-[#F7F6F2]' : 'text-neutral-600 hover:text-[#181B1D]'
               }`}
             >
               {REPORT_RANGE_LABELS[key]}
@@ -508,7 +508,7 @@ export function ReportsTab({
           <button
             type="button"
             onClick={handlePrintPdf}
-            className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-[#E85B19] hover:bg-[#C2410C] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
           >
             <Printer className="w-3.5 h-3.5" />
             <span>Cetak / PDF</span>
@@ -516,7 +516,7 @@ export function ReportsTab({
           <button
             type="button"
             onClick={handleExportSalesCsv}
-            className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" />
             <span>CSV Penjualan</span>
@@ -524,7 +524,7 @@ export function ReportsTab({
           <button
             type="button"
             onClick={handleExportCashbookCsv}
-            className="min-h-[38px] px-3 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-[#14261C] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            className="min-h-[38px] px-3 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-[#181B1D] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" />
             <span>CSV Kas</span>
@@ -532,7 +532,7 @@ export function ReportsTab({
           <button
             type="button"
             onClick={handleExportPoCsv}
-            className="min-h-[38px] px-3 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-[#14261C] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            className="min-h-[38px] px-3 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-[#181B1D] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" />
             <span>CSV PO</span>
@@ -540,7 +540,7 @@ export function ReportsTab({
           <button
             type="button"
             onClick={handleExportPayrollCsv}
-            className="min-h-[38px] px-3 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-[#14261C] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            className="min-h-[38px] px-3 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-[#181B1D] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" />
             <span>CSV Payroll</span>
@@ -552,7 +552,7 @@ export function ReportsTab({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-white border border-neutral-200 rounded-xl p-4">
           <div className="text-[11px] font-mono text-neutral-500 uppercase">Penjualan POS</div>
-          <div className="text-xl font-bold font-mono text-[#14261C] mt-1 tabular-nums">{formatIDR(periodSales)}</div>
+          <div className="text-xl font-bold font-mono text-[#181B1D] mt-1 tabular-nums">{formatIDR(periodSales)}</div>
           <div className="text-[11px] text-neutral-500 mt-0.5 tabular-nums">{filteredOrders.length} transaksi</div>
         </div>
         <div className="bg-white border border-neutral-200 rounded-xl p-4">
@@ -562,12 +562,12 @@ export function ReportsTab({
         </div>
         <div className="bg-white border border-neutral-200 rounded-xl p-4">
           <div className="text-[11px] font-mono text-neutral-500 uppercase">Total Pembelian PO</div>
-          <div className="text-xl font-bold font-mono text-[#EA580C] mt-1 tabular-nums">{formatIDR(totalPurchases)}</div>
+          <div className="text-xl font-bold font-mono text-[#E85B19] mt-1 tabular-nums">{formatIDR(totalPurchases)}</div>
           <div className="text-[11px] text-neutral-500 mt-0.5 tabular-nums">{filteredPos.length} PO periode ini</div>
         </div>
         <div className="bg-white border border-neutral-200 rounded-xl p-4">
           <div className="text-[11px] font-mono text-neutral-500 uppercase">Saldo Kas Bersih</div>
-          <div className="text-xl font-bold font-mono text-[#14261C] mt-1 tabular-nums">{formatIDR(cashBalance)}</div>
+          <div className="text-xl font-bold font-mono text-[#181B1D] mt-1 tabular-nums">{formatIDR(cashBalance)}</div>
           <div className="text-[11px] text-neutral-500 mt-0.5 tabular-nums">Masuk {formatIDR(cashIn)}</div>
         </div>
       </div>
@@ -575,8 +575,8 @@ export function ReportsTab({
       {/* Chart */}
       <div className="bg-white border border-neutral-200 rounded-2xl p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="font-bold text-sm text-[#14261C] inline-flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-[#EA580C]" />
+          <div className="font-bold text-sm text-[#181B1D] inline-flex items-center gap-2">
+            <TrendingUp className="w-4 h-4 text-[#E85B19]" />
             Ringkasan Keuangan Terpadu · {REPORT_RANGE_LABELS[range]}
           </div>
           <button
@@ -588,7 +588,7 @@ export function ReportsTab({
                 chartData.map((d) => [d.name, d.nilai])
               )
             }
-            className="px-3 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-[#14261C] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+            className="px-3 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-[#181B1D] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" /> CSV Ringkasan
           </button>
@@ -600,7 +600,7 @@ export function ReportsTab({
               <XAxis dataKey="name" tick={{ fontSize: 11 }} />
               <YAxis tick={{ fontSize: 11 }} />
               <Tooltip formatter={(val) => formatIDR(Number(val || 0))} />
-              <Bar dataKey="nilai" fill="#14261C" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="nilai" fill="#181B1D" radius={[6, 6, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -609,7 +609,7 @@ export function ReportsTab({
       {/* Breakdown tables */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="bg-white border border-neutral-200 rounded-2xl overflow-hidden">
-          <div className="px-4 py-3 border-b border-neutral-200 font-bold text-sm text-[#14261C]">
+          <div className="px-4 py-3 border-b border-neutral-200 font-bold text-sm text-[#181B1D]">
             Metode Pembayaran ({REPORT_RANGE_LABELS[range]})
           </div>
           {paymentBreakdown.length === 0 ? (
@@ -637,7 +637,7 @@ export function ReportsTab({
         </div>
 
         <div className="bg-white border border-neutral-200 rounded-2xl overflow-hidden">
-          <div className="px-4 py-3 border-b border-neutral-200 font-bold text-sm text-[#14261C]">
+          <div className="px-4 py-3 border-b border-neutral-200 font-bold text-sm text-[#181B1D]">
             Menu Terlaris ({REPORT_RANGE_LABELS[range]})
           </div>
           {topItems.length === 0 ? (
@@ -785,8 +785,8 @@ export function AutomationTab({
       <div className="bg-white border border-neutral-200 rounded-2xl p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <div className="font-bold text-sm text-[#14261C] inline-flex items-center gap-2">
-              <Bell className="w-4 h-4 text-[#EA580C]" /> Ringkasan Peringatan Hari Ini ({liveDigestAlerts.length})
+            <div className="font-bold text-sm text-[#181B1D] inline-flex items-center gap-2">
+              <Bell className="w-4 h-4 text-[#E85B19]" /> Ringkasan Peringatan Hari Ini ({liveDigestAlerts.length})
             </div>
             <div className="text-[11px] text-neutral-500 mt-0.5">
               Pesan otomatis siap salin ke grup WhatsApp / Telegram tim — tetap berfungsi meski API eksternal belum diaktifkan.
@@ -796,13 +796,13 @@ export function AutomationTab({
             <button
               type="button"
               onClick={() => void copyDigest()}
-              className="min-h-[36px] px-3.5 py-1.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-semibold cursor-pointer"
+              className="min-h-[36px] px-3.5 py-1.5 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-xs font-semibold cursor-pointer"
             >
               Salin Pesan WA
             </button>
           </div>
         </div>
-        <pre className="m-0 rounded-xl bg-[#F7F6F2] border border-neutral-200 p-3.5 text-xs font-mono whitespace-pre-wrap text-[#14261C] leading-relaxed">
+        <pre className="m-0 rounded-xl bg-[#F7F6F2] border border-neutral-200 p-3.5 text-xs font-mono whitespace-pre-wrap text-[#181B1D] leading-relaxed">
           {digestMessage}
         </pre>
       </div>
@@ -810,7 +810,7 @@ export function AutomationTab({
       <form onSubmit={handleSave} className="bg-white border border-neutral-200 rounded-2xl p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
           <div>
-            <div className="font-bold text-sm text-[#14261C] inline-flex items-center gap-2">
+            <div className="font-bold text-sm text-[#181B1D] inline-flex items-center gap-2">
               Otomasi Pengingat WhatsApp / Telegram
               <span className={`text-[11px] font-semibold ${isVerified ? 'text-emerald-700' : 'text-amber-700'}`}>
                 · {isVerified ? 'Teruji Aktif' : 'Belum Teruji'}
@@ -819,13 +819,13 @@ export function AutomationTab({
             <div className="text-[11px] text-neutral-500 mt-0.5">Kunci API disimpan aman di server (disamarkan). Integrasi hanya dianggap aktif setelah uji kirim berhasil.</div>
           </div>
           <label className="inline-flex items-center gap-2 text-xs font-bold cursor-pointer">
-            <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} className="w-4 h-4 accent-[#14261C]" /> Aktifkan Otomasi
+            <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} className="w-4 h-4 accent-[#181B1D]" /> Aktifkan Otomasi
           </label>
         </div>
 
         {/* Per-event Alert Rules */}
         <div className="space-y-2">
-          <div className="text-xs font-bold text-[#14261C]">Aturan Pemicu Pengingat</div>
+          <div className="text-xs font-bold text-[#181B1D]">Aturan Pemicu Pengingat</div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
             {(
               [
@@ -843,7 +843,7 @@ export function AutomationTab({
                   type="checkbox"
                   checked={rules[key]}
                   onChange={(e) => setRules((r) => ({ ...r, [key]: e.target.checked }))}
-                  className="w-4 h-4 accent-[#14261C]"
+                  className="w-4 h-4 accent-[#181B1D]"
                 />
                 <span>{label}</span>
               </label>
@@ -872,7 +872,7 @@ export function AutomationTab({
           <button
             type="button"
             onClick={() => setShowTemplates((v) => !v)}
-            className="text-xs font-semibold text-[#14261C] hover:text-[#EA580C] underline cursor-pointer"
+            className="text-xs font-semibold text-[#181B1D] hover:text-[#E85B19] underline cursor-pointer"
           >
             {showTemplates ? 'Sembunyikan Editor Template Pesan' : 'Ubah Template Pesan Bahasa Indonesia'}
           </button>
@@ -908,14 +908,14 @@ export function AutomationTab({
         )}
 
         <div className="flex flex-wrap gap-2 justify-end">
-          <button type="button" onClick={handleScan} className="px-4 py-2 rounded-lg border border-[#EA580C] text-[#EA580C] text-xs font-bold cursor-pointer">Jalankan Scan Pengingat Sekarang</button>
-          <button type="submit" disabled={busy} className="px-5 py-2 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-bold cursor-pointer disabled:opacity-50"><CheckCircle2 className="w-3.5 h-3.5 inline mr-1" /> Simpan Konfigurasi</button>
+          <button type="button" onClick={handleScan} className="px-4 py-2 rounded-lg border border-[#E85B19] text-[#E85B19] text-xs font-bold cursor-pointer">Jalankan Scan Pengingat Sekarang</button>
+          <button type="submit" disabled={busy} className="px-5 py-2 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-xs font-bold cursor-pointer disabled:opacity-50"><CheckCircle2 className="w-3.5 h-3.5 inline mr-1" /> Simpan Konfigurasi</button>
         </div>
       </form>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <div className="bg-white border border-neutral-200 rounded-2xl overflow-hidden">
-          <div className="px-4 py-3 border-b border-neutral-200 font-bold text-sm inline-flex items-center gap-2"><History className="w-4 h-4 text-[#EA580C]" /> Log Pengingat ({logs.length})</div>
+          <div className="px-4 py-3 border-b border-neutral-200 font-bold text-sm inline-flex items-center gap-2"><History className="w-4 h-4 text-[#E85B19]" /> Log Pengingat ({logs.length})</div>
           <div className="max-h-80 overflow-y-auto divide-y divide-neutral-200">
             {logs.length === 0 ? <div className="p-6 text-center text-xs text-neutral-500">Belum ada log otomasi.</div> : logs.map((l) => (
               <div key={l.id} className="p-3 text-xs space-y-0.5">
@@ -926,11 +926,11 @@ export function AutomationTab({
           </div>
         </div>
         <div className="bg-white border border-neutral-200 rounded-2xl overflow-hidden">
-          <div className="px-4 py-3 border-b border-neutral-200 font-bold text-sm inline-flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-[#EA580C]" /> Audit Log Sistem ({auditLogs.length})</div>
+          <div className="px-4 py-3 border-b border-neutral-200 font-bold text-sm inline-flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-[#E85B19]" /> Audit Log Sistem ({auditLogs.length})</div>
           <div className="max-h-80 overflow-y-auto divide-y divide-neutral-200">
             {auditLogs.length === 0 ? <div className="p-6 text-center text-xs text-neutral-500">Belum ada catatan audit.</div> : auditLogs.map((a) => (
               <div key={a.id} className="p-3 text-xs space-y-0.5">
-                <div className="flex justify-between"><span className="font-bold text-[#14261C]">{a.action}</span><span className="text-[10px] text-neutral-500">{formatKojiDateTime(a.createdAt)}</span></div>
+                <div className="flex justify-between"><span className="font-bold text-[#181B1D]">{a.action}</span><span className="text-[10px] text-neutral-500">{formatKojiDateTime(a.createdAt)}</span></div>
                 <div className="text-neutral-600">{a.summary} · <span className="font-mono">{a.actorName} ({a.actorRole})</span></div>
               </div>
             ))}

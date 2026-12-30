@@ -743,3 +743,73 @@ export function KojiLaurel({ side }: { side: 'left' | 'right' }) {
   );
 }
 
+
+
+/* ==========================================================================
+   Official KOJI SaaS Brand Identity Mark & Wordmark (Additive — preserves all
+   existing KOJI SPACE exports above).
+   ========================================================================== */
+export function KojiSaasMark({
+  className = 'w-8 h-8',
+  color = '#E85B19',
+}: {
+  className?: string;
+  color?: string;
+}) {
+  return (
+    <svg
+      viewBox="40 31 568 476"
+      fill={color}
+      stroke={color}
+      strokeWidth="6"
+      strokeLinejoin="round"
+      className={className}
+      role="img"
+      aria-label="KOJI"
+    >
+      <path d="M48 179L191 39H289V94L116 272L289 441V499H191L48 361Z" />
+      <path d="M275 221L451 39H598L414 235H275Z" />
+      <path d="M275 310H414L594 499H451L275 324Z" />
+    </svg>
+  );
+}
+
+export function KojiSaasWordmark({
+  dark = false,
+  heightPx = 24,
+  className = '',
+}: {
+  dark?: boolean;
+  heightPx?: number;
+  className?: string;
+}) {
+  const wordFill = dark ? '#FFFFFF' : '#17181B';
+  return (
+    <svg
+      viewBox="40 30 2104 480"
+      style={{ height: `${heightPx}px`, width: 'auto' }}
+      fill="none"
+      className={className}
+      role="img"
+      aria-label="KOJI"
+    >
+      <g fill="#E85B19" stroke="#E85B19" strokeWidth="6" strokeLinejoin="round">
+        <path d="M48 179L191 39H289V94L116 272L289 441V499H191L48 361Z" />
+        <path d="M275 221L451 39H598L414 235H275Z" />
+        <path d="M275 310H414L594 499H451L275 324Z" />
+      </g>
+      <g fill={wordFill} stroke={wordFill} strokeWidth="6" strokeLinejoin="round">
+        <path d="M753 140H818V426H753Z" />
+        <path d="M821 265L986 140H1083L821 338Z" />
+        <path d="M872 321L911 285L1088 426H991L872 328Z" />
+        <path
+          fillRule="evenodd"
+          d="M1215 140H1460Q1517 140 1517 197V369Q1517 426 1460 426H1215Q1158 426 1158 369V197Q1158 140 1215 140ZM1247 195Q1222 195 1222 220V347Q1222 372 1247 372H1428Q1453 372 1453 347V220Q1453 195 1428 195Z"
+        />
+        <path d="M1823 140H1887V360Q1887 426 1821 426H1582L1612 373H1795Q1823 373 1823 345Z" />
+        <path d="M1998 178H2064V426H1998Z" />
+      </g>
+      <path d="M2036 135L2086 81H2130L2079 135Z" fill="#E85B19" stroke="#E85B19" strokeWidth="4" strokeLinejoin="round" />
+    </svg>
+  );
+}

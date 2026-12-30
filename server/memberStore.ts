@@ -9,6 +9,7 @@ import {
 } from './googleTokenVerifier';
 import { broadcastLiveEvent } from './liveHub';
 import { readJsonSafe, writeJsonAtomic, type ServerOrderRecord } from './opsStore';
+import { getActiveRequestTenantId } from './platform/tenantAsyncContext';
 import type { ResolvedStaffCaller } from './staffAuth';
 
 export type MemberTier = 'Seed' | 'Brew' | 'Roast' | 'Reserve';
@@ -73,6 +74,7 @@ export interface MemberTokenPayload {
   sub: string;
   uid: string;
   memberCode: string;
+  tenantId?: string;
   jti: string;
   iat: number;
   exp: number;
@@ -89,12 +91,17 @@ const WELCOME_BONUS_POINTS = 10;
 const EPHEMERAL_MEMBER_SECRET = crypto.randomBytes(32).toString('hex');
 const inMemoryRevokedHashes = new Map<string, number>();
 
-function getMemberSessionSecret(): string {
-  return (
+export function getMemberSessionSecret(): string {
+  const configured =
     (process.env.MEMBER_SESSION_SECRET || '').trim() ||
-    (process.env.STAFF_SESSION_SECRET || '').trim() ||
-    EPHEMERAL_MEMBER_SECRET
-  );
+    (process.env.STAFF_SESSION_SECRET || '').trim();
+  if (configured) return configured;
+  if (process.env.NODE_ENV === 'production' && process.env.REQUIRE_STABLE_SECRETS === 'true') {
+    throw new Error(
+      'REQUIRE_STABLE_SECRETS=true in production requires MEMBER_SESSION_SECRET or STAFF_SESSION_SECRET.'
+    );
+  }
+  return EPHEMERAL_MEMBER_SECRET;
 }
 
 function computeTier(lifetimePoints: number): MemberTier {
@@ -314,6 +321,14 @@ export function registerMemberStoreRoutes(
   const REVOKED_FILE = path.resolve(rootDir, 'data', 'member-revoked-tokens.json');
   const POINT_ADJUSTMENTS_FILE = path.resolve(rootDir, 'data', 'point-adjustments.json');
 
+  // Hydrate persisted revoked member token hashes on boot so logout revocations survive restart
+  void readJsonSafe<Record<string, number>>(REVOKED_FILE, {}).then((persisted) => {
+    const now = Date.now();
+    for (const [hash, exp] of Object.entries(persisted || {})) {
+      if (Number(exp) > now) inMemoryRevokedHashes.set(hash, Number(exp));
+    }
+  });
+
   let memberLockChain: Promise<void> = Promise.resolve();
   async function withMemberLock<T>(fn: () => Promise<T>): Promise<T> {
     const prev = memberLockChain;
@@ -406,6 +421,7 @@ export function registerMemberStoreRoutes(
       sub: member.id,
       uid: verifiedUid,
       memberCode: member.memberCode,
+      tenantId: getActiveRequestTenantId() || 'tenant-koji-space',
       jti: crypto.randomBytes(16).toString('hex'),
       iat: now,
       exp: now + MEMBER_TOKEN_TTL_MS,

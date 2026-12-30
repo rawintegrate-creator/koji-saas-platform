@@ -1,0 +1,105 @@
+/* ==========================================================================
+   KOJI BACK OFFICE V3.0 — SIGNATURE ORANGE OFFICIAL DESIGN TOKENS
+   Source of truth: KOJI_MASTER_FINAL.md (Part XVIII+ overrides Forest Green)
+   Selective Apple-inspired Modern Glass + Solid Operational Enterprise Surfaces
+   ========================================================================== */
+
+:root {
+  /* Brand Orange Scale */
+  --koji-v3-orange-50: #FFF1E8;
+  --koji-v3-orange-100: #FFDCC8;
+  --koji-v3-orange-200: #FFBD96;
+  --koji-v3-orange-300: #F99560;
+  --koji-v3-orange-400: #F2763A;
+  --koji-v3-orange-500: #E85B19;
+  --koji-v3-orange-600: #CE480F;
+  --koji-v3-orange-700: #A9360C;
+  --koji-v3-orange-800: #81290D;
+  --koji-v3-orange-900: #5C210F;
+  --koji-v3-orange-950: #351A13;
+  --koji-v3-orange-accent: #EBA36D;
+
+  /* Light Enterprise Defaults */
+  --koji-v3-canvas: #F7F6F2;
+  --koji-v3-surface: #FFFFFF;
+  --koji-v3-surface-subtle: #ECEDE9;
+  --koji-v3-surface-raised: #FFFFFF;
+  --koji-v3-border: #DFE3DB;
+  --koji-v3-border-silver: #C9CECA;
+  --koji-v3-text: #25292B;
+  --koji-v3-text-secondary: #66706A;
+  --koji-v3-text-muted: #858D90;
+  --koji-v3-action: #E85B19;
+  --koji-v3-action-hover: #CE480F;
+
+  /* Functional / Semantic */
+  --koji-v3-success: #168A62;
+  --koji-v3-warning: #C28A24;
+  --koji-v3-danger: #D74646;
+  --koji-v3-info: #3478C6;
+  --koji-v3-neutral: #78828A;
+
+  /* Analytics 6-Series Palette */
+  --koji-v3-chart-1: #E85B19;
+  --koji-v3-chart-2: #3478C6;
+  --koji-v3-chart-3: #18A58A;
+  --koji-v3-chart-4: #8463C7;
+  --koji-v3-chart-5: #D6A34A;
+  --koji-v3-chart-6: #64717A;
+
+  /* Layout Metrics */
+  --koji-v3-sidebar-expanded: 248px;
+  --koji-v3-sidebar-collapsed: 76px;
+  --koji-v3-radius-xs: 6px;
+  --koji-v3-radius-sm: 10px;
+  --koji-v3-radius-md: 14px;
+  --koji-v3-radius-lg: 18px;
+  --koji-v3-radius-pill: 999px;
+
+  /* Selective Glass (topbar, overlays, popovers, command palette ONLY) */
+  --koji-v3-glass-bg: rgba(255, 255, 255, 0.84);
+  --koji-v3-glass-border: rgba(223, 227, 219, 0.9);
+  --koji-v3-glass-blur: 16px;
+}
+
+html.koji-dark {
+  --koji-v3-canvas: #101214;
+  --koji-v3-surface: #181B1D;
+  --koji-v3-surface-subtle: #1F2326;
+  --koji-v3-surface-raised: #25292B;
+  --koji-v3-border: #343A3D;
+  --koji-v3-border-silver: #434B4F;
+  --koji-v3-text: #FAFAF7;
+  --koji-v3-text-secondary: #B8BFBC;
+  --koji-v3-text-muted: #858D90;
+  --koji-v3-action: #F2763A;
+  --koji-v3-action-hover: #E85B19;
+  --koji-v3-glass-bg: rgba(24, 27, 29, 0.84);
+  --koji-v3-glass-border: rgba(52, 58, 61, 0.9);
+}
+
+.koji-glass-topbar {
+  background-color: var(--koji-v3-glass-bg);
+  backdrop-filter: saturate(180%) blur(var(--koji-v3-glass-blur));
+  -webkit-backdrop-filter: saturate(180%) blur(var(--koji-v3-glass-blur));
+  border-bottom: 1px solid var(--koji-v3-glass-border);
+}
+
+.koji-glass-overlay {
+  background-color: var(--koji-v3-glass-bg);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border: 1px solid var(--koji-v3-glass-border);
+}
+
+.koji-tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .koji-portal-shell,
+  .koji-portal-shell * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -642,7 +642,7 @@ export function GrowthFlywheelTab({
               onClick={() => setSubTab(t.id)}
               className={`px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                 subTab === t.id
-                  ? 'bg-[#14261C] text-[#F7F6F2]'
+                  ? 'bg-[#181B1D] text-[#F7F6F2]'
                   : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
               }`}
             >
@@ -656,7 +656,7 @@ export function GrowthFlywheelTab({
           type="button"
           onClick={handleSeedClick}
           disabled={seeding}
-          className="px-3.5 py-2 rounded-xl border border-[#14261C]/25 bg-[#F7F6F2] hover:bg-[#F7F6F2] text-[#14261C] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          className="px-3.5 py-2 rounded-xl border border-[#181B1D]/25 bg-[#F7F6F2] hover:bg-[#F7F6F2] text-[#181B1D] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${seeding ? 'animate-spin' : ''}`} />
           Sinkronkan Default Growth
@@ -669,10 +669,10 @@ export function GrowthFlywheelTab({
       {subTab === 'kpi' && (
         <div className="space-y-6">
           {/* Section 8 Waterfall Card */}
-          <div className="bg-[#14261C] text-[#F7F6F2] rounded-2xl p-6 space-y-5">
+          <div className="bg-[#181B1D] text-[#F7F6F2] rounded-2xl p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div className="text-[11px] font-mono uppercase tracking-widest text-[#EA580C]">
+                <div className="text-[11px] font-mono uppercase tracking-widest text-[#E85B19]">
                   Profit-Guardrail Financial Waterfall (Section 8)
                 </div>
                 <h2 className="font-bold text-lg m-0 mt-0.5">
@@ -730,7 +730,7 @@ export function GrowthFlywheelTab({
                   -{formatIDR(metrics.rewardCosts + metrics.campaignCosts)}
                 </div>
               </div>
-              <div className="rounded-xl bg-[#EA580C] text-white p-3">
+              <div className="rounded-xl bg-[#E85B19] text-white p-3">
                 <div className="text-[11px] font-semibold">Net Contribution</div>
                 <div className="font-mono font-bold text-sm mt-1">
                   {formatIDR(metrics.contributionAfterLoyaltyAndMarketing)}
@@ -743,9 +743,9 @@ export function GrowthFlywheelTab({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white border border-neutral-200 rounded-xl p-4 space-y-1">
               <div className="text-[11px] font-mono uppercase text-neutral-500 flex items-center gap-1">
-                <Users className="w-3.5 h-3.5 text-[#EA580C]" /> Koji People &amp; Konversi
+                <Users className="w-3.5 h-3.5 text-[#E85B19]" /> Koji People &amp; Konversi
               </div>
-              <div className="text-2xl font-bold text-[#14261C]">
+              <div className="text-2xl font-bold text-[#181B1D]">
                 {metrics.totalMembers} <span className="text-xs font-normal text-neutral-500">member</span>
               </div>
               <div className="text-xs text-neutral-600 flex justify-between">
@@ -758,9 +758,9 @@ export function GrowthFlywheelTab({
 
             <div className="bg-white border border-neutral-200 rounded-xl p-4 space-y-1">
               <div className="text-[11px] font-mono uppercase text-neutral-500 flex items-center gap-1">
-                <TrendingUp className="w-3.5 h-3.5 text-[#EA580C]" /> Repeat &amp; Frekuensi
+                <TrendingUp className="w-3.5 h-3.5 text-[#E85B19]" /> Repeat &amp; Frekuensi
               </div>
-              <div className="text-2xl font-bold text-[#14261C]">{metrics.repeatVisitPct}%</div>
+              <div className="text-2xl font-bold text-[#181B1D]">{metrics.repeatVisitPct}%</div>
               <div className="text-xs text-neutral-600 flex justify-between">
                 <span>{metrics.repeatVisitMembers} repeat member</span>
                 <span className="font-mono font-semibold">Avg {metrics.avgCustomerFrequency}×</span>
@@ -769,9 +769,9 @@ export function GrowthFlywheelTab({
 
             <div className="bg-white border border-neutral-200 rounded-xl p-4 space-y-1">
               <div className="text-[11px] font-mono uppercase text-neutral-500 flex items-center gap-1">
-                <Sparkles className="w-3.5 h-3.5 text-[#EA580C]" /> Member AOV vs Overall
+                <Sparkles className="w-3.5 h-3.5 text-[#E85B19]" /> Member AOV vs Overall
               </div>
-              <div className="text-2xl font-bold text-[#14261C]">{formatIDR(metrics.memberAov)}</div>
+              <div className="text-2xl font-bold text-[#181B1D]">{formatIDR(metrics.memberAov)}</div>
               <div className="text-xs text-neutral-600 flex justify-between">
                 <span>All AOV: {formatIDR(metrics.overallAov)}</span>
                 <span className="font-mono">Food Attach: {metrics.foodAttachRatePct}%</span>
@@ -780,9 +780,9 @@ export function GrowthFlywheelTab({
 
             <div className="bg-white border border-neutral-200 rounded-xl p-4 space-y-1">
               <div className="text-[11px] font-mono uppercase text-neutral-500 flex items-center gap-1">
-                <Award className="w-3.5 h-3.5 text-[#EA580C]" /> Full Circle &amp; Referral
+                <Award className="w-3.5 h-3.5 text-[#E85B19]" /> Full Circle &amp; Referral
               </div>
-              <div className="text-2xl font-bold text-[#14261C]">
+              <div className="text-2xl font-bold text-[#181B1D]">
                 {metrics.fullCircleCompletions}{' '}
                 <span className="text-xs font-normal text-neutral-500">Full Circle</span>
               </div>
@@ -798,7 +798,7 @@ export function GrowthFlywheelTab({
           {/* Pass Performance + Daypart Sales + Point Liability */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <div className="lg:col-span-2 bg-white border border-neutral-200 rounded-xl p-5 space-y-3">
-              <h3 className="font-bold text-sm m-0 text-[#14261C]">
+              <h3 className="font-bold text-sm m-0 text-[#181B1D]">
                 Performa 3 Habit Pass &amp; Utilisasi Budget
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -826,7 +826,7 @@ export function GrowthFlywheelTab({
                           <span>{pct}%</span>
                         </div>
                         <div className="h-1.5 rounded-full bg-neutral-100 overflow-hidden">
-                          <div className="h-full bg-[#EA580C]" style={{ width: `${pct}%` }} />
+                          <div className="h-full bg-[#E85B19]" style={{ width: `${pct}%` }} />
                         </div>
                         <div className="text-[11px] font-mono text-neutral-500">
                           {formatIDR(ps.budgetUsedIdr)} / {formatIDR(ps.budgetCapIdr)}
@@ -839,7 +839,7 @@ export function GrowthFlywheelTab({
             </div>
 
             <div className="bg-white border border-neutral-200 rounded-xl p-5 space-y-3">
-              <h3 className="font-bold text-sm m-0 text-[#14261C]">
+              <h3 className="font-bold text-sm m-0 text-[#181B1D]">
                 Daypart Sales &amp; Point Liability
               </h3>
               <div className="space-y-2 text-xs">
@@ -855,7 +855,7 @@ export function GrowthFlywheelTab({
               <div className="rounded-xl bg-[#F7F6F2] border border-neutral-200 p-3 space-y-1 text-xs">
                 <div className="flex justify-between">
                   <span className="text-neutral-600">Outstanding Point Liability</span>
-                  <span className="font-mono font-bold text-[#14261C]">
+                  <span className="font-mono font-bold text-[#181B1D]">
                     {metrics.pointLiabilityPoints} pt ({formatIDR(metrics.pointLiabilityIdr)})
                   </span>
                 </div>
@@ -884,7 +884,7 @@ export function GrowthFlywheelTab({
         <div className="space-y-6">
           {/* 3 Habit Pass Campaigns */}
           <div className="space-y-3">
-            <h2 className="font-bold text-base m-0 text-[#14261C]">
+            <h2 className="font-bold text-base m-0 text-[#181B1D]">
               Konfigurasi 3 Automated Habit Pass Campaigns
             </h2>
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -892,7 +892,7 @@ export function GrowthFlywheelTab({
                 <div key={camp.id} className="bg-white border border-neutral-200 rounded-xl p-5 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <div>
-                      <div className="font-bold text-sm text-[#14261C]">{camp.name}</div>
+                      <div className="font-bold text-sm text-[#181B1D]">{camp.name}</div>
                       <div className="text-[11px] text-neutral-500">v{camp.version} · {camp.scheduleLabel}</div>
                     </div>
                     <button
@@ -1047,7 +1047,7 @@ export function GrowthFlywheelTab({
                     type="button"
                     disabled={savingCampId === camp.id}
                     onClick={() => handleSaveCampaign(camp)}
-                    className="w-full py-2 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-bold cursor-pointer disabled:opacity-50"
+                    className="w-full py-2 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-xs font-bold cursor-pointer disabled:opacity-50"
                   >
                     {savingCampId === camp.id ? 'Menyimpan...' : `Simpan ${camp.name}`}
                   </button>
@@ -1058,14 +1058,14 @@ export function GrowthFlywheelTab({
 
           {/* 3 Daypart Combo Bundles */}
           <div className="space-y-3">
-            <h2 className="font-bold text-base m-0 text-[#14261C]">
+            <h2 className="font-bold text-base m-0 text-[#181B1D]">
               Daypart Combos (KOPAG, DAYLIGHT &amp; AFTER DARK COMBO)
             </h2>
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               {(bundleDrafts.length > 0 ? bundleDrafts : DEFAULT_DAYPART_BUNDLES).map((bnd, idx) => (
                 <div key={bnd.id} className="bg-white border border-neutral-200 rounded-xl p-5 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-sm text-[#14261C]">{bnd.name}</span>
+                    <span className="font-bold text-sm text-[#181B1D]">{bnd.name}</span>
                     <label className="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
                       <input
                         type="checkbox"
@@ -1075,7 +1075,7 @@ export function GrowthFlywheelTab({
                             prev.map((b, i) => (i === idx ? { ...b, active: e.target.checked } : b))
                           )
                         }
-                        className="accent-[#14261C]"
+                        className="accent-[#181B1D]"
                       />
                       Aktif
                     </label>
@@ -1121,7 +1121,7 @@ export function GrowthFlywheelTab({
                     type="button"
                     disabled={savingBundleId === bnd.id}
                     onClick={() => handleSaveBundle(bnd)}
-                    className="w-full py-2 rounded-lg bg-[#EA580C] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                    className="w-full py-2 rounded-lg bg-[#E85B19] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                   >
                     {savingBundleId === bnd.id ? 'Menyimpan...' : `Simpan ${bnd.name}`}
                   </button>
@@ -1137,7 +1137,7 @@ export function GrowthFlywheelTab({
           >
             <div className="flex items-center justify-between border-b border-neutral-200 pb-3">
               <div>
-                <h2 className="font-bold text-base m-0 text-[#14261C]">
+                <h2 className="font-bold text-base m-0 text-[#181B1D]">
                   Profit Guardrails, Koji Full Circle Merch &amp; Referral Control
                 </h2>
                 <p className="text-xs text-neutral-500 m-0 mt-0.5">
@@ -1316,7 +1316,7 @@ export function GrowthFlywheelTab({
               <button
                 type="submit"
                 disabled={savingCfg}
-                className="px-5 py-2.5 rounded-xl bg-[#14261C] text-[#F7F6F2] text-xs font-bold cursor-pointer disabled:opacity-50"
+                className="px-5 py-2.5 rounded-xl bg-[#181B1D] text-[#F7F6F2] text-xs font-bold cursor-pointer disabled:opacity-50"
               >
                 {savingCfg ? 'Menyimpan...' : 'Simpan Guardrails & Budget'}
               </button>
@@ -1333,8 +1333,8 @@ export function GrowthFlywheelTab({
           <div className="bg-white border border-neutral-200 rounded-xl p-5 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="font-bold text-base m-0 text-[#14261C] flex items-center gap-2">
-                  <Megaphone className="w-4 h-4 text-[#EA580C]" />
+                <h2 className="font-bold text-base m-0 text-[#181B1D] flex items-center gap-2">
+                  <Megaphone className="w-4 h-4 text-[#E85B19]" />
                   Marketing Campaigns Pelanggan
                 </h2>
                 <p className="text-[11px] text-neutral-500 m-0 mt-1">
@@ -1345,7 +1345,7 @@ export function GrowthFlywheelTab({
               <button
                 type="button"
                 onClick={handleAddMarketingCampaign}
-                className="px-3.5 py-2 rounded-xl bg-[#EA580C] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#c2410c]"
+                className="px-3.5 py-2 rounded-xl bg-[#E85B19] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#c2410c]"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Campaign Baru
@@ -1369,7 +1369,7 @@ export function GrowthFlywheelTab({
                       maxLength={80}
                       value={camp.name}
                       onChange={(e) => updateMktDraft(camp.id, { name: e.target.value })}
-                      className="w-full font-bold text-sm text-[#14261C] bg-transparent border-0 p-0 focus:outline-none focus:ring-0 border-b border-transparent focus:border-[#EA580C]"
+                      className="w-full font-bold text-sm text-[#181B1D] bg-transparent border-0 p-0 focus:outline-none focus:ring-0 border-b border-transparent focus:border-[#E85B19]"
                     />
                     <div className="text-[11px] text-neutral-500 font-mono mt-1">{camp.id}</div>
                   </div>
@@ -1558,7 +1558,7 @@ export function GrowthFlywheelTab({
                     type="button"
                     onClick={() => handleSaveMarketingCampaign(camp)}
                     disabled={savingMktId === camp.id}
-                    className="px-4 py-1.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    className="px-4 py-1.5 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
                     {savingMktId === camp.id ? (
                       <RefreshCw className="w-3 h-3 animate-spin" />
@@ -1583,7 +1583,7 @@ export function GrowthFlywheelTab({
           <div className="bg-white border border-neutral-200 rounded-xl p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="font-bold text-base m-0 text-[#14261C]">
+                <h2 className="font-bold text-base m-0 text-[#181B1D]">
                   11 Segmen Perilaku Member Koji People
                 </h2>
                 <p className="text-xs text-neutral-500 m-0">
@@ -1603,15 +1603,15 @@ export function GrowthFlywheelTab({
                     onClick={() => setSelectedSegment(seg.id)}
                     className={`text-left rounded-xl border p-3 cursor-pointer transition-colors ${
                       active
-                        ? 'bg-[#14261C] text-[#F7F6F2] border-[#14261C]'
-                        : 'bg-[#F7F6F2] border-neutral-200 hover:border-[#14261C]/40'
+                        ? 'bg-[#181B1D] text-[#F7F6F2] border-[#181B1D]'
+                        : 'bg-[#F7F6F2] border-neutral-200 hover:border-[#181B1D]/40'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1">
                       <span className="font-bold text-xs truncate">{seg.label}</span>
                       <span
                         className={`px-2 py-0.5 rounded-full font-mono text-[11px] font-bold ${
-                          active ? 'bg-[#EA580C] text-white' : 'bg-white text-[#14261C]'
+                          active ? 'bg-[#E85B19] text-white' : 'bg-white text-[#181B1D]'
                         }`}
                       >
                         {count}
@@ -1628,9 +1628,9 @@ export function GrowthFlywheelTab({
             {/* Segment Drilldown + Batch Dispatch */}
             <div className="rounded-xl border border-neutral-200 p-4 space-y-3 bg-neutral-50/70">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="text-xs font-bold text-[#14261C]">
+                <div className="text-xs font-bold text-[#181B1D]">
                   Member di Segmen:{' '}
-                  <span className="text-[#EA580C]">
+                  <span className="text-[#E85B19]">
                     {CRM_SEGMENT_DEFINITIONS.find((s) => s.id === selectedSegment)?.label}
                   </span>{' '}
                   ({segmentMap.bySegment[selectedSegment]?.length || 0})
@@ -1654,7 +1654,7 @@ export function GrowthFlywheelTab({
                     type="button"
                     disabled={dispatchingCrm}
                     onClick={handleRunCrmBatch}
-                    className="px-3.5 py-1.5 rounded-lg bg-[#EA580C] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    className="px-3.5 py-1.5 rounded-lg bg-[#E85B19] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
                     <Send className="w-3.5 h-3.5" />
                     {dispatchingCrm ? 'Mengirim...' : 'Jalankan Dispatch Batch CRM'}
@@ -1674,7 +1674,7 @@ export function GrowthFlywheelTab({
                       <div key={m.id} className="bg-white border border-neutral-200 rounded-lg p-2.5 text-xs">
                         <div className="flex items-center justify-between">
                           <span className="font-bold truncate">{m.name}</span>
-                          <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-[#14261C] text-[#F7F6F2]">
+                          <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-[#181B1D] text-[#F7F6F2]">
                             {m.memberCode}
                           </span>
                         </div>
@@ -1699,14 +1699,14 @@ export function GrowthFlywheelTab({
           {/* 8 Automation Rules & Recent CRM Dispatch Logs */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="bg-white border border-neutral-200 rounded-xl p-5 space-y-3">
-              <h3 className="font-bold text-sm m-0 text-[#14261C]">
+              <h3 className="font-bold text-sm m-0 text-[#181B1D]">
                 8 Aturan Automasi Lifecycle CRM
               </h3>
               <div className="divide-y divide-neutral-200">
                 {(crmAutomations.length > 0 ? crmAutomations : DEFAULT_CRM_AUTOMATIONS).map((rule) => (
                   <div key={rule.id} className="py-2.5 flex items-start justify-between gap-3 text-xs">
                     <div className="space-y-0.5">
-                      <div className="font-bold text-[#14261C]">{rule.name}</div>
+                      <div className="font-bold text-[#181B1D]">{rule.name}</div>
                       <div className="text-[11px] text-neutral-500">{rule.triggerLabel}</div>
                       <div className="text-[11px] font-mono text-neutral-400">
                         Frequency Cap: {rule.frequencyCapDays} hari · Suppress Opt-Out &amp; No-Consent
@@ -1729,7 +1729,7 @@ export function GrowthFlywheelTab({
             </div>
 
             <div className="bg-white border border-neutral-200 rounded-xl p-5 space-y-3">
-              <h3 className="font-bold text-sm m-0 text-[#14261C]">
+              <h3 className="font-bold text-sm m-0 text-[#181B1D]">
                 Log Dispatch &amp; Suppression CRM ({crmLogs.length})
               </h3>
               {crmLogs.length === 0 ? (
@@ -1774,8 +1774,8 @@ export function GrowthFlywheelTab({
           <div className="bg-white border border-neutral-200 rounded-xl p-5 space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="font-bold text-base m-0 text-[#14261C] flex items-center gap-2">
-                  <ShieldAlert className="w-4 h-4 text-[#EA580C]" />
+                <h2 className="font-bold text-base m-0 text-[#181B1D] flex items-center gap-2">
+                  <ShieldAlert className="w-4 h-4 text-[#E85B19]" />
                   Antrean Persetujuan Controlled Exception ("Lupa Scan QR")
                 </h2>
                 <p className="text-xs text-neutral-500 m-0">
@@ -1796,7 +1796,7 @@ export function GrowthFlywheelTab({
                       <div className="flex items-center gap-2">
                         <span className="font-mono font-bold">{exc.orderNumber}</span>
                         <span>→</span>
-                        <span className="font-bold text-[#14261C]">
+                        <span className="font-bold text-[#181B1D]">
                           {exc.memberName} ({exc.memberCode})
                         </span>
                         <span
@@ -1859,8 +1859,8 @@ export function GrowthFlywheelTab({
           {/* Full Circle Merch Fulfillment */}
           <div className="bg-white border border-neutral-200 rounded-xl p-5 space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="font-bold text-base m-0 text-[#14261C] flex items-center gap-2">
-                <Gift className="w-4 h-4 text-[#EA580C]" />
+              <h2 className="font-bold text-base m-0 text-[#181B1D] flex items-center gap-2">
+                <Gift className="w-4 h-4 text-[#E85B19]" />
                 Klaim Koji Full Circle &amp; Penyerahan Merchandise ({fullCircleClaims.length})
               </h2>
               <span className="text-xs font-mono text-neutral-600">
@@ -1890,7 +1890,7 @@ export function GrowthFlywheelTab({
                         type="button"
                         disabled={busyClaimId === cl.id}
                         onClick={() => handleMarkMerchFulfilled(cl)}
-                        className="px-3 py-1.5 rounded-lg bg-[#14261C] text-[#F7F6F2] font-bold text-[11px] cursor-pointer disabled:opacity-50"
+                        className="px-3 py-1.5 rounded-lg bg-[#181B1D] text-[#F7F6F2] font-bold text-[11px] cursor-pointer disabled:opacity-50"
                       >
                         Tandai Merch Diserahkan
                       </button>
@@ -1905,8 +1905,8 @@ export function GrowthFlywheelTab({
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="bg-white border border-neutral-200 rounded-xl p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="font-bold text-sm m-0 text-[#14261C] flex items-center gap-1.5">
-                  <Layers className="w-4 h-4 text-[#EA580C]" />
+                <h3 className="font-bold text-sm m-0 text-[#181B1D] flex items-center gap-1.5">
+                  <Layers className="w-4 h-4 text-[#E85B19]" />
                   Immutable Point Ledger ({pointLedger.length})
                 </h3>
                 <input
@@ -1942,8 +1942,8 @@ export function GrowthFlywheelTab({
             </div>
 
             <div className="bg-white border border-neutral-200 rounded-xl p-5 space-y-3">
-              <h3 className="font-bold text-sm m-0 text-[#14261C] flex items-center gap-1.5">
-                <Activity className="w-4 h-4 text-[#EA580C]" />
+              <h3 className="font-bold text-sm m-0 text-[#181B1D] flex items-center gap-1.5">
+                <Activity className="w-4 h-4 text-[#E85B19]" />
                 Immutable Security &amp; Guardrail Audit Log ({auditLogs.length})
               </h3>
               <div className="space-y-2 max-h-96 overflow-y-auto pr-1">

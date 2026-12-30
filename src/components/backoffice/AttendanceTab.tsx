@@ -553,10 +553,10 @@ export function AttendanceTab({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="text-[11px] font-mono uppercase tracking-wider text-neutral-500 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-[#EA580C]" />
+              <Sparkles className="w-3.5 h-3.5 text-[#E85B19]" />
               Foto Kebersihan Area 2 Sesi Hari Ini ({todayKey})
             </div>
-            <div className="font-bold text-sm text-[#14261C] mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <div className="font-bold text-sm text-[#181B1D] mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
               <span>
                 Sesi Masuk:{' '}
                 <strong className="text-emerald-700 font-mono">
@@ -566,7 +566,7 @@ export function AttendanceTab({
               <span className="text-neutral-300">|</span>
               <span>
                 Sesi Pulang:{' '}
-                <strong className="text-[#EA580C] font-mono">
+                <strong className="text-[#E85B19] font-mono">
                   {pulangCoveredCount}/{CLEANING_AREAS.length}
                 </strong>
               </span>
@@ -576,15 +576,15 @@ export function AttendanceTab({
             <button
               type="button"
               onClick={() => setCompareOpen(true)}
-              className="px-3 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-[#14261C] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-[#181B1D] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <Camera className="w-3.5 h-3.5 text-[#EA580C]" /> Bandingkan Masuk vs Pulang
+              <Camera className="w-3.5 h-3.5 text-[#E85B19]" /> Bandingkan Masuk vs Pulang
             </button>
             {onOpenChecklists && (
               <button
                 type="button"
                 onClick={onOpenChecklists}
-                className="px-3 py-1.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <ClipboardCheck className="w-3.5 h-3.5" /> Checklist Jobdesk
               </button>
@@ -616,7 +616,7 @@ export function AttendanceTab({
                     : 'bg-neutral-50 border-neutral-200'
                 }`}
               >
-                <div className="font-bold text-[#14261C] truncate">{area.label}</div>
+                <div className="font-bold text-[#181B1D] truncate">{area.label}</div>
                 <div className="space-y-1 text-[10px]">
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-neutral-500">Masuk:</span>
@@ -661,8 +661,8 @@ export function AttendanceTab({
       {todayShiftStatus.length > 0 && (
         <div className="bg-white border border-neutral-200 rounded-2xl p-4 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="font-bold text-xs text-[#14261C] inline-flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-[#EA580C]" />
+            <div className="font-bold text-xs text-[#181B1D] inline-flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 text-[#E85B19]" />
               Jadwal vs Kehadiran Hari Ini ({todayShiftStatus.length} shift aktif)
             </div>
             <div className="flex flex-wrap gap-2 text-[11px] font-mono">
@@ -690,7 +690,7 @@ export function AttendanceTab({
               return (
                 <div key={shift.id} className="rounded-xl border border-neutral-200 bg-[#F7F6F2]/60 px-3 py-2 flex items-center justify-between gap-2 text-xs">
                   <div className="min-w-0">
-                    <div className="font-bold text-[#14261C] truncate">{shift.staffName}</div>
+                    <div className="font-bold text-[#181B1D] truncate">{shift.staffName}</div>
                     <div className="text-[10px] font-mono text-neutral-500">
                       {shift.shiftType.toUpperCase()} · {shift.startTime}–{shift.endTime}
                     </div>
@@ -712,12 +712,12 @@ export function AttendanceTab({
           className="lg:col-span-6 bg-white border border-neutral-200 rounded-2xl p-5 space-y-4"
         >
           <div className="border-b border-neutral-200 pb-3">
-            <h2 className="font-bold text-base m-0 text-[#14261C]">
+            <h2 className="font-bold text-base m-0 text-[#181B1D]">
               Absensi GPS, Selfie &amp; Bukti Kebersihan Area
             </h2>
             <p className="text-xs text-neutral-500 m-0 mt-0.5">
               Outlet: ({storeLat}, {storeLng}) · Maks. Radius{' '}
-              <strong className="font-mono text-[#14261C]">{radiusMeters} meter</strong>
+              <strong className="font-mono text-[#181B1D]">{radiusMeters} meter</strong>
             </p>
           </div>
 
@@ -727,7 +727,7 @@ export function AttendanceTab({
               onClick={() => setAttType('clock_in')}
               className={`py-2.5 rounded-xl border text-xs font-bold cursor-pointer ${
                 attType === 'clock_in'
-                  ? 'bg-[#14261C] text-[#F7F6F2] border-[#14261C]'
+                  ? 'bg-[#181B1D] text-[#F7F6F2] border-[#181B1D]'
                   : 'bg-neutral-50 text-neutral-700 border-neutral-200'
               }`}
             >
@@ -738,7 +738,7 @@ export function AttendanceTab({
               onClick={() => setAttType('clock_out')}
               className={`py-2.5 rounded-xl border text-xs font-bold cursor-pointer ${
                 attType === 'clock_out'
-                  ? 'bg-[#EA580C] text-white border-[#EA580C]'
+                  ? 'bg-[#E85B19] text-white border-[#E85B19]'
                   : 'bg-neutral-50 text-neutral-700 border-neutral-200'
               }`}
             >
@@ -749,13 +749,13 @@ export function AttendanceTab({
           {/* Step 1: GPS Location */}
           <div className="rounded-xl border border-neutral-200 bg-[#F7F6F2] p-3.5 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-[#14261C] inline-flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-[#EA580C]" /> 1. Verifikasi Lokasi GPS
+              <span className="text-xs font-bold text-[#181B1D] inline-flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-[#E85B19]" /> 1. Verifikasi Lokasi GPS
               </span>
               <button
                 type="button"
                 onClick={fetchGpsLocation}
-                className="px-3 py-1.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
               >
                 <LocateFixed className={`w-3.5 h-3.5 ${gpsStatus === 'loading' ? 'animate-spin' : ''}`} />
                 {gpsStatus === 'loading' ? 'Mencari GPS...' : 'Cek Lokasi Saya'}
@@ -797,15 +797,15 @@ export function AttendanceTab({
           {/* Step 2: Live Selfie */}
           <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold text-[#14261C] inline-flex items-center gap-1.5">
-                <Camera className="w-3.5 h-3.5 text-[#EA580C]" /> 2. Foto Selfie Kehadiran
+              <span className="text-xs font-bold text-[#181B1D] inline-flex items-center gap-1.5">
+                <Camera className="w-3.5 h-3.5 text-[#E85B19]" /> 2. Foto Selfie Kehadiran
               </span>
               <div className="flex gap-1.5">
                 {!cameraActive ? (
                   <button
                     type="button"
                     onClick={startCamera}
-                    className="px-2.5 py-1.5 rounded-lg bg-[#14261C] text-[#F7F6F2] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-lg bg-[#181B1D] text-[#F7F6F2] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Camera className="w-3 h-3" /> Buka Kamera
                   </button>
@@ -827,7 +827,7 @@ export function AttendanceTab({
             {cameraActive && (
               <div className="space-y-2">
                 <video ref={videoRef} autoPlay playsInline muted className="w-full h-52 object-cover rounded-xl bg-black border border-neutral-300" />
-                <button type="button" onClick={captureFromVideo} className="w-full py-2.5 rounded-xl bg-[#EA580C] text-white text-xs font-bold cursor-pointer">
+                <button type="button" onClick={captureFromVideo} className="w-full py-2.5 rounded-xl bg-[#E85B19] text-white text-xs font-bold cursor-pointer">
                   Ambil Foto Selfie Sekarang
                 </button>
               </div>
@@ -854,8 +854,8 @@ export function AttendanceTab({
           {/* Step 3: Area Cleaning Proof Photos (2 Sessions: Masuk & Pulang) */}
           <div className="rounded-xl border border-neutral-200 bg-[#F7F6F2] p-3.5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold text-[#14261C] inline-flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-[#EA580C]" />
+              <span className="text-xs font-bold text-[#181B1D] inline-flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-[#E85B19]" />
                 3. Foto Area — Sesi {activeSession === 'pulang' ? 'Pulang (Closing)' : 'Masuk (Opening)'} ({uploadedDraftCount}/{CLEANING_AREAS.length})
               </span>
               {missingRequiredAreas.length > 0 && (
@@ -893,9 +893,9 @@ export function AttendanceTab({
                   >
                     <div className="flex items-start justify-between gap-1.5">
                       <div className="min-w-0">
-                        <div className="text-xs font-bold text-[#14261C] truncate">
+                        <div className="text-xs font-bold text-[#181B1D] truncate">
                           {area.label}{' '}
-                          {isReq && <span className="text-[#EA580C]">*</span>}
+                          {isReq && <span className="text-[#E85B19]">*</span>}
                         </div>
                         <div className="text-[11px] text-neutral-500 leading-tight mt-0.5">
                           {area.hint}
@@ -935,8 +935,8 @@ export function AttendanceTab({
                         </button>
                       </div>
                     ) : (
-                      <label className="w-full py-2 rounded-lg border border-dashed border-neutral-300 bg-neutral-50 hover:bg-neutral-100 text-[11px] font-semibold text-[#14261C] inline-flex items-center justify-center gap-1.5 cursor-pointer">
-                        <Camera className="w-3.5 h-3.5 text-[#EA580C]" />
+                      <label className="w-full py-2 rounded-lg border border-dashed border-neutral-300 bg-neutral-50 hover:bg-neutral-100 text-[11px] font-semibold text-[#181B1D] inline-flex items-center justify-center gap-1.5 cursor-pointer">
+                        <Camera className="w-3.5 h-3.5 text-[#E85B19]" />
                         Ambil / Upload Foto
                         <input
                           type="file"
@@ -1006,7 +1006,7 @@ export function AttendanceTab({
               missingRequiredAreas.length > 0 ||
               submitting
             }
-            className="w-full py-3 rounded-xl bg-[#14261C] hover:bg-[#233D2B] text-[#F7F6F2] font-bold text-sm cursor-pointer disabled:opacity-45"
+            className="w-full py-3 rounded-xl bg-[#181B1D] hover:bg-[#233D2B] text-[#F7F6F2] font-bold text-sm cursor-pointer disabled:opacity-45"
           >
             {submitting
               ? 'Mengunggah Foto & Menyimpan Absensi...'
@@ -1031,7 +1031,7 @@ export function AttendanceTab({
               <div className="text-[11px] font-mono uppercase text-neutral-500">
                 Kehadiran Anda Hari Ini ({todayKey})
               </div>
-              <div className="font-bold text-sm text-[#14261C] mt-0.5">
+              <div className="font-bold text-sm text-[#181B1D] mt-0.5">
                 {staffName} · <span className="uppercase font-mono text-xs">{staffRole}</span>
               </div>
             </div>
@@ -1072,8 +1072,8 @@ export function AttendanceTab({
             return (
               <div className="bg-white border border-neutral-200 rounded-2xl overflow-hidden">
                 <div className="px-4 py-3 border-b border-neutral-200 flex items-center justify-between gap-2">
-                  <div className="font-bold text-sm text-[#14261C] inline-flex items-center gap-2">
-                    <Camera className="w-4 h-4 text-[#EA580C]" />
+                  <div className="font-bold text-sm text-[#181B1D] inline-flex items-center gap-2">
+                    <Camera className="w-4 h-4 text-[#E85B19]" />
                     Galeri Area Hari Ini (Masuk vs Pulang)
                   </div>
                   <span className="text-[11px] text-neutral-500">{comparisons.length} area</span>
@@ -1081,7 +1081,7 @@ export function AttendanceTab({
                 <div className="p-3.5 space-y-3">
                   {comparisons.map(([key, item]) => (
                     <div key={key} className="space-y-1.5">
-                      <div className="text-xs font-semibold text-[#14261C]">{item.label}</div>
+                      <div className="text-xs font-semibold text-[#181B1D]">{item.label}</div>
                       <div className="grid grid-cols-2 gap-2">
                         {([
                           { title: 'Sesi Masuk (Opening)', slot: item.before },
@@ -1127,8 +1127,8 @@ export function AttendanceTab({
           <div className="bg-white border border-neutral-200 rounded-2xl overflow-hidden">
             <div className="px-4 py-3 border-b border-neutral-200 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="font-bold text-sm text-[#14261C] inline-flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-[#EA580C]" />
+                <div className="font-bold text-sm text-[#181B1D] inline-flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-[#E85B19]" />
                   Riwayat Absensi &amp; Bukti Foto ({filteredRecords.length})
                 </div>
                 <button
@@ -1191,7 +1191,7 @@ export function AttendanceTab({
                     onClick={() => setHistoryFilter(key)}
                     className={`px-2 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
                       historyFilter === key
-                        ? 'bg-[#14261C] text-[#F7F6F2]'
+                        ? 'bg-[#181B1D] text-[#F7F6F2]'
                         : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
                     }`}
                   >
@@ -1228,7 +1228,7 @@ export function AttendanceTab({
                           </button>
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="font-bold text-xs text-[#14261C]">{rec.staffName}</span>
+                              <span className="font-bold text-xs text-[#181B1D]">{rec.staffName}</span>
                               <span
                                 className={`text-[10px] font-mono uppercase px-1.5 py-0.5 rounded font-bold ${
                                   rec.type === 'clock_in'
@@ -1313,7 +1313,7 @@ export function AttendanceTab({
           >
             <div className="px-5 py-3.5 border-b border-neutral-200 flex items-center justify-between sticky top-0 bg-white z-10">
               <div>
-                <div className="text-sm font-bold text-[#14261C]">
+                <div className="text-sm font-bold text-[#181B1D]">
                   {previewRecord.staffName} ·{' '}
                   {previewRecord.type === 'clock_in' ? 'Absen Masuk (Opening)' : 'Absen Pulang (Closing)'}
                 </div>
@@ -1328,7 +1328,7 @@ export function AttendanceTab({
 
             <div className="p-5 space-y-4">
               <div>
-                <div className="text-xs font-bold text-[#14261C] mb-1.5">Foto Selfie Kehadiran</div>
+                <div className="text-xs font-bold text-[#181B1D] mb-1.5">Foto Selfie Kehadiran</div>
                 <img
                   src={previewRecord.photoUrl}
                   alt={previewRecord.staffName}
@@ -1338,7 +1338,7 @@ export function AttendanceTab({
 
               {(previewRecord.cleaningPhotos || []).length > 0 && (
                 <div>
-                  <div className="text-xs font-bold text-[#14261C] mb-2">
+                  <div className="text-xs font-bold text-[#181B1D] mb-2">
                     Bukti Kebersihan Area — Sesi{' '}
                     {previewRecord.type === 'clock_out' ? 'Pulang (Closing)' : 'Masuk (Opening)'} (
                     {(previewRecord.cleaningPhotos || []).length})
@@ -1351,8 +1351,8 @@ export function AttendanceTab({
                           <span
                             className={`absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
                               (cp.session || (previewRecord.type === 'clock_out' ? 'pulang' : 'masuk')) === 'pulang'
-                                ? 'bg-[#EA580C] text-white'
-                                : 'bg-[#14261C] text-[#F7F6F2]'
+                                ? 'bg-[#E85B19] text-white'
+                                : 'bg-[#181B1D] text-[#F7F6F2]'
                             }`}
                           >
                             {(cp.session || (previewRecord.type === 'clock_out' ? 'pulang' : 'masuk')) === 'pulang'
@@ -1361,7 +1361,7 @@ export function AttendanceTab({
                           </span>
                         </div>
                         <div className="p-2.5 text-xs">
-                          <div className="font-bold text-[#14261C]">{cp.areaLabel}</div>
+                          <div className="font-bold text-[#181B1D]">{cp.areaLabel}</div>
                           {cp.note && <div className="text-neutral-600 text-[11px] mt-0.5">{cp.note}</div>}
                         </div>
                       </div>
@@ -1378,7 +1378,7 @@ export function AttendanceTab({
 
               {isManagerOrOwner && useServerOps && (
                 <div className="rounded-xl border border-neutral-200 bg-[#F7F6F2] p-3.5 space-y-2.5">
-                  <div className="text-xs font-bold text-[#14261C]">Verifikasi Owner / Manager</div>
+                  <div className="text-xs font-bold text-[#181B1D]">Verifikasi Owner / Manager</div>
                   <input
                     type="text"
                     maxLength={240}
@@ -1424,7 +1424,7 @@ export function AttendanceTab({
           >
             <div className="px-5 py-3.5 border-b border-neutral-200 flex items-center justify-between sticky top-0 bg-white z-10">
               <div>
-                <div className="text-sm font-bold text-[#14261C]">
+                <div className="text-sm font-bold text-[#181B1D]">
                   Perbandingan Foto Area — Sesi Masuk vs Pulang ({todayKey})
                 </div>
                 <div className="text-[11px] text-neutral-500">
@@ -1446,7 +1446,7 @@ export function AttendanceTab({
                 return (
                   <div key={area.id} className="border border-neutral-200 rounded-xl p-3.5 space-y-2.5 bg-[#F7F6F2]/60">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="font-bold text-xs text-[#14261C]">{area.label}</div>
+                      <div className="font-bold text-xs text-[#181B1D]">{area.label}</div>
                       <span
                         className={`text-[10px] font-semibold px-2 py-0.5 rounded border ${
                           covIn && covOut
@@ -1465,7 +1465,7 @@ export function AttendanceTab({
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="rounded-xl border border-neutral-200 bg-white overflow-hidden">
-                        <div className="px-3 py-1.5 bg-[#14261C] text-[#F7F6F2] text-[10px] font-mono uppercase tracking-wider flex justify-between">
+                        <div className="px-3 py-1.5 bg-[#181B1D] text-[#F7F6F2] text-[10px] font-mono uppercase tracking-wider flex justify-between">
                           <span>Sesi 1 · Masuk</span>
                           <span>{covIn ? covIn.staffName : '—'}</span>
                         </div>
@@ -1484,7 +1484,7 @@ export function AttendanceTab({
                         )}
                       </div>
                       <div className="rounded-xl border border-neutral-200 bg-white overflow-hidden">
-                        <div className="px-3 py-1.5 bg-[#EA580C] text-white text-[10px] font-mono uppercase tracking-wider flex justify-between">
+                        <div className="px-3 py-1.5 bg-[#E85B19] text-white text-[10px] font-mono uppercase tracking-wider flex justify-between">
                           <span>Sesi 2 · Pulang</span>
                           <span>{covOut ? covOut.staffName : '—'}</span>
                         </div>
@@ -1520,8 +1520,8 @@ export function AttendanceTab({
             className="bg-white rounded-2xl max-w-md w-full p-5 space-y-3.5 shadow-2xl"
           >
             <div className="flex items-center justify-between">
-              <div className="font-bold text-sm text-[#14261C] inline-flex items-center gap-1.5">
-                <AlertTriangle className="w-4 h-4 text-[#EA580C]" /> Lapor Kendala / Kerusakan Alat
+              <div className="font-bold text-sm text-[#181B1D] inline-flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4 text-[#E85B19]" /> Lapor Kendala / Kerusakan Alat
               </div>
               <button type="button" onClick={() => setIssueOpen(false)} className="p-1 rounded hover:bg-neutral-100 cursor-pointer">
                 <X className="w-4 h-4" />
@@ -1578,7 +1578,7 @@ export function AttendanceTab({
             </div>
             <div>
               <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-neutral-300 bg-neutral-50 text-xs font-semibold cursor-pointer">
-                <Camera className="w-3.5 h-3.5 text-[#EA580C]" />
+                <Camera className="w-3.5 h-3.5 text-[#E85B19]" />
                 {issuePhoto ? 'Ganti Foto Bukti' : 'Tambah Foto (Opsional)'}
                 <input
                   type="file"
@@ -1604,7 +1604,7 @@ export function AttendanceTab({
             <button
               type="submit"
               disabled={issueBusy || issueTitle.trim().length < 3}
-              className="w-full py-2.5 rounded-xl bg-[#14261C] text-[#F7F6F2] text-xs font-bold cursor-pointer disabled:opacity-50"
+              className="w-full py-2.5 rounded-xl bg-[#181B1D] text-[#F7F6F2] text-xs font-bold cursor-pointer disabled:opacity-50"
             >
               {issueBusy ? 'Mengirim...' : 'Kirim Laporan Kendala'}
             </button>

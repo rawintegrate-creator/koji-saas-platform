@@ -366,7 +366,7 @@ export function WarningLettersTab({
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         <div className="bg-white border border-neutral-200 rounded-xl p-3.5">
           <div className="text-[11px] text-neutral-500">Total SP</div>
-          <div className="font-mono font-bold text-lg text-[#14261C]">{stats.total}</div>
+          <div className="font-mono font-bold text-lg text-[#181B1D]">{stats.total}</div>
         </div>
         <div className="bg-white border border-neutral-200 rounded-xl p-3.5">
           <div className="text-[11px] text-neutral-500">SP1</div>
@@ -392,7 +392,7 @@ export function WarningLettersTab({
           <button
             type="button"
             onClick={() => setSubTab('list')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${subTab === 'list' ? 'bg-[#14261C] text-[#F7F6F2]' : 'text-neutral-600'}`}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${subTab === 'list' ? 'bg-[#181B1D] text-[#F7F6F2]' : 'text-neutral-600'}`}
           >
             Daftar Surat Peringatan ({letters.length})
           </button>
@@ -400,7 +400,7 @@ export function WarningLettersTab({
             <button
               type="button"
               onClick={() => setSubTab('templates')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${subTab === 'templates' ? 'bg-[#14261C] text-[#F7F6F2]' : 'text-neutral-600'}`}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${subTab === 'templates' ? 'bg-[#181B1D] text-[#F7F6F2]' : 'text-neutral-600'}`}
             >
               Kelola Template SP ({templates.length})
             </button>
@@ -415,7 +415,7 @@ export function WarningLettersTab({
             <button
               type="button"
               onClick={openCreateForm}
-              className="px-3.5 py-2 rounded-xl bg-[#14261C] text-[#F7F6F2] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-[#181B1D] text-[#F7F6F2] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" /> Buat SP Baru
             </button>
@@ -439,7 +439,7 @@ export function WarningLettersTab({
                   key={lv}
                   type="button"
                   onClick={() => setLevelFilter(lv)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${levelFilter === lv ? 'bg-[#14261C] text-[#F7F6F2]' : 'bg-neutral-100 text-neutral-600'}`}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${levelFilter === lv ? 'bg-[#181B1D] text-[#F7F6F2]' : 'bg-neutral-100 text-neutral-600'}`}
                 >
                   {lv === 'all' ? 'Semua' : lv}
                 </button>
@@ -490,11 +490,11 @@ export function WarningLettersTab({
                           <div className="font-mono text-[11px] text-neutral-600 mt-1">{w.letterNumber}</div>
                         </td>
                         <td className="px-4 py-3">
-                          <div className="font-bold text-[#14261C]">{w.staffName}</div>
+                          <div className="font-bold text-[#181B1D]">{w.staffName}</div>
                           <div className="text-[11px] text-neutral-500 font-mono">{w.staffRole.toUpperCase()}{w.staffPhone ? ` · +${w.staffPhone}` : ' · Belum ada WA'}</div>
                         </td>
                         <td className="px-4 py-3 max-w-xs">
-                          <div className="font-semibold text-[#14261C] truncate">{w.subject}</div>
+                          <div className="font-semibold text-[#181B1D] truncate">{w.subject}</div>
                           <div className="text-[11px] text-neutral-500 truncate">{w.reason || '—'}</div>
                         </td>
                         <td className="px-3 py-3 font-mono text-[11px] whitespace-nowrap">
@@ -518,7 +518,7 @@ export function WarningLettersTab({
                               setDetailLetter(w);
                               setSendPhoneOverride(w.staffPhone || '');
                             }}
-                            className="px-2.5 py-1 rounded bg-[#EA580C] text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                            className="px-2.5 py-1 rounded bg-[#E85B19] text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                           >
                             <Send className="w-3 h-3" /> Kirim WA
                           </button>
@@ -556,7 +556,7 @@ export function WarningLettersTab({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <form onSubmit={handleSaveTemplate} className="lg:col-span-5 bg-white border border-neutral-200 rounded-2xl p-5 space-y-3">
             <div className="flex items-center justify-between">
-              <div className="font-bold text-sm text-[#14261C]">
+              <div className="font-bold text-sm text-[#181B1D]">
                 {editingTpl ? `Edit Template: ${editingTpl.title}` : 'Tambah Template SP Baru'}
               </div>
               {editingTpl && (
@@ -600,7 +600,7 @@ export function WarningLettersTab({
               </div>
               <textarea required rows={7} value={tplBody} onChange={(e) => setTplBody(e.target.value)} placeholder="Tulis isi template SP..." className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-xs leading-relaxed" />
             </div>
-            <button type="submit" disabled={busy} className="w-full py-2.5 rounded-xl bg-[#14261C] text-[#F7F6F2] text-xs font-bold cursor-pointer disabled:opacity-50">
+            <button type="submit" disabled={busy} className="w-full py-2.5 rounded-xl bg-[#181B1D] text-[#F7F6F2] text-xs font-bold cursor-pointer disabled:opacity-50">
               {editingTpl ? 'Simpan Perubahan Template' : 'Tambah Template SP'}
             </button>
           </form>
@@ -613,7 +613,7 @@ export function WarningLettersTab({
                     <span className={`px-2 py-0.5 rounded border text-[10px] font-bold ${LEVEL_BADGE[t.level]}`}>
                       {t.level}
                     </span>
-                    <span className="ml-2 font-bold text-sm text-[#14261C]">{t.title}</span>
+                    <span className="ml-2 font-bold text-sm text-[#181B1D]">{t.title}</span>
                     <div className="text-[11px] text-neutral-500 mt-0.5">Perihal: {t.subject} · Berlaku {t.validDays} hari</div>
                   </div>
                   <div className="flex gap-1.5 shrink-0">
@@ -656,7 +656,7 @@ export function WarningLettersTab({
         <div className="fixed inset-0 z-[120] bg-black/65 flex items-center justify-center p-4" onClick={() => setFormOpen(false)}>
           <form onSubmit={handleSaveLetter} onClick={(e) => e.stopPropagation()} className="bg-white rounded-2xl max-w-2xl w-full max-h-[92vh] overflow-y-auto p-5 space-y-3.5 shadow-2xl">
             <div className="flex items-center justify-between border-b pb-3">
-              <div className="font-bold text-sm text-[#14261C]">
+              <div className="font-bold text-sm text-[#181B1D]">
                 {editingLetter ? `Edit Surat Peringatan (${editingLetter.letterNumber})` : 'Buat Surat Peringatan (SP) Baru'}
               </div>
               <button type="button" onClick={() => setFormOpen(false)} className="cursor-pointer"><X className="w-4 h-4" /></button>
@@ -664,7 +664,7 @@ export function WarningLettersTab({
 
             {templates.length > 0 && (
               <div className="bg-[#F7F6F2] rounded-xl p-3 flex flex-wrap items-center gap-2 text-xs">
-                <span className="font-semibold text-[#14261C]">Pakai Template:</span>
+                <span className="font-semibold text-[#181B1D]">Pakai Template:</span>
                 {templates.map((tpl) => (
                   <button
                     key={tpl.id}
@@ -769,7 +769,7 @@ export function WarningLettersTab({
               <button type="button" onClick={() => setFormOpen(false)} className="px-4 py-2 rounded-xl border border-neutral-300 text-xs font-semibold cursor-pointer">
                 Batal
               </button>
-              <button type="submit" disabled={busy} className="px-5 py-2 rounded-xl bg-[#14261C] text-[#F7F6F2] text-xs font-bold cursor-pointer disabled:opacity-50">
+              <button type="submit" disabled={busy} className="px-5 py-2 rounded-xl bg-[#181B1D] text-[#F7F6F2] text-xs font-bold cursor-pointer disabled:opacity-50">
                 {editingLetter ? 'Simpan Perubahan' : 'Simpan Draft SP'}
               </button>
             </div>
@@ -785,7 +785,7 @@ export function WarningLettersTab({
               <div>
                 <div className="flex items-center gap-2">
                   <span className={`px-2 py-0.5 rounded border text-[10px] font-bold ${LEVEL_BADGE[detailLetter.level]}`}>{detailLetter.level}</span>
-                  <span className="font-bold text-sm text-[#14261C]">{detailLetter.letterNumber}</span>
+                  <span className="font-bold text-sm text-[#181B1D]">{detailLetter.letterNumber}</span>
                 </div>
                 <div className="text-xs text-neutral-500 mt-0.5">
                   {detailLetter.staffName} ({detailLetter.staffRole.toUpperCase()}) · Berlaku {detailLetter.issuedDate} s/d {detailLetter.validUntil}
@@ -805,7 +805,7 @@ export function WarningLettersTab({
             )}
 
             <div className="space-y-2.5">
-              <label className="block text-[11px] font-semibold text-[#14261C]">Nomor WhatsApp Tujuan (mis. 0812xxxx atau nomor grup)</label>
+              <label className="block text-[11px] font-semibold text-[#181B1D]">Nomor WhatsApp Tujuan (mis. 0812xxxx atau nomor grup)</label>
               <input
                 type="tel"
                 value={sendPhoneOverride}
@@ -818,7 +818,7 @@ export function WarningLettersTab({
                   type="button"
                   disabled={busy}
                   onClick={() => void handleSendWa(detailLetter, sendPhoneOverride)}
-                  className="py-2.5 rounded-xl bg-[#14261C] text-[#F7F6F2] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="py-2.5 rounded-xl bg-[#181B1D] text-[#F7F6F2] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   <Send className="w-3.5 h-3.5" /> Kirim Otomatis via WA API
                 </button>

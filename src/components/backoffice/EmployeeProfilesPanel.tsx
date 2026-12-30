@@ -104,8 +104,8 @@ export function EmployeeProfilesPanel({
     <div className="bg-white border border-neutral-200 rounded-2xl overflow-hidden">
       <div className="px-4 py-3 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div className="font-bold text-sm text-[#14261C] inline-flex items-center gap-2">
-            <UserCheck className="w-4 h-4 text-[#EA580C]" /> Profil Karyawan, Gaji &amp; Nomor WhatsApp ({profiles.length})
+          <div className="font-bold text-sm text-[#181B1D] inline-flex items-center gap-2">
+            <UserCheck className="w-4 h-4 text-[#E85B19]" /> Profil Karyawan, Gaji &amp; Nomor WhatsApp ({profiles.length})
           </div>
           <div className="text-[11px] text-neutral-500">
             Data ini dipakai otomatis oleh Batch Payroll, Slip Gaji PDF, dan pengiriman Surat Peringatan (SP) ke WhatsApp.
@@ -114,7 +114,7 @@ export function EmployeeProfilesPanel({
         <button
           type="button"
           onClick={() => openNew()}
-          className="px-3.5 py-2 rounded-xl bg-[#14261C] text-[#F7F6F2] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+          className="px-3.5 py-2 rounded-xl bg-[#181B1D] text-[#F7F6F2] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" /> Tambah Profil
         </button>
@@ -158,7 +158,7 @@ export function EmployeeProfilesPanel({
               {profiles.map((p) => (
                 <tr key={p.staffId} className="hover:bg-neutral-50">
                   <td className="px-4 py-3">
-                    <div className="font-bold text-[#14261C]">{p.name}</div>
+                    <div className="font-bold text-[#181B1D]">{p.name}</div>
                     <div className="text-[10px] font-mono uppercase text-neutral-500">{p.role} · {p.employmentStatus}</div>
                   </td>
                   <td className="px-3 py-3 font-mono text-[11px]">{p.phone || <span className="text-amber-700">Belum diisi</span>}</td>
@@ -182,7 +182,7 @@ export function EmployeeProfilesPanel({
         <div className="fixed inset-0 z-[120] bg-black/65 flex items-center justify-center p-4" onClick={() => setOpen(false)}>
           <form onSubmit={handleSave} onClick={(e) => e.stopPropagation()} className="bg-white rounded-2xl max-w-lg w-full p-5 space-y-3 shadow-2xl">
             <div className="flex items-center justify-between border-b pb-2.5">
-              <div className="font-bold text-sm text-[#14261C]">Profil Karyawan, Gaji &amp; WhatsApp</div>
+              <div className="font-bold text-sm text-[#181B1D]">Profil Karyawan, Gaji &amp; WhatsApp</div>
               <button type="button" onClick={() => setOpen(false)} className="cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -212,7 +212,7 @@ export function EmployeeProfilesPanel({
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setOpen(false)} className="px-4 py-2 rounded-xl border border-neutral-300 text-xs font-semibold cursor-pointer">Batal</button>
-              <button type="submit" disabled={busy} className="px-5 py-2 rounded-xl bg-[#14261C] text-[#F7F6F2] text-xs font-bold cursor-pointer disabled:opacity-50">
+              <button type="submit" disabled={busy} className="px-5 py-2 rounded-xl bg-[#181B1D] text-[#F7F6F2] text-xs font-bold cursor-pointer disabled:opacity-50">
                 Simpan Profil
               </button>
             </div>

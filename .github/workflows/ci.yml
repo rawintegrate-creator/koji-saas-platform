@@ -1,42 +1,73 @@
-name: KOJI CI
+name: KOJI SaaS Platform CI
 
 on:
   push:
-    branches:
-      - main
-      - 'redesign/**'
+    branches: [feat/koji-platform-foundation]
   pull_request:
-    branches:
-      - main
-      - 'redesign/**'
-
-permissions:
-  contents: read
-
-concurrency:
-  group: koji-ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+    branches: [main, feat/koji-platform-foundation]
 
 jobs:
-  verify:
-    name: Typecheck and production build
+  typecheck-test-build:
+    name: TypeScript, Unit/API/Security Tests & Production Build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+      - run: npm ci --legacy-peer-deps
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: koji-dist
+          path: dist/
 
-      - name: Install dependencies
-        run: npm ci
+  postgres-migrations-and-rls:
+    name: PostgreSQL 16 Migrations (001–004) & RLS Verification
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: koji
+          POSTGRES_PASSWORD: koji_ci_password
+          POSTGRES_DB: koji_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://koji:koji_ci_password@127.0.0.1:5432/koji_ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - name: Run migrations 001–005, live RLS SELECT/INSERT/UPDATE/DELETE isolation tests & idempotent import
+        run: |
+          npx tsx server/db/postgresRls.test.ts
+          npx tsx server/db/migrateJsonToPostgres.ts
+          npx tsx server/db/migrateJsonToPostgres.ts
 
-      - name: TypeScript validation
-        run: npm run lint
-
-      - name: Production build
-        run: npm run build
+  playwright-e2e:
+    name: Playwright Browser E2E (All 6 Experiences)
+    needs: typecheck-test-build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npx playwright test

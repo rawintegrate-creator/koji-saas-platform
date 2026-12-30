@@ -2,284 +2,245 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
-import React, { useEffect, useState } from 'react';
-import { Lock, X } from 'lucide-react';
-import { KojiProvider, useKoji } from './context/KojiContext';
-import {
-  DesktopHeader,
-  MobileBottomNav,
-  SlideDrawer,
-  ToastOverlay,
-} from './components/layout/Navigation';
-import { LandingView } from './components/public/LandingView';
-import { AuthView } from './components/public/AuthView';
-import { MemberOnboardingModal } from './components/public/MemberOnboardingModal';
-import { HomeView } from './components/app/HomeView';
-import { CatalogView } from './components/app/CatalogView';
-import { BundleView } from './components/app/BundleView';
-import {
-  DineInView,
-  OrderModeSelectionView,
-  ShippingView,
-  TakeawayView,
-} from './components/app/OrderModeViews';
-import {
-  CartView,
-  CheckoutView,
-  QrisPaymentView,
-} from './components/app/CartCheckoutView';
-import { OrderDetailView, TrackOrdersView } from './components/app/TrackOrdersView';
-import { MyKojiView } from './components/app/MyKojiView';
-import { LoyaltyView } from './components/app/LoyaltyView';
-import {
-  ChatSupportView,
-  MemberGuideView,
-  SettingsView,
-  WifiView,
-} from './components/app/SupportGuideWifiSettings';
-import { BackOfficeView } from './components/app/BackOfficeView';
-import { OfflineIndicator } from './components/shared/PWAInstallPrompt';
-import { QrScannerModal } from './components/shared/QrScannerModal';
-import { LandingKnowledgeWidget } from './components/shared/LandingKnowledgeWidget';
-import { KojiFrontLanding } from './components/public/KojiFrontLanding';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { Loader2 } from 'lucide-react';
+import { KojiOfficialMarketingSite } from './components/marketing/KojiOfficialMarketingSite';
+import { MarketingThemeProvider } from './components/marketing/MarketingThemeContext';
+import { ErrorBoundary } from './components/backoffice/ErrorBoundary';
+import { PortalSessionProvider } from './context/PortalSessionContext';
+import { KojiQueryProvider } from './context/QueryProvider';
+import { KojiMotionRoot } from './design-system/motion';
 
-function GuestGateModal() {
-  const { guestGateFeature, closeGuestGate, openOnboarding, logout } = useKoji();
-  if (!guestGateFeature) return null;
+// Route-level code splitting across all 6 KOJI product experiences
+const AuthPortal = lazy(() => import('./portals/AuthPortal'));
+const PlatformSuperadminPortal = lazy(() => import('./portals/PlatformSuperadminPortal'));
+const RndPortalShell = lazy(() => import('./portals/RndPortalShell'));
+const StaffPortalShell = lazy(() => import('./portals/StaffPortalShell'));
+const OperationsHubPortal = lazy(() => import('./portals/OperationsHubPortal'));
+const KioskDisplayPortal = lazy(() => import('./portals/KioskDisplayPortal'));
+const LegacyTenantAppShell = lazy(() => import('./portals/LegacyTenantAppShell'));
+const PublicDiscoveryPage = lazy(() => import('./components/commerce/PublicDiscoveryPage'));
+const TenantStorefrontApp = lazy(() => import('./components/commerce/TenantStorefrontApp'));
 
+function isExplicitTenantStorefrontPath(pathname: string): boolean {
+  if (typeof window === 'undefined') return false;
+  if (pathname.toLowerCase().startsWith('/s/')) return true;
+  const params = new URLSearchParams(window.location.search);
+  return params.get('tenant_storefront') === '1' || params.has('slug');
+}
+
+type PortalRoute =
+  | 'marketing'
+  | 'discover'
+  | 'storefront_2d'
+  | 'auth'
+  | 'platform'
+  | 'app'
+  | 'rnd'
+  | 'staff'
+  | 'builders'
+  | 'enterprise'
+  | 'kiosk'
+  | 'display'
+  | 'tenant_storefront';
+
+function resolvePortalRoute(pathname: string): PortalRoute {
+  const p = pathname.toLowerCase();
+  if (p === '/discover' || p.startsWith('/discover/') || p === '/stores' || p.startsWith('/stores/')) return 'discover';
+  if (p.startsWith('/s/')) return 'storefront_2d';
+  if (p === '/auth' || p.startsWith('/auth/')) return 'auth';
+  if (p === '/platform' || p.startsWith('/platform/')) return 'platform';
+  if (p === '/rnd' || p.startsWith('/rnd/')) return 'rnd';
+  if (p === '/staff' || p.startsWith('/staff/')) return 'staff';
+  if (p === '/builders' || p.startsWith('/builders/')) return 'builders';
+  if (
+    p === '/enterprise' ||
+    p.startsWith('/enterprise/') ||
+    p === '/investor' ||
+    p.startsWith('/investor/') ||
+    p === '/franchise' ||
+    p.startsWith('/franchise/') ||
+    p === '/bi' ||
+    p.startsWith('/bi/')
+  ) {
+    return 'enterprise';
+  }
+  if (p === '/kiosk' || p.startsWith('/kiosk/')) return 'kiosk';
+  if (p === '/display' || p.startsWith('/display/')) return 'display';
+  if (
+    p === '/app' ||
+    p.startsWith('/app/') ||
+    p === '/backoffice' ||
+    p.startsWith('/backoffice/') ||
+    p === '/back-office' ||
+    p.startsWith('/back-office/') ||
+    p === '/admin' ||
+    p.startsWith('/admin/')
+  ) {
+    return 'app';
+  }
+  if (isExplicitTenantStorefrontPath(p)) return 'tenant_storefront';
+  return 'marketing';
+}
+
+function PortalLoadingFallback({ label }: { label: string }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div
-        className="fixed inset-0 bg-koji-forest-deep/55 backdrop-blur-xs"
-        onClick={closeGuestGate}
-      />
-      <div className="relative z-10 w-full max-w-md glassmorphism bg-koji-canvas/95 rounded-t-[28px] sm:rounded-[28px] p-6 shadow-2xl space-y-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-koji-green text-white flex items-center justify-center shrink-0">
-            <Lock className="w-5 h-5" />
-          </div>
-          <button
-            type="button"
-            onClick={closeGuestGate}
-            aria-label="Tutup"
-            className="w-10 h-10 rounded-full bg-koji-card border border-koji-border flex items-center justify-center text-koji-ink"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="space-y-1.5">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-koji-cta">
-            Bonus +10 Poin Koji
-          </p>
-          <h2 className="font-display font-extrabold text-xl text-koji-green">
-            Gabung My Koji untuk Membuka {guestGateFeature}
-          </h2>
-          <p className="text-xs sm:text-sm text-koji-ink/75 leading-relaxed">
-            Securely access your KOJI SPACE membership using your Google Account to earn +10 Koji Points, place orders, and claim vouchers.
-          </p>
-        </div>
-
-        <div className="flex flex-col gap-2 pt-1">
-          <button
-            type="button"
-            onClick={() => openOnboarding()}
-            className="w-full min-h-[48px] px-5 rounded-full bg-koji-cta hover:bg-koji-cta-hover text-white font-display font-bold text-sm transition-colors"
-          >
-            CONTINUE WITH GOOGLE
-          </button>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => logout()}
-              className="min-h-[44px] px-4 rounded-full bg-koji-card border border-koji-border-strong text-koji-green font-semibold text-xs sm:text-sm"
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              onClick={closeGuestGate}
-              className="min-h-[44px] px-4 rounded-full text-koji-ink/70 hover:text-koji-ink font-semibold text-xs sm:text-sm"
-            >
-              Lanjut Tamu
-            </button>
-          </div>
-        </div>
-      </div>
+    <div className="min-h-screen bg-[#F7F6F2] text-[#181B1D] flex items-center justify-center gap-2.5 text-sm font-medium">
+      <Loader2 className="w-4 h-4 animate-spin text-[#E85B19]" />
+      <span>Loading {label}...</span>
     </div>
   );
 }
 
-function KojiRouter() {
-  const { route, customer, siteConfig, navigate } = useKoji();
-  const isGuestRestricted = customer.isGuest || !customer.isAuthenticated;
-  const [showFrontLanding, setShowFrontLanding] = useState(true);
-  const [lang, setLang] = useState<'ID' | 'EN'>('ID');
-  const toggleLang = () => setLang((prev) => (prev === 'ID' ? 'EN' : 'ID'));
-
-  // Dedicated 100% full-page Internal Staff & Back Office Portal (strictly RBAC-gated inside BackOfficeView)
-  if (route === 'back_office') {
-    return (
-      <div className="min-h-[100dvh] w-full max-w-full overflow-x-clip bg-[#F7F6F2] text-[#14261C] flex flex-col">
-        <main className="flex-1 w-full">
-          <BackOfficeView />
-        </main>
-        <ToastOverlay />
-      </div>
-    );
-  }
-
-  // Non-destructive Front Entry Page shown ONLY when user has not signed in yet and hasn't clicked EXPLORE KOJI
-  const showingFrontEntry = isGuestRestricted && showFrontLanding && (route === 'auth' || !route);
-
-  const renderView = () => {
-    // Hard runtime boundary: Guest/unauthenticated users can ONLY render public discovery routes
-    if (isGuestRestricted) {
-      if (showingFrontEntry) {
-        return (
-          <KojiFrontLanding
-            lang={lang}
-            onToggleLang={toggleLang}
-            onExplore={() => {
-              setShowFrontLanding(false);
-              navigate('auth');
-            }}
-            customLogoUrl={siteConfig.branding.customLogoUrl}
-          />
-        );
-      }
-      switch (route) {
-        case 'landing':
-          return <LandingView />;
-        case 'wifi':
-          return <WifiView />;
-        case 'home':
-          return <HomeView />;
-        case 'auth':
-        default:
-          return (
-            <AuthView
-              lang={lang}
-              onToggleLang={toggleLang}
-              onBackToLanding={() => setShowFrontLanding(true)}
-            />
-          );
-      }
-    }
-
-    switch (route) {
-      case 'landing':
-        return <LandingView />;
-      case 'auth':
-        return <AuthView />;
-      case 'home':
-        return <HomeView />;
-      case 'catalog':
-        return <CatalogView />;
-      case 'bundle':
-        return <BundleView />;
-      case 'order_mode':
-        return <OrderModeSelectionView />;
-      case 'dine_in':
-        return <DineInView />;
-      case 'takeaway':
-        return <TakeawayView />;
-      case 'shipping':
-        return <ShippingView />;
-      case 'cart':
-        return <CartView />;
-      case 'checkout':
-        return <CheckoutView />;
-      case 'qris_payment':
-        return <QrisPaymentView />;
-      case 'track':
-        return <TrackOrdersView />;
-      case 'order_detail':
-        return <OrderDetailView />;
-      case 'my_koji':
-        return <MyKojiView />;
-      case 'loyalty':
-        return <LoyaltyView />;
-      case 'member_guide':
-        return <MemberGuideView />;
-      case 'chat':
-        return <ChatSupportView />;
-      case 'wifi':
-        return <WifiView />;
-      case 'settings':
-        return <SettingsView />;
-      default:
-        return <HomeView />;
-    }
-  };
-
+function isLocalOrPlatformHost(): boolean {
+  if (typeof window === 'undefined') return true;
+  const host = window.location.hostname.toLowerCase();
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-koji-canvas text-koji-ink flex flex-col">
-      {!showingFrontEntry && <OfflineIndicator />}
-      {!showingFrontEntry && <DesktopHeader />}
-      <main className="flex-1 w-full max-w-full overflow-x-clip">{renderView()}</main>
-      {!showingFrontEntry && <MobileBottomNav />}
-      <SlideDrawer />
-      <QrScannerModal />
-      <GuestGateModal />
-      <MemberOnboardingModal />
-      {route !== 'chat' && (
-        <LandingKnowledgeWidget
-          csPhone={siteConfig.storeInfo.phone}
-          area={isGuestRestricted ? 'landing' : 'member'}
-          isMember={!isGuestRestricted}
-          customLogoUrl={siteConfig.branding.customLogoUrl}
-          onContactTeam={!isGuestRestricted ? () => navigate('chat') : undefined}
-          hasBottomNav={
-            ![
-              'auth',
-              'back_office',
-              'qris_payment',
-              'chat',
-              'cart',
-              'checkout',
-              'order_mode',
-              'dine_in',
-              'takeaway',
-              'shipping',
-              'order_detail',
-            ].includes(route)
-          }
-        />
-      )}
-      <ToastOverlay />
-    </div>
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '[::1]' ||
+    host === 'usekoji.rawdigital.tech'
   );
 }
 
 export default function App() {
-  const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
+  const [pathname, setPathname] = useState<string>(() =>
+    typeof window !== 'undefined' ? window.location.pathname : '/'
+  );
+  const [hostResolution, setHostResolution] = useState<
+    | { state: 'idle' }
+    | { state: 'loading' }
+    | { state: 'platform' }
+    | { state: 'tenant'; slug: string; isKojiSpace: boolean }
+    | { state: 'error'; message: string }
+  >(() => (isLocalOrPlatformHost() ? { state: 'platform' } : { state: 'loading' }));
 
   useEffect(() => {
-    const handleQuota = () => setMapsQuotaExceeded(true);
-    window.addEventListener('gmp-quota-exceeded', handleQuota);
-    return () => window.removeEventListener('gmp-quota-exceeded', handleQuota);
+    const onPopState = () => setPathname(window.location.pathname);
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  return (
-    <KojiProvider>
-      {mapsQuotaExceeded && (
-        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
-          <span>
-            Google Maps Platform quota reached. If you are the app owner, visit{' '}
-            <a
-              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline font-semibold text-amber-950 hover:text-amber-800"
-            >
-              maps developer site
-            </a>{' '}
-            for instructions to update your account.
-          </span>
+  // Host-based auto-routing for production subdomains (`{slug}.rawdigital.tech`) & verified custom domains
+  useEffect(() => {
+    if (isLocalOrPlatformHost()) return;
+    let active = true;
+    fetch('/api/public/resolve-tenant')
+      .then(async (res) => ({ ok: res.ok, body: await res.json().catch(() => null) }))
+      .then(({ ok, body }) => {
+        if (!active) return;
+        if (!ok || !body?.resolved) {
+          setHostResolution({
+            state: 'error',
+            message: body?.error || 'This storefront domain is not registered or is unavailable.',
+          });
+          return;
+        }
+        if (body.kind === 'platform') {
+          setHostResolution({ state: 'platform' });
+          return;
+        }
+        const slug = String(body.tenantSlug || '').toLowerCase();
+        setHostResolution({
+          state: 'tenant',
+          slug,
+          isKojiSpace: slug === 'koji-space',
+        });
+      })
+      .catch(() => {
+        if (active) setHostResolution({ state: 'error', message: 'Unable to verify storefront host.' });
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const navigatePortal = useCallback((nextPath: string) => {
+    try {
+      window.history.pushState({}, '', nextPath);
+    } catch {
+      // ignore history errors
+    }
+    const cleanPath = nextPath.split('?')[0] || '/';
+    setPathname(cleanPath);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  const portal = resolvePortalRoute(pathname);
+  const slugMatch = pathname.match(/^\/s\/([a-zA-Z0-9-]+)/);
+  const storefrontSlug =
+    slugMatch?.[1]?.toLowerCase() ||
+    (hostResolution.state === 'tenant' ? hostResolution.slug : '');
+
+  // On custom domains / tenant subdomains, `/` serves that tenant's storefront directly (never marketing!)
+  const effectivePortal: PortalRoute =
+    portal === 'marketing' && hostResolution.state === 'tenant'
+      ? hostResolution.isKojiSpace
+        ? 'tenant_storefront'
+        : 'storefront_2d'
+      : portal;
+
+  if (portal === 'marketing' && hostResolution.state === 'loading') {
+    return <PortalLoadingFallback label="Storefront" />;
+  }
+
+  if (portal === 'marketing' && hostResolution.state === 'error') {
+    return (
+      <div className="min-h-screen bg-[#F7F6F2] text-[#181B1D] flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white border border-[#E3E5E8] rounded-3xl p-8 text-center space-y-3 shadow-xs">
+          <h1 className="text-xl font-extrabold">Storefront Unavailable</h1>
+          <p className="text-sm text-[#64676D]">{hostResolution.message}</p>
         </div>
-      )}
-      <KojiRouter />
-    </KojiProvider>
+      </div>
+    );
+  }
+
+  return (
+    <MarketingThemeProvider>
+      <KojiMotionRoot>
+        <KojiQueryProvider>
+          <ErrorBoundary>
+          {effectivePortal === 'marketing' ? (
+            <KojiOfficialMarketingSite onEnterBackOffice={() => navigatePortal('/auth')} />
+          ) : effectivePortal === 'discover' ? (
+            <Suspense fallback={<PortalLoadingFallback label="Store Discovery" />}>
+              <PublicDiscoveryPage onNavigate={navigatePortal} />
+            </Suspense>
+          ) : effectivePortal === 'storefront_2d' && storefrontSlug ? (
+            <Suspense fallback={<PortalLoadingFallback label="Tenant Storefront" />}>
+              <TenantStorefrontApp slug={storefrontSlug} onNavigate={navigatePortal} />
+            </Suspense>
+          ) : effectivePortal === 'kiosk' ? (
+            <Suspense fallback={<PortalLoadingFallback label="Self-Ordering Kiosk" />}>
+              <KioskDisplayPortal mode="kiosk" />
+            </Suspense>
+          ) : effectivePortal === 'display' ? (
+            <Suspense fallback={<PortalLoadingFallback label="Customer Display" />}>
+              <KioskDisplayPortal mode="display" />
+            </Suspense>
+          ) : effectivePortal === 'tenant_storefront' ? (
+            <Suspense fallback={<PortalLoadingFallback label="Tenant Storefront" />}>
+              <LegacyTenantAppShell forceBackOffice={false} />
+            </Suspense>
+          ) : effectivePortal === 'app' ? (
+            <Suspense fallback={<PortalLoadingFallback label="Tenant Back Office" />}>
+              <LegacyTenantAppShell forceBackOffice={true} />
+            </Suspense>
+          ) : (
+            <PortalSessionProvider onNavigate={navigatePortal}>
+              <Suspense fallback={<PortalLoadingFallback label="KOJI Portal" />}>
+                {effectivePortal === 'auth' && <AuthPortal />}
+                {effectivePortal === 'platform' && <PlatformSuperadminPortal />}
+                {effectivePortal === 'rnd' && <RndPortalShell />}
+                {effectivePortal === 'staff' && <StaffPortalShell />}
+                {effectivePortal === 'builders' && <OperationsHubPortal mode="builders" />}
+                {effectivePortal === 'enterprise' && <OperationsHubPortal mode="enterprise" />}
+              </Suspense>
+            </PortalSessionProvider>
+          )}
+          </ErrorBoundary>
+        </KojiQueryProvider>
+      </KojiMotionRoot>
+    </MarketingThemeProvider>
   );
 }

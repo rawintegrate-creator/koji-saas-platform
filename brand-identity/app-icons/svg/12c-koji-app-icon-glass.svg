@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none" role="img" aria-label="KOJI App Icon (glass)">
+  <title>KOJI App Icon (glass)</title>
+  <desc>KOJI official glass squircle app icon.</desc>
+  <defs>
+    <linearGradient id="kojiGradG" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#FFF1E8"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#kojiGradG)"/>
+  <rect x="4" y="4" width="504" height="504" rx="112" stroke="#E3E5E8" stroke-width="3"/>
+  <g transform="translate(88, 114) scale(0.52)" fill="#E85B19" stroke="#E85B19" stroke-width="10" stroke-linejoin="round">
+  <path d="M48 179L191 39H289V94L116 272L289 441V499H191L48 361Z"/>
+  <path d="M275 221L451 39H598L414 235H275Z"/>
+  <path d="M275 310H414L594 499H451L275 324Z"/>
+  </g>
+</svg>

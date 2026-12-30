@@ -329,71 +329,71 @@ export function EcosystemStackHubTab({
     <div className="space-y-4">
       {/* Live Runtime Status Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-2xl bg-white border border-[#14261C]/10 p-3.5 space-y-1">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[#14261C]/50 flex items-center gap-1">
-            <Sparkles className="w-3 h-3 text-[#EA580C]" />
+        <div className="rounded-2xl bg-white border border-[#181B1D]/10 p-3.5 space-y-1">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-[#181B1D]/50 flex items-center gap-1">
+            <Sparkles className="w-3 h-3 text-[#E85B19]" />
             Mesin AI Server
           </p>
           {statusLoading ? (
-            <Loader2 className="w-4 h-4 animate-spin text-[#14261C]/40" />
+            <Loader2 className="w-4 h-4 animate-spin text-[#181B1D]/40" />
           ) : (
-            <p className="font-display font-bold text-sm text-[#14261C]">
+            <p className="font-display font-bold text-sm text-[#181B1D]">
               {ecoStatus?.geminiConfigured ? 'Gemini API Aktif' : 'Mode Lokal Aktif'}
             </p>
           )}
-          <p className="text-[11px] text-[#14261C]/55">
+          <p className="text-[11px] text-[#181B1D]/55">
             {ecoStatus?.geminiConfigured
               ? 'Structured JSON RAG'
               : 'Fallback lokal otomatis'}
           </p>
         </div>
 
-        <div className="rounded-2xl bg-white border border-[#14261C]/10 p-3.5 space-y-1">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[#14261C]/50 flex items-center gap-1">
+        <div className="rounded-2xl bg-white border border-[#181B1D]/10 p-3.5 space-y-1">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-[#181B1D]/50 flex items-center gap-1">
             <Workflow className="w-3 h-3 text-[#1C6B3A]" />
             Webhook n8n
           </p>
           {statusLoading ? (
-            <Loader2 className="w-4 h-4 animate-spin text-[#14261C]/40" />
+            <Loader2 className="w-4 h-4 animate-spin text-[#181B1D]/40" />
           ) : (
-            <p className="font-display font-bold text-sm text-[#14261C]">
+            <p className="font-display font-bold text-sm text-[#181B1D]">
               {ecoStatus?.n8nConfigured ? 'Terhubung' : 'Belum Diatur'}
             </p>
           )}
-          <p className="text-[11px] text-[#14261C]/55">
+          <p className="text-[11px] text-[#181B1D]/55">
             Via secret server <code className="font-mono text-[10px]">N8N_WEBHOOK_URL</code>
           </p>
         </div>
 
-        <div className="rounded-2xl bg-white border border-[#14261C]/10 p-3.5 space-y-1">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[#14261C]/50 flex items-center gap-1">
+        <div className="rounded-2xl bg-white border border-[#181B1D]/10 p-3.5 space-y-1">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-[#181B1D]/50 flex items-center gap-1">
             <Activity className="w-3 h-3 text-[#1C6B3A]" />
             Basis Pengetahuan
           </p>
-          <p className="font-display font-bold text-sm text-[#14261C] tabular-nums">
+          <p className="font-display font-bold text-sm text-[#181B1D] tabular-nums">
             {ecoStatus?.articlesCount ?? '-'} Artikel
           </p>
-          <p className="text-[11px] text-[#14261C]/55 tabular-nums">
+          <p className="text-[11px] text-[#181B1D]/55 tabular-nums">
             {ecoStatus?.unansweredCount ?? 0} belum terjawab
           </p>
         </div>
 
-        <div className="rounded-2xl bg-white border border-[#14261C]/10 p-3.5 space-y-1">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[#14261C]/50 flex items-center gap-1">
+        <div className="rounded-2xl bg-white border border-[#181B1D]/10 p-3.5 space-y-1">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-[#181B1D]/50 flex items-center gap-1">
             <CheckCircle2 className="w-3 h-3 text-[#1C6B3A]" />
             Order Aktif
           </p>
-          <p className="font-display font-bold text-sm text-[#14261C] tabular-nums">
+          <p className="font-display font-bold text-sm text-[#181B1D] tabular-nums">
             {ecoStatus?.ordersCount ?? '-'} Transaksi
           </p>
-          <p className="text-[11px] text-[#14261C]/55">
+          <p className="text-[11px] text-[#181B1D]/55">
             Sumber Orders Analytics
           </p>
         </div>
       </div>
 
       {/* Category Filters + n8n Ping */}
-      <div className="rounded-2xl bg-white border border-[#14261C]/10 p-3.5 flex flex-wrap items-center justify-between gap-2">
+      <div className="rounded-2xl bg-white border border-[#181B1D]/10 p-3.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           {(Object.keys(CATEGORY_META) as StackCategory[]).map((key) => {
             const meta = CATEGORY_META[key];
@@ -406,8 +406,8 @@ export function EcosystemStackHubTab({
                 onClick={() => setCategory(key)}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border cursor-pointer transition-colors ${
                   active
-                    ? 'bg-[#14261C] text-[#F7F6F2] border-[#14261C]'
-                    : 'bg-[#F7F6F2] text-[#14261C]/75 border-[#14261C]/10 hover:bg-[#14261C]/8'
+                    ? 'bg-[#181B1D] text-[#F7F6F2] border-[#181B1D]'
+                    : 'bg-[#F7F6F2] text-[#181B1D]/75 border-[#181B1D]/10 hover:bg-[#181B1D]/8'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -422,7 +422,7 @@ export function EcosystemStackHubTab({
             type="button"
             disabled={pinging || !ecoStatus?.n8nConfigured}
             onClick={() => void handlePingN8n()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-45 text-white text-xs font-bold cursor-pointer disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#E85B19] hover:bg-[#C2410C] disabled:opacity-45 text-white text-xs font-bold cursor-pointer disabled:cursor-not-allowed"
           >
             {pinging ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
             Test Ping n8n
@@ -449,7 +449,7 @@ export function EcosystemStackHubTab({
           return (
             <div
               key={item.repo}
-              className="rounded-2xl bg-white border border-[#14261C]/10 p-4 flex flex-col justify-between gap-3 hover:border-[#14261C]/25 transition-colors"
+              className="rounded-2xl bg-white border border-[#181B1D]/10 p-4 flex flex-col justify-between gap-3 hover:border-[#181B1D]/25 transition-colors"
             >
               <div className="space-y-2">
                 <div className="flex items-start justify-between gap-2">
@@ -468,12 +468,12 @@ export function EcosystemStackHubTab({
                   </a>
                 </div>
                 <div>
-                  <h4 className="font-display font-bold text-sm text-[#14261C] leading-snug">
+                  <h4 className="font-display font-bold text-sm text-[#181B1D] leading-snug">
                     {item.name}
                   </h4>
-                  <p className="font-mono text-[10px] text-[#14261C]/50 mt-0.5">{item.repo}</p>
+                  <p className="font-mono text-[10px] text-[#181B1D]/50 mt-0.5">{item.repo}</p>
                 </div>
-                <p className="text-xs text-[#14261C]/72 leading-relaxed">{item.role}</p>
+                <p className="text-xs text-[#181B1D]/72 leading-relaxed">{item.role}</p>
               </div>
             </div>
           );

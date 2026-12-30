@@ -2,10 +2,26 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { Express, Request, Response } from 'express';
-import { broadcastLiveEvent } from './liveHub';
+import { readAuthoritativeStore, writeAuthoritativeStore } from './db/pgDocumentStore';
+import { broadcastLiveEvent, disconnectLiveClientsForActor } from './liveHub';
 
 export type PortalStaffRole = 'owner' | 'manager' | 'admin' | 'warehouse' | 'barista' | 'kasir' | 'runner';
 export type PortalApprovalStatus = 'pending' | 'approved' | 'rejected';
+export type PlatformOperatorRole =
+  | 'platform_owner'
+  | 'platform_admin'
+  | 'support_agent'
+  | 'billing_admin'
+  | 'security_auditor'
+  | 'tenant_user';
+
+export interface StaffTenantMembership {
+  tenantId: string;
+  role: PortalStaffRole;
+  allBranches?: boolean;
+  branchIds?: string[];
+  status: 'active' | 'suspended' | 'revoked';
+}
 
 export interface StaffAccountRecord {
   id: string;
@@ -16,6 +32,9 @@ export interface StaffAccountRecord {
   authMethod: 'email' | 'gmail';
   requestedRole: PortalStaffRole;
   role: PortalStaffRole;
+  platformRole?: PlatformOperatorRole;
+  tenantId?: string;
+  memberships?: StaffTenantMembership[];
   area: string;
   status: PortalApprovalStatus;
   active: boolean;
@@ -35,6 +54,9 @@ export interface SafeStaffAccount {
   authMethod: 'email' | 'gmail';
   requestedRole: PortalStaffRole;
   role: PortalStaffRole;
+  platformRole?: PlatformOperatorRole;
+  tenantId?: string;
+  memberships?: StaffTenantMembership[];
   area: string;
   status: PortalApprovalStatus;
   active: boolean;
@@ -57,13 +79,66 @@ interface TokenPayload {
 export interface ResolvedStaffCaller {
   email: string;
   role: PortalStaffRole;
+  platformRole?: PlatformOperatorRole;
+  memberships?: StaffTenantMembership[];
   account: SafeStaffAccount;
   authSource: 'bearer' | 'cookie';
+  tenantId?: string;
+}
+
+export function isPlatformAdminCaller(caller: ResolvedStaffCaller | null | undefined): boolean {
+  if (!caller) return false;
+  if (caller.platformRole) {
+    return caller.platformRole === 'platform_owner' || caller.platformRole === 'platform_admin';
+  }
+  return false;
 }
 
 const STAFF_COOKIE_NAME = 'koji_staff_session';
 
-const OWNER_BOOTSTRAP_EMAILS = new Set(['kojispace@gmail.com','adhibbagusnf009@gmail.com','cultureterate@gmail.com']);
+const DEFAULT_TENANT_ID = (process.env.KOJI_DEFAULT_TENANT_ID || 'tenant-koji-space').trim();
+
+const OWNER_BOOTSTRAP_EMAILS = new Set(
+  (process.env.KOJI_BOOTSTRAP_OWNER_EMAILS ||
+    'kojispace@gmail.com,adhibbagusnf009@gmail.com,cultureterate@gmail.com')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean)
+);
+
+const PLATFORM_OPERATOR_EMAILS = new Set(
+  (
+    process.env.KOJI_PLATFORM_OPERATOR_EMAILS ||
+    process.env.KOJI_BOOTSTRAP_OWNER_EMAILS ||
+    'kojispace@gmail.com,adhibbagusnf009@gmail.com,cultureterate@gmail.com'
+  )
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean)
+);
+
+function isPlatformOperatorEmail(email: string): boolean {
+  return PLATFORM_OPERATOR_EMAILS.has(email.trim().toLowerCase());
+}
+
+function resolveAccountPlatformRole(acc: Pick<StaffAccountRecord, 'email' | 'platformRole'>): PlatformOperatorRole {
+  if (acc.platformRole) return acc.platformRole;
+  return isPlatformOperatorEmail(acc.email) ? 'platform_owner' : 'tenant_user';
+}
+
+function resolveAccountMemberships(acc: Pick<StaffAccountRecord, 'role' | 'tenantId' | 'memberships' | 'active'>): StaffTenantMembership[] {
+  if (Array.isArray(acc.memberships) && acc.memberships.length > 0) {
+    return acc.memberships;
+  }
+  return [
+    {
+      tenantId: (acc.tenantId || DEFAULT_TENANT_ID).trim(),
+      role: acc.role,
+      allBranches: acc.role === 'owner' || acc.role === 'manager',
+      status: acc.active ? 'active' : 'suspended',
+    },
+  ];
+}
 
 const VALID_REQUEST_ROLES = new Set<PortalStaffRole>([
   'barista',
@@ -117,6 +192,8 @@ function isBootstrapOwnerEmail(email: string): boolean {
 }
 
 function sanitizeAccount(acc: StaffAccountRecord): SafeStaffAccount {
+  const platformRole = resolveAccountPlatformRole(acc);
+  const memberships = resolveAccountMemberships(acc);
   return {
     id: acc.id,
     name: acc.name,
@@ -125,6 +202,9 @@ function sanitizeAccount(acc: StaffAccountRecord): SafeStaffAccount {
     authMethod: acc.authMethod,
     requestedRole: acc.requestedRole,
     role: acc.role,
+    platformRole,
+    tenantId: acc.tenantId || memberships[0]?.tenantId || DEFAULT_TENANT_ID,
+    memberships,
     area: acc.area,
     status: acc.status,
     active: acc.active,
@@ -254,11 +334,30 @@ function clearStaffSessionCookie(req: Request, res: Response): void {
 export function createStaffAuthModule(rootDir: string) {
   const STAFF_FILE = path.resolve(rootDir, 'data', 'staff-accounts.json');
   const REVOKED_FILE = path.resolve(rootDir, 'data', 'staff-revoked-tokens.json');
+  const loginRateWindow = new Map<string, number[]>();
+  const registerRateWindow = new Map<string, number[]>();
+
+  function checkRateLimit(
+    bucket: Map<string, number[]>,
+    key: string,
+    maxRequests: number,
+    windowMs: number
+  ): boolean {
+    const now = Date.now();
+    const recent = (bucket.get(key) || []).filter((ts) => now - ts < windowMs);
+    if (recent.length >= maxRequests) {
+      bucket.set(key, recent);
+      return false;
+    }
+    recent.push(now);
+    bucket.set(key, recent);
+    return true;
+  }
   async function readRevoked(): Promise<Record<string, number>> {
     try {
-      const m = JSON.parse(await fs.readFile(REVOKED_FILE, 'utf8')) as Record<string, number>;
+      const m = await readAuthoritativeStore<Record<string, number>>(REVOKED_FILE, {});
       const n = Date.now();
-      return Object.fromEntries(Object.entries(m).filter(([, e]) => Number(e) > n));
+      return Object.fromEntries(Object.entries(m || {}).filter(([, e]) => Number(e) > n));
     } catch {
       return {};
     }
@@ -267,10 +366,7 @@ export function createStaffAuthModule(rootDir: string) {
     const h = crypto.createHash('sha256').update(t).digest('hex');
     const m = await readRevoked();
     m[h] = exp;
-    await fs.mkdir(path.dirname(REVOKED_FILE), { recursive: true });
-    const tmp = `${REVOKED_FILE}.${crypto.randomBytes(6).toString('hex')}.tmp`;
-    await fs.writeFile(tmp, JSON.stringify(m), 'utf8');
-    await fs.rename(tmp, REVOKED_FILE);
+    await writeAuthoritativeStore(REVOKED_FILE, m);
   }
   async function isRevoked(t: string): Promise<boolean> {
     const h = crypto.createHash('sha256').update(t).digest('hex');
@@ -292,21 +388,12 @@ export function createStaffAuthModule(rootDir: string) {
   }
 
   async function readAccounts(): Promise<StaffAccountRecord[]> {
-    try {
-      const raw = await fs.readFile(STAFF_FILE, 'utf8');
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? (parsed as StaffAccountRecord[]) : [];
-    } catch {
-      return [];
-    }
+    const parsed = await readAuthoritativeStore<StaffAccountRecord[]>(STAFF_FILE, []);
+    return Array.isArray(parsed) ? parsed : [];
   }
 
   async function writeAccounts(accounts: StaffAccountRecord[]): Promise<void> {
-    const dir = path.dirname(STAFF_FILE);
-    await fs.mkdir(dir, { recursive: true });
-    const tmp = `${STAFF_FILE}.${crypto.randomBytes(6).toString('hex')}.tmp`;
-    await fs.writeFile(tmp, JSON.stringify(accounts, null, 2), 'utf8');
-    await fs.rename(tmp, STAFF_FILE);
+    await writeAuthoritativeStore(STAFF_FILE, accounts);
   }
 
   function verifyCsrfForCookieMutation(req: Request): boolean {
@@ -316,10 +403,14 @@ export function createStaffAuthModule(rootDir: string) {
     if (!cookies[STAFF_COOKIE_NAME]) return true;
     const requestedWith = String(req.headers['x-requested-with'] || '').trim();
     if (requestedWith) return true;
+    // Strict SEC-06 defense-in-depth: cookie-authenticated mutations without X-Requested-With
+    // MUST present a verified same-origin Origin or Referer header (reject bare missing headers).
     const origin = String(req.headers.origin || '').trim();
-    if (!origin) return true;
+    const referer = String(req.headers.referer || '').trim();
+    const sourceUrl = origin || referer;
+    if (!sourceUrl) return false;
     try {
-      const originHost = new URL(origin).host.toLowerCase();
+      const originHost = new URL(sourceUrl).host.toLowerCase();
       const fwdHost = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim().toLowerCase();
       const host = String(req.headers.host || '').trim().toLowerCase();
       return originHost === fwdHost || originHost === host;
@@ -353,21 +444,43 @@ export function createStaffAuthModule(rootDir: string) {
       const matched = accounts.find((a) => a.email === email);
       if (matched) {
         if (matched.status !== 'approved' || !matched.active) return null;
+        const effectiveRole: PortalStaffRole = isBootstrapOwnerEmail(matched.email) ? 'owner' : matched.role;
+        const platformRole = resolveAccountPlatformRole(matched);
+        const memberships = resolveAccountMemberships({ ...matched, role: effectiveRole });
+        const primaryTenantId =
+          matched.tenantId ||
+          memberships.find((m) => m.status === 'active')?.tenantId ||
+          DEFAULT_TENANT_ID;
         return {
           email: matched.email,
-          role: isBootstrapOwnerEmail(matched.email) ? 'owner' : matched.role,
+          role: effectiveRole,
+          platformRole,
+          tenantId: primaryTenantId,
+          memberships,
           authSource,
           account: sanitizeAccount({
             ...matched,
-            role: isBootstrapOwnerEmail(matched.email) ? 'owner' : matched.role,
+            role: effectiveRole,
+            platformRole,
+            tenantId: primaryTenantId,
+            memberships,
           }),
         };
       }
       if (isBootstrapOwnerEmail(email) && portalPayload.sub.startsWith('env-owner-')) {
         const now = Date.now();
+        const platformRole: PlatformOperatorRole = isPlatformOperatorEmail(email)
+          ? 'platform_owner'
+          : 'tenant_user';
+        const memberships: StaffTenantMembership[] = [
+          { tenantId: DEFAULT_TENANT_ID, role: 'owner', allBranches: true, status: 'active' },
+        ];
         return {
           email,
           role: 'owner',
+          platformRole,
+          tenantId: DEFAULT_TENANT_ID,
+          memberships,
           authSource,
           account: {
             id: portalPayload.sub,
@@ -377,6 +490,9 @@ export function createStaffAuthModule(rootDir: string) {
             authMethod: 'gmail',
             requestedRole: 'owner',
             role: 'owner',
+            platformRole,
+            tenantId: DEFAULT_TENANT_ID,
+            memberships,
             area: 'Management',
             status: 'approved',
             active: true,
@@ -462,7 +578,9 @@ export function createStaffAuthModule(rootDir: string) {
     res.json({ hasUnclaimedOwner });
   });
 
-  // First-run Owner password setup (strictly bootstrap owner emails & unclaimed only)
+  const claimInFlight = new Set<string>();
+
+  // First-run Owner password setup (strictly bootstrap owner emails, atomic lock, optional claimToken & audit)
   app.post('/api/staff-auth/claim-owner', async (req: Request, res: Response) => {
     const email = normalizeEmail(req.body?.email);
     const password = String(req.body?.password || '');
@@ -470,62 +588,104 @@ export function createStaffAuthModule(rootDir: string) {
 
     if (!isBootstrapOwnerEmail(email)) {
       res.status(403).json({
-        error: 'Hanya email Owner resmi KOJI SPACE yang dapat melakukan aktivasi password Owner.',
+        error: 'Only the authorized platform owner email may initialize owner credentials.',
       });
       return;
     }
+
+    const expectedClaimToken = (process.env.OWNER_CLAIM_TOKEN || '').trim();
+    const requireClaimToken =
+      Boolean(expectedClaimToken) ||
+      (process.env.NODE_ENV === 'production' && process.env.REQUIRE_CLAIM_TOKEN === 'true');
+    if (requireClaimToken) {
+      const suppliedToken = String(
+        req.headers['x-owner-claim-token'] || req.body?.claimToken || ''
+      ).trim();
+      const bufA = Buffer.from(suppliedToken, 'utf8');
+      const bufB = Buffer.from(expectedClaimToken, 'utf8');
+      const tokenValid =
+        Boolean(expectedClaimToken) &&
+        bufA.length === bufB.length &&
+        crypto.timingSafeEqual(bufA, bufB);
+      if (!tokenValid) {
+        res.status(403).json({
+          error: 'Valid OWNER_CLAIM_TOKEN is required to initialize owner credentials.',
+          code: 'CLAIM_TOKEN_REQUIRED',
+        });
+        return;
+      }
+    }
+
     if (password.length < 8 || password.length > 128) {
-      res.status(400).json({ error: 'Password minimal 8 karakter dan maksimal 128 karakter.' });
+      res.status(400).json({ error: 'Password must be between 8 and 128 characters.' });
       return;
     }
 
-    const accounts = await readAccounts();
-    const existing = accounts.find((a) => a.email === email);
-    if (existing && existing.passwordHash) {
+    if (claimInFlight.has(email)) {
       res.status(409).json({
-        error: 'Password Owner untuk email ini sudah diaktivasi. Silakan langsung masuk.',
+        error: 'Owner credential initialization is already in progress for this email.',
       });
       return;
     }
+    claimInFlight.add(email);
+    try {
+      const accounts = await readAccounts();
+      const existing = accounts.find((a) => a.email === email);
+      if (existing && existing.passwordHash) {
+        res.status(409).json({
+          error: 'Owner password has already been initialized for this email. Please sign in.',
+        });
+        return;
+      }
 
-    const now = Date.now();
-    const record: StaffAccountRecord = {
-      id: existing?.id || `owner-${crypto.randomBytes(6).toString('hex')}`,
-      name: name || (email === 'adhibbagusnf009@gmail.com' ? 'Owner Adhib' : 'Owner Koji Space'),
-      phone: existing?.phone || '-',
-      email,
-      passwordHash: hashPassword(password),
-      authMethod: email.endsWith('@gmail.com') ? 'gmail' : 'email',
-      requestedRole: 'owner',
-      role: 'owner',
-      area: 'Management',
-      status: 'approved',
-      active: true,
-      approvedBy: email,
-      approvedAt: now,
-      createdAt: existing?.createdAt || now,
-      updatedAt: now,
-    };
+      const now = Date.now();
+      const record: StaffAccountRecord = {
+        id: existing?.id || `owner-${crypto.randomBytes(6).toString('hex')}`,
+        name: name || (email === 'adhibbagusnf009@gmail.com' ? 'Owner Adhib' : 'Owner Koji Space'),
+        phone: existing?.phone || '-',
+        email,
+        passwordHash: hashPassword(password),
+        authMethod: email.endsWith('@gmail.com') ? 'gmail' : 'email',
+        requestedRole: 'owner',
+        role: 'owner',
+        area: 'Management',
+        status: 'approved',
+        active: true,
+        approvedBy: email,
+        approvedAt: now,
+        createdAt: existing?.createdAt || now,
+        updatedAt: now,
+      };
 
-    const nextAccounts = existing
-      ? accounts.map((a) => (a.email === email ? record : a))
-      : [record, ...accounts];
-    await writeAccounts(nextAccounts);
+      const nextAccounts = existing
+        ? accounts.map((a) => (a.email === email ? record : a))
+        : [record, ...accounts];
+      await writeAccounts(nextAccounts);
 
-    const token = signToken({
-      sub: record.id,
-      email: record.email,
-      role: 'owner',
-      iat: now,
-      exp: now + TOKEN_TTL_MS,
-    });
-    setStaffSessionCookie(req, res, token);
-    broadcastLiveEvent('staff:updated', { action: 'owner_claimed' });
-    res.status(201).json({ token, staff: sanitizeAccount(record) });
+      const token = signToken({
+        sub: record.id,
+        email: record.email,
+        role: 'owner',
+        iat: now,
+        exp: now + TOKEN_TTL_MS,
+      });
+      setStaffSessionCookie(req, res, token);
+      broadcastLiveEvent('staff:updated', { action: 'owner_claimed' });
+      res.status(201).json({ token, staff: sanitizeAccount(record) });
+    } finally {
+      claimInFlight.delete(email);
+    }
   });
 
   // New Team Member Registration -> Pending Approval
   app.post('/api/staff-auth/register', async (req: Request, res: Response) => {
+    const clientIp = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown')
+      .split(',')[0]
+      .trim();
+    if (!checkRateLimit(registerRateWindow, clientIp, 15, 10 * 60_000)) {
+      res.status(429).json({ error: 'Terlalu banyak permintaan registrasi. Coba lagi beberapa menit lagi.' });
+      return;
+    }
     const name = String(req.body?.name || '').trim().slice(0, 80);
     const phone = String(req.body?.phone || '').trim().slice(0, 25);
     const email = normalizeEmail(req.body?.email);
@@ -612,6 +772,14 @@ export function createStaffAuthModule(rootDir: string) {
   app.post('/api/staff-auth/login', async (req: Request, res: Response) => {
     const email = normalizeEmail(req.body?.email);
     const password = String(req.body?.password || '');
+
+    const clientIp = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown')
+      .split(',')[0]
+      .trim();
+    if (!checkRateLimit(loginRateWindow, `${clientIp}:${email || 'anon'}`, 20, 5 * 60_000)) {
+      res.status(429).json({ error: 'Terlalu banyak percobaan login. Silakan tunggu 5 menit.' });
+      return;
+    }
 
     if (!isValidEmail(email) || !password) {
       res.status(400).json({ error: 'Masukkan email dan password dengan benar.' });
@@ -710,8 +878,19 @@ export function createStaffAuthModule(rootDir: string) {
     });
   });
 
-  // Logout & clear HttpOnly session cookie
-  app.post('/api/staff-auth/logout', async (req: Request, res: Response) => { const h=String(req.headers.authorization||'').trim(); const c=parseCookieHeader(req.headers.cookie); const t=h.startsWith('Bearer ')?h.slice(7).trim():(c[STAFF_COOKIE_NAME]||''); if(t){const pl=verifyToken(t); await revokeTok(t, pl?.exp||Date.now()+TOKEN_TTL_MS);} clearStaffSessionCookie(req, res); res.json({ ok: true }); });
+  // Logout & clear HttpOnly session cookie + immediately terminate actor SSE streams
+  app.post('/api/staff-auth/logout', async (req: Request, res: Response) => {
+    const h = String(req.headers.authorization || '').trim();
+    const c = parseCookieHeader(req.headers.cookie);
+    const t = h.startsWith('Bearer ') ? h.slice(7).trim() : c[STAFF_COOKIE_NAME] || '';
+    if (t) {
+      const pl = verifyToken(t);
+      await revokeTok(t, pl?.exp || Date.now() + TOKEN_TTL_MS);
+      if (pl?.email) disconnectLiveClientsForActor(pl.email);
+    }
+    clearStaffSessionCookie(req, res);
+    res.json({ ok: true });
+  });
 
   // Verify Bearer token or HttpOnly session cookie (supports refresh persistence)
   app.get('/api/staff-auth/me', async (req: Request, res: Response) => {
@@ -954,6 +1133,9 @@ export function createStaffAuthModule(rootDir: string) {
     };
     accounts[idx] = updated;
     await writeAccounts(accounts);
+    if (!updated.active) {
+      disconnectLiveClientsForActor(updated.email);
+    }
     broadcastLiveEvent('staff:updated', { action: 'toggled', id: updated.id });
     res.json({ staff: sanitizeAccount(updated) });
   });
@@ -1065,10 +1247,83 @@ export function createStaffAuthModule(rootDir: string) {
   });
   }
 
+  async function provisionTenantUser(input: {
+    tenantId: string;
+    name: string;
+    email: string;
+    password: string;
+    role: PortalStaffRole;
+    area?: string;
+    platformRole?: PlatformOperatorRole;
+    createdBy: string;
+  }): Promise<SafeStaffAccount> {
+    const email = normalizeEmail(input.email);
+    if (!isValidEmail(email)) {
+      throw Object.assign(new Error('Valid email is required.'), { statusCode: 400 });
+    }
+    if (!input.password || input.password.length < 8) {
+      throw Object.assign(new Error('Password must be at least 8 characters.'), { statusCode: 400 });
+    }
+    if (!VALID_ASSIGNABLE_ROLES.has(input.role)) {
+      throw Object.assign(new Error(`Invalid tenant role: ${input.role}`), { statusCode: 400 });
+    }
+    const accounts = await readAccounts();
+    const existing = accounts.find((a) => a.email === email);
+    const now = Date.now();
+    const membership: StaffTenantMembership = {
+      tenantId: input.tenantId.trim(),
+      role: input.role,
+      allBranches: input.role === 'owner' || input.role === 'manager',
+      status: 'active',
+    };
+    if (existing) {
+      const prevMemberships = resolveAccountMemberships(existing).filter(
+        (m) => m.tenantId !== membership.tenantId
+      );
+      const updated: StaffAccountRecord = {
+        ...existing,
+        name: input.name.trim() || existing.name,
+        role: input.role,
+        platformRole: input.platformRole || existing.platformRole || 'tenant_user',
+        tenantId: existing.tenantId || membership.tenantId,
+        memberships: [...prevMemberships, membership],
+        status: 'approved',
+        active: true,
+        updatedAt: now,
+      };
+      await writeAccounts(accounts.map((a) => (a.email === email ? updated : a)));
+      return sanitizeAccount(updated);
+    }
+    const created: StaffAccountRecord = {
+      id: `usr-${crypto.randomBytes(6).toString('hex')}`,
+      name: input.name.trim() || email.split('@')[0],
+      phone: '-',
+      email,
+      passwordHash: hashPassword(input.password),
+      authMethod: email.endsWith('@gmail.com') ? 'gmail' : 'email',
+      requestedRole: input.role,
+      role: input.role,
+      // Explicitly strictly tenant_user unless a platform role is intentionally assigned
+      platformRole: input.platformRole || 'tenant_user',
+      tenantId: membership.tenantId,
+      memberships: [membership],
+      area: input.area?.trim() || 'Management',
+      status: 'approved',
+      active: true,
+      approvedBy: input.createdBy,
+      approvedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await writeAccounts([created, ...accounts]);
+    return sanitizeAccount(created);
+  }
+
   return {
     registerRoutes,
     resolveAuthenticatedCaller,
     verifyCsrfForCookieMutation,
+    provisionTenantUser,
   };
 }
 

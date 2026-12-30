@@ -1,0 +1,143 @@
+/* ==========================================================================
+   KOJI — OFFICIAL BRAND & DESIGN SYSTEM TOKENS
+   Clean Orange Edition | Apple-Inspired Modern Glass Design Language
+   Parent: RAW DIGITAL TECH | Product: KOJI F&B & Hospitality Operating System
+   ========================================================================== */
+
+:root {
+  /* 1. Primary Brand — Signature Orange */
+  --koji-orange-50: #FFF1E8;
+  --koji-orange-100: #FFDCC8;
+  --koji-orange-200: #FFBD96;
+  --koji-orange-300: #F99560;
+  --koji-orange-400: #F2763A;
+  --koji-orange-500: #E85B19; /* Signature Orange */
+  --koji-orange-600: #CE480F; /* Deep Orange (Hover / Active) */
+  --koji-orange-700: #A9360C;
+  --koji-orange-800: #81290D;
+  --koji-orange-900: #5C210F;
+  --koji-orange-950: #351A13;
+  --koji-orange-soft-accent: #EBA36D;
+
+  /* 2. Brand Neutrals */
+  --koji-neutral-white: #FFFFFF;
+  --koji-neutral-warm-ivory: #F7F6F2;
+  --koji-neutral-soft-grey: #ECEDE9;
+  --koji-neutral-silver: #C9CECA;
+  --koji-neutral-slate: #858D90;
+  --koji-neutral-charcoal: #25292B;
+  --koji-neutral-deep-charcoal: #181B1D;
+  --koji-neutral-midnight: #101214;
+
+  /* 3. Interface Tokens — Light Enterprise (Default) */
+  --koji-canvas: #F5F6F8;
+  --koji-surface: #FFFFFF;
+  --koji-surface-subtle: #F0F1F3;
+  --koji-surface-raised: #FFFFFF;
+  --koji-text-primary: #17181B;
+  --koji-text-secondary: #64676D;
+  --koji-text-muted: #858992;
+  --koji-border: #E3E5E8;
+  --koji-border-subtle: #EDF0F4;
+  --koji-border-strong: #C9CECA;
+
+  /* 4. Semantic Status Tokens (Never replaced by brand orange) */
+  --koji-success: #16834A;
+  --koji-success-soft: #ECFDF3;
+  --koji-success-border: #B7EACD;
+  --koji-warning: #A96500;
+  --koji-warning-soft: #FFF8EB;
+  --koji-warning-border: #F5D799;
+  --koji-danger: #C73535;
+  --koji-danger-soft: #FEF2F2;
+  --koji-danger-border: #FAC8C8;
+  --koji-info: #1769AA;
+  --koji-info-soft: #EFF7FF;
+  --koji-info-border: #BFE0FB;
+  --koji-status-neutral: #858992;
+  --koji-status-neutral-soft: #F0F1F3;
+
+  /* 5. Analytics Series Palette */
+  --koji-chart-1: #E85B19;
+  --koji-chart-2: #3478C6;
+  --koji-chart-3: #18A58A;
+  --koji-chart-4: #8463C7;
+  --koji-chart-5: #D6A34A;
+  --koji-chart-6: #64717A;
+
+  /* 6. Apple-Inspired Modern Glass Tokens (Selective Surfaces Only) */
+  --koji-glass-bg: rgba(255, 255, 255, 0.78);
+  --koji-glass-bg-subtle: rgba(255, 255, 255, 0.68);
+  --koji-glass-bg-strong: rgba(255, 255, 255, 0.86);
+  --koji-glass-border: rgba(255, 255, 255, 0.75);
+  --koji-glass-outline: rgba(23, 24, 27, 0.08);
+  --koji-glass-blur: 20px;
+  --koji-glass-blur-subtle: 16px;
+  --koji-glass-blur-strong: 24px;
+  --koji-glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --koji-glass-shadow: 0 12px 32px -8px rgba(24, 27, 29, 0.09), 0 2px 6px rgba(24, 27, 29, 0.04);
+
+  /* 7. Typography Tokens */
+  --koji-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --koji-font-display: "Inter", "Manrope", -apple-system, BlinkMacSystemFont, sans-serif;
+  --koji-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* 8. Spacing Scale (px) */
+  --koji-space-1: 4px;
+  --koji-space-2: 8px;
+  --koji-space-3: 12px;
+  --koji-space-4: 16px;
+  --koji-space-5: 20px;
+  --koji-space-6: 24px;
+  --koji-space-8: 32px;
+  --koji-space-10: 40px;
+  --koji-space-12: 48px;
+  --koji-space-16: 64px;
+
+  /* 9. Radius Scale */
+  --koji-radius-xs: 6px;
+  --koji-radius-sm: 10px;
+  --koji-radius-md: 14px;
+  --koji-radius-lg: 18px;
+  --koji-radius-pill: 9999px;
+
+  /* 10. Elevation Tokens */
+  --koji-shadow-e0: none;
+  --koji-shadow-e1: 0 1px 2px rgba(24, 27, 29, 0.04), 0 2px 6px rgba(24, 27, 29, 0.03);
+  --koji-shadow-e2: 0 8px 24px -6px rgba(24, 27, 29, 0.09), 0 2px 6px rgba(24, 27, 29, 0.04);
+  --koji-shadow-e3: 0 20px 48px -12px rgba(24, 27, 29, 0.16), 0 4px 12px rgba(24, 27, 29, 0.06);
+
+  /* 11. Motion & Focus Tokens */
+  --koji-ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --koji-duration-fast: 150ms;
+  --koji-duration-base: 200ms;
+  --koji-duration-slow: 250ms;
+  --koji-focus-ring: 0 0 0 3px rgba(232, 91, 25, 0.28);
+}
+
+[data-theme="dark"] {
+  --koji-canvas: #101214;
+  --koji-surface: #181B1D;
+  --koji-surface-subtle: #202427;
+  --koji-surface-raised: #25292B;
+  --koji-text-primary: #FAFAF7;
+  --koji-text-secondary: #B8BFBC;
+  --koji-text-muted: #858D90;
+  --koji-border: #343A3D;
+  --koji-border-subtle: #282D30;
+  --koji-border-strong: #464D52;
+
+  --koji-orange-primary: #F2763A;
+  --koji-success: #4BC784;
+  --koji-warning: #F3B94F;
+  --koji-danger: #FF7777;
+  --koji-info: #74B9F2;
+
+  --koji-glass-bg: rgba(24, 27, 29, 0.78);
+  --koji-glass-bg-subtle: rgba(24, 27, 29, 0.68);
+  --koji-glass-bg-strong: rgba(37, 41, 43, 0.86);
+  --koji-glass-border: rgba(255, 255, 255, 0.14);
+  --koji-glass-outline: rgba(255, 255, 255, 0.08);
+  --koji-glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --koji-glass-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.55);
+}

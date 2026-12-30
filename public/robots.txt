@@ -6,4 +6,4 @@ Disallow: /backoffice
 Disallow: /back-office
 Disallow: /api/
 
-Sitemap: https://kojispace.rawdigital.tech/sitemap.xml
+Sitemap: https://usekoji.rawdigital.tech/sitemap.xml

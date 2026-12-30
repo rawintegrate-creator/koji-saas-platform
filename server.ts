@@ -17,6 +17,7 @@ import {
 } from './server/liveHub';
 import {
   createGroupOrderStore,
+  readJsonSafe,
   registerOpsStoreRoutes,
   writeJsonAtomic,
   type ServerGroupOrder,
@@ -25,9 +26,19 @@ import { registerBackofficeStoreRoutes } from './server/backofficeStore';
 import { registerErpStoreRoutes } from './server/erpStore';
 import { registerChatStoreRoutes } from './server/chatStore';
 import { registerKnowledgeStoreRoutes } from './server/knowledgeStore';
-import { registerMemberStoreRoutes } from './server/memberStore';
+import { registerMemberStoreRoutes, resolveMemberTokenFromRequest } from './server/memberStore';
 import { createNotificationStore } from './server/notificationsStore';
 import { createStaffAuthModule } from './server/staffAuth';
+import { registerPlatformRoutes } from './server/platform/platformRoutes';
+import { registerEcosystemRoutes } from './server/platform/ecosystemRoutes';
+import { registerEnterpriseDomainRoutes } from './server/platform/enterpriseDomainsRoutes';
+import { registerBackofficeV3Routes } from './server/platform/backofficeV3Routes';
+import { registerCommerceRoutes } from './server/commerce/commerceRoutes';
+import { createTenantIsolationMiddleware, getActiveRequestTenantId } from './server/platform/tenantAsyncContext';
+import { resolveHostRoute, resolvePublicTenantContext } from './server/platform/tenantResolver';
+import { AuthorizationError } from './server/platform/tenantContext';
+import { assertValidTenantId, deleteTenantAuthoritativeStore } from './server/db/pgDocumentStore';
+import { createRateLimiter } from './server/middleware/rateLimit';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -45,30 +56,35 @@ function getMapsApiKey(): string {
 }
 
 const groupOrderStore = createGroupOrderStore(__dirname);
-let groupOrders = new Map<string, ServerGroupOrder>();
+const groupOrdersByTenant = new Map<string, Map<string, ServerGroupOrder>>();
+
+async function getTenantGroupOrders(tenantId: string): Promise<Map<string, ServerGroupOrder>> {
+  const key = tenantId.trim().toLowerCase();
+  let map = groupOrdersByTenant.get(key);
+  if (!map) {
+    map = await groupOrderStore.readAllForTenant(key);
+    groupOrdersByTenant.set(key, map);
+  }
+  return map;
+}
 
 async function readSiteConfig(): Promise<Record<string, unknown> | null> {
-  try {
-    const raw = await fs.readFile(SITE_CONFIG_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
-  } catch {
-    return null;
-  }
+  const parsed = await readJsonSafe<Record<string, unknown> | null>(SITE_CONFIG_FILE, null);
+  return parsed && typeof parsed === 'object' ? parsed : null;
 }
 
 async function writeSiteConfig(config: Record<string, unknown>): Promise<void> {
   await writeJsonAtomic(SITE_CONFIG_FILE, config);
 }
 
-function generateGroupCode(): string {
+function generateGroupCode(map: Map<string, ServerGroupOrder>): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let suffix = '';
   for (let i = 0; i < 4; i++) {
     suffix += chars[Math.floor(Math.random() * chars.length)];
   }
   const code = `KJ-${suffix}`;
-  return groupOrders.has(code) ? generateGroupCode() : code;
+  return map.has(code) ? generateGroupCode(map) : code;
 }
 
 async function removeBorderBackgroundRgba(
@@ -171,10 +187,16 @@ async function startServer() {
   await fs.mkdir(path.join(UPLOADS_DIR, 'wifi'), { recursive: true });
   await fs.mkdir(path.join(UPLOADS_DIR, 'qris'), { recursive: true });
   await fs.mkdir(path.join(UPLOADS_DIR, 'attendance'), { recursive: true });
-  groupOrders = await groupOrderStore.readAll();
 
   app.use(express.json({ limit: '16mb' }));
   app.use('/uploads', express.static(UPLOADS_DIR));
+
+  // Production-grade sliding-window rate limits on public & auth mutation endpoints
+  app.use('/api/staff-auth/login', createRateLimiter({ bucket: 'auth-login', windowMs: 60_000, maxRequests: 40 }));
+  app.post('/api/staff-auth/claim-owner', createRateLimiter({ bucket: 'owner-claim', windowMs: 60_000, maxRequests: 10 }));
+  app.post('/api/platform/leads', createRateLimiter({ bucket: 'public-leads', windowMs: 60_000, maxRequests: 30 }));
+  app.use('/api/commerce/carts', createRateLimiter({ bucket: 'commerce-carts', windowMs: 60_000, maxRequests: 180 }));
+  app.use('/api/chat', createRateLimiter({ bucket: 'live-chat', windowMs: 60_000, maxRequests: 120 }));
 
   const allowedOrigins = new Set(
     (process.env.ALLOWED_ORIGINS || '')
@@ -195,7 +217,7 @@ async function startServer() {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Access-Control-Allow-Credentials', 'true');
       res.setHeader('Vary', 'Origin');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-Order-Number, X-Sender-Uid');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-Order-Number, X-Sender-Uid, X-Koji-Tenant-Id, X-Koji-Tenant-Slug, X-Cart-Token, X-Tracking-Token, X-Guest-Session');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
       if (req.method === 'OPTIONS') {
         res.status(204).end();
@@ -216,9 +238,112 @@ async function startServer() {
     });
   });
 
-  registerLiveStreamRoute(app);
   const staffAuth = createStaffAuthModule(__dirname);
   staffAuth.registerRoutes(app);
+  const platformStore = registerPlatformRoutes(
+    app,
+    __dirname,
+    staffAuth.resolveAuthenticatedCaller,
+    staffAuth.verifyCsrfForCookieMutation,
+    staffAuth.provisionTenantUser
+  );
+  const ecosystemStore = registerEcosystemRoutes(
+    app,
+    __dirname,
+    platformStore,
+    staffAuth.resolveAuthenticatedCaller,
+    staffAuth.verifyCsrfForCookieMutation
+  );
+  registerEnterpriseDomainRoutes(
+    app,
+    __dirname,
+    platformStore,
+    staffAuth.resolveAuthenticatedCaller,
+    staffAuth.verifyCsrfForCookieMutation
+  );
+  registerBackofficeV3Routes(
+    app,
+    __dirname,
+    platformStore,
+    staffAuth.resolveAuthenticatedCaller,
+    staffAuth.verifyCsrfForCookieMutation
+  );
+  const commerceStore = registerCommerceRoutes(
+    app,
+    __dirname,
+    platformStore,
+    staffAuth.resolveAuthenticatedCaller,
+    staffAuth.verifyCsrfForCookieMutation,
+    ecosystemStore
+  );
+  registerLiveStreamRoute(app, staffAuth.resolveAuthenticatedCaller, async (tenantOrSlug) => {
+    const clean = tenantOrSlug.trim().toLowerCase();
+    const list = await platformStore.listTenants();
+    const found = list.find((t) => t.id === clean || t.slug.toLowerCase() === clean);
+    return found ? { id: found.id, status: found.status } : null;
+  });
+
+  // Authoritative public host / subdomain / slug resolver (NO substring matching, NO silent fallback)
+  app.get('/api/public/resolve-tenant', async (req, res) => {
+    try {
+      const explicitSlug = String(req.query.slug || req.headers['x-koji-tenant-slug'] || '').trim();
+      const rawHost = String(req.query.host || req.headers['x-forwarded-host'] || req.headers.host || '').trim();
+
+      // Check platform host separation first when resolving by Host header
+      if (!explicitSlug && rawHost) {
+        const cleanHost = rawHost.split(',')[0].trim().toLowerCase().replace(/:\d+$/, '');
+        if (cleanHost && cleanHost !== 'localhost' && cleanHost !== '127.0.0.1' && cleanHost !== '[::1]') {
+          const tenants = await platformStore.listTenants();
+          const customDomainMap: Record<string, string> = {};
+          for (const t of tenants) {
+            const cfg = await ecosystemStore.getStorefrontConfig(t.id);
+            const cfgDomain = String(cfg.domain || '').trim().toLowerCase().replace(/:\d+$/, '');
+            if (cfgDomain) customDomainMap[cfgDomain] = t.id;
+          }
+          const decision = resolveHostRoute({ rawHost: cleanHost, tenants, customDomainMap });
+          if (decision.kind === 'platform') {
+            res.json({ resolved: true, kind: 'platform', host: decision.host });
+            return;
+          }
+        }
+      }
+
+      const ctx = await resolvePublicTenantContext(req, platformStore, ecosystemStore);
+      const storefront = await ecosystemStore.getStorefrontConfig(ctx.tenantId);
+      res.json({
+        resolved: true,
+        kind: 'tenant',
+        tenantId: ctx.tenantId,
+        tenantSlug: ctx.tenantSlug,
+        status: ctx.tenantStatus,
+        source: ctx.resolutionSource,
+        storefront: {
+          brandName: storefront.brandName,
+          tagline: storefront.tagline,
+          primaryColor: storefront.primaryColor,
+          domain: storefront.domain,
+          kioskEnabled: storefront.kioskEnabled,
+          customerDisplayEnabled: storefront.customerDisplayEnabled,
+        },
+      });
+    } catch (err) {
+      if (err instanceof AuthorizationError) {
+        res.status(err.statusCode).json({ resolved: false, error: err.message, code: err.code });
+        return;
+      }
+      res.status(500).json({ resolved: false, error: 'Failed to resolve tenant.' });
+    }
+  });
+
+  // Bind authoritative AsyncLocalStorage TenantContext for ALL operational/legacy API routes
+  app.use(
+    createTenantIsolationMiddleware({
+      platformStore,
+      ecosystemStore,
+      resolveStaffCaller: staffAuth.resolveAuthenticatedCaller,
+      resolveMemberTenantId: (req) => resolveMemberTokenFromRequest(req)?.tenantId || null,
+    })
+  );
   const notificationStore = createNotificationStore(
     __dirname,
     staffAuth.resolveAuthenticatedCaller,
@@ -254,7 +379,8 @@ async function startServer() {
     __dirname,
     staffAuth.resolveAuthenticatedCaller,
     staffAuth.verifyCsrfForCookieMutation,
-    notificationStore
+    notificationStore,
+    (tid) => commerceStore.isLiveChatEnabled(tid)
   );
   registerKnowledgeStoreRoutes(
     app,
@@ -303,8 +429,11 @@ async function startServer() {
           })()
         : await removeBorderBackgroundRgba(rawBuffer, tolerance);
 
+      const tenantSegment = assertValidTenantId(getActiveRequestTenantId() || 'tenant-koji-space');
+      const tenantUploadDir = path.resolve(UPLOADS_DIR, tenantSegment, 'products');
+      await fs.mkdir(tenantUploadDir, { recursive: true });
       const fileName = `${slug}-${Date.now().toString(36)}.png`;
-      const targetPath = path.resolve(UPLOADS_DIR, 'products', fileName);
+      const targetPath = path.resolve(tenantUploadDir, fileName);
       if (!targetPath.startsWith(UPLOADS_DIR + path.sep)) {
         res.status(400).json({ error: 'Path upload tidak valid.' });
         return;
@@ -313,7 +442,7 @@ async function startServer() {
       await fs.writeFile(targetPath, result.pngBuffer);
       res.json({
         ok: true,
-        imageUrl: `/uploads/products/${fileName}`,
+        imageUrl: `/uploads/${tenantSegment}/products/${fileName}`,
         width: result.width,
         height: result.height,
         sizeBytes: result.pngBuffer.byteLength,
@@ -358,15 +487,18 @@ async function startServer() {
         .png({ compressionLevel: 9 })
         .toBuffer();
 
+      const tenantSegment = assertValidTenantId(getActiveRequestTenantId() || 'tenant-koji-space');
+      const tenantWifiDir = path.resolve(UPLOADS_DIR, tenantSegment, 'wifi');
+      await fs.mkdir(tenantWifiDir, { recursive: true });
       const fileName = `wifi-qr-${Date.now().toString(36)}.png`;
-      const targetPath = path.resolve(UPLOADS_DIR, 'wifi', fileName);
+      const targetPath = path.resolve(tenantWifiDir, fileName);
       if (!targetPath.startsWith(UPLOADS_DIR + path.sep)) {
         res.status(400).json({ error: 'Path upload tidak valid.' });
         return;
       }
 
       await fs.writeFile(targetPath, processed);
-      res.json({ ok: true, imageUrl: `/uploads/wifi/${fileName}` });
+      res.json({ ok: true, imageUrl: `/uploads/${tenantSegment}/wifi/${fileName}` });
     } catch {
       res.status(500).json({ error: 'Gagal menyimpan QR Wi-Fi di server.' });
     }
@@ -404,16 +536,19 @@ async function startServer() {
         .jpeg({ quality: 82, mozjpeg: true })
         .toBuffer();
 
+      const tenantSegment = assertValidTenantId(getActiveRequestTenantId() || 'tenant-koji-space');
+      const tenantAttDir = path.resolve(UPLOADS_DIR, tenantSegment, 'attendance');
+      await fs.mkdir(tenantAttDir, { recursive: true });
       const suffix = crypto.randomBytes(4).toString('hex');
       const fileName = `att-${kindRaw}-${Date.now().toString(36)}-${suffix}.jpg`;
-      const targetPath = path.resolve(UPLOADS_DIR, 'attendance', fileName);
+      const targetPath = path.resolve(tenantAttDir, fileName);
       if (!targetPath.startsWith(UPLOADS_DIR + path.sep)) {
         res.status(400).json({ error: 'Path upload tidak valid.' });
         return;
       }
 
       await fs.writeFile(targetPath, processed);
-      res.json({ ok: true, imageUrl: `/uploads/attendance/${fileName}` });
+      res.json({ ok: true, imageUrl: `/uploads/${tenantSegment}/attendance/${fileName}` });
     } catch {
       res.status(500).json({ error: 'Gagal menyimpan foto bukti di server.' });
     }
@@ -457,14 +592,17 @@ async function startServer() {
         .toBuffer();
 
       const fileName = `qris-static-${Date.now().toString(36)}.png`;
-      const targetPath = path.resolve(UPLOADS_DIR, 'qris', fileName);
+      const tenantSegment = assertValidTenantId(getActiveRequestTenantId() || 'tenant-koji-space');
+      const tenantQrisDir = path.resolve(UPLOADS_DIR, tenantSegment, 'qris');
+      await fs.mkdir(tenantQrisDir, { recursive: true });
+      const targetPath = path.resolve(tenantQrisDir, fileName);
       if (!targetPath.startsWith(UPLOADS_DIR + path.sep)) {
         res.status(400).json({ error: 'Path upload tidak valid.' });
         return;
       }
 
       await fs.writeFile(targetPath, processed);
-      res.json({ ok: true, imageUrl: `/uploads/qris/${fileName}` });
+      res.json({ ok: true, imageUrl: `/uploads/${tenantSegment}/qris/${fileName}` });
     } catch {
       res.status(500).json({ error: 'Gagal menyimpan gambar QRIS di server.' });
     }
@@ -519,7 +657,12 @@ async function startServer() {
       return;
     }
     try {
-      await fs.unlink(SITE_CONFIG_FILE).catch(() => undefined);
+      const activeTenantId = getActiveRequestTenantId();
+      if (activeTenantId) {
+        await deleteTenantAuthoritativeStore(SITE_CONFIG_FILE, activeTenantId);
+      } else {
+        await fs.unlink(SITE_CONFIG_FILE).catch(() => undefined);
+      }
       broadcastLiveEvent('site-config:updated', { reason: 'admin_reset', by: caller.email });
       res.json({ ok: true });
     } catch {
@@ -527,13 +670,19 @@ async function startServer() {
     }
   });
 
-  // Group Order collaboration endpoints (persistent JSON store + SSE live broadcast)
+  // Group Order collaboration endpoints (tenant-isolated store + SSE live broadcast)
   app.post('/api/group-orders', async (req, res) => {
-    const groupName = String(req.body?.groupName || '').trim().slice(0, 60) || 'Kerja Kelompok Koji';
-    const hostName = String(req.body?.hostName || '').trim().slice(0, 40) || 'Teman Koji';
-    const fulfillmentLabel = String(req.body?.fulfillmentLabel || '').trim().slice(0, 80) || 'Dine In · Griya Shanta';
+    const activeTenantId = getActiveRequestTenantId();
+    if (!activeTenantId) {
+      res.status(400).json({ error: 'Verified tenant context is required for group orders.' });
+      return;
+    }
+    const groupOrders = await getTenantGroupOrders(activeTenantId);
+    const groupName = String(req.body?.groupName || '').trim().slice(0, 60) || 'Group Order';
+    const hostName = String(req.body?.hostName || '').trim().slice(0, 40) || 'Host';
+    const fulfillmentLabel = String(req.body?.fulfillmentLabel || '').trim().slice(0, 80) || 'Dine In';
 
-    const code = generateGroupCode();
+    const code = generateGroupCode(groupOrders);
     const session: ServerGroupOrder = {
       code,
       groupName,
@@ -544,12 +693,18 @@ async function startServer() {
       items: [],
     };
     groupOrders.set(code, session);
-    await groupOrderStore.saveAll(groupOrders);
-    broadcastLiveEvent('group-orders:updated', { code, action: 'created' });
+    await groupOrderStore.saveAllForTenant(groupOrders, activeTenantId);
+    broadcastLiveEvent('group-orders:updated', { code, action: 'created' }, { tenantId: activeTenantId });
     res.status(201).json({ session });
   });
 
-  app.get('/api/group-orders/:code', (req, res) => {
+  app.get('/api/group-orders/:code', async (req, res) => {
+    const activeTenantId = getActiveRequestTenantId();
+    if (!activeTenantId) {
+      res.status(400).json({ error: 'Verified tenant context is required.' });
+      return;
+    }
+    const groupOrders = await getTenantGroupOrders(activeTenantId);
     const code = String(req.params.code || '').trim().toUpperCase();
     const session = groupOrders.get(code);
     if (!session) {
@@ -560,6 +715,12 @@ async function startServer() {
   });
 
   app.post('/api/group-orders/:code/items', async (req, res) => {
+    const activeTenantId = getActiveRequestTenantId();
+    if (!activeTenantId) {
+      res.status(400).json({ error: 'Verified tenant context is required.' });
+      return;
+    }
+    const groupOrders = await getTenantGroupOrders(activeTenantId);
     const code = String(req.params.code || '').trim().toUpperCase();
     const session = groupOrders.get(code);
     if (!session) {
@@ -610,12 +771,18 @@ async function startServer() {
       });
     }
 
-    await groupOrderStore.saveAll(groupOrders);
-    broadcastLiveEvent('group-orders:updated', { code, action: 'item_added' });
+    await groupOrderStore.saveAllForTenant(groupOrders, activeTenantId);
+    broadcastLiveEvent('group-orders:updated', { code, action: 'item_added' }, { tenantId: activeTenantId });
     res.json({ session });
   });
 
   app.patch('/api/group-orders/:code/items/:itemId', async (req, res) => {
+    const activeTenantId = getActiveRequestTenantId();
+    if (!activeTenantId) {
+      res.status(400).json({ error: 'Verified tenant context is required.' });
+      return;
+    }
+    const groupOrders = await getTenantGroupOrders(activeTenantId);
     const code = String(req.params.code || '').trim().toUpperCase();
     const itemId = String(req.params.itemId || '');
     const session = groupOrders.get(code);
@@ -627,12 +794,18 @@ async function startServer() {
     session.items = session.items
       .map((item) => (item.id === itemId ? { ...item, quantity: item.quantity + delta } : item))
       .filter((item) => item.quantity > 0);
-    await groupOrderStore.saveAll(groupOrders);
-    broadcastLiveEvent('group-orders:updated', { code, action: 'item_updated' });
+    await groupOrderStore.saveAllForTenant(groupOrders, activeTenantId);
+    broadcastLiveEvent('group-orders:updated', { code, action: 'item_updated' }, { tenantId: activeTenantId });
     res.json({ session });
   });
 
   app.delete('/api/group-orders/:code/items/:itemId', async (req, res) => {
+    const activeTenantId = getActiveRequestTenantId();
+    if (!activeTenantId) {
+      res.status(400).json({ error: 'Verified tenant context is required.' });
+      return;
+    }
+    const groupOrders = await getTenantGroupOrders(activeTenantId);
     const code = String(req.params.code || '').trim().toUpperCase();
     const itemId = String(req.params.itemId || '');
     const session = groupOrders.get(code);
@@ -641,12 +814,18 @@ async function startServer() {
       return;
     }
     session.items = session.items.filter((item) => item.id !== itemId);
-    await groupOrderStore.saveAll(groupOrders);
-    broadcastLiveEvent('group-orders:updated', { code, action: 'item_deleted' });
+    await groupOrderStore.saveAllForTenant(groupOrders, activeTenantId);
+    broadcastLiveEvent('group-orders:updated', { code, action: 'item_deleted' }, { tenantId: activeTenantId });
     res.json({ session });
   });
 
   app.post('/api/group-orders/:code/checkout', async (req, res) => {
+    const activeTenantId = getActiveRequestTenantId();
+    if (!activeTenantId) {
+      res.status(400).json({ error: 'Verified tenant context is required.' });
+      return;
+    }
+    const groupOrders = await getTenantGroupOrders(activeTenantId);
     const code = String(req.params.code || '').trim().toUpperCase();
     const session = groupOrders.get(code);
     if (!session) {
@@ -667,8 +846,8 @@ async function startServer() {
     }
     session.status = 'CheckedOut';
     session.orderId = requestedOrderId;
-    await groupOrderStore.saveAll(groupOrders);
-    broadcastLiveEvent('group-orders:updated', { code, action: 'checked_out' });
+    await groupOrderStore.saveAllForTenant(groupOrders, activeTenantId);
+    broadcastLiveEvent('group-orders:updated', { code, action: 'checked_out' }, { tenantId: activeTenantId });
     res.json({ session });
   });
 
