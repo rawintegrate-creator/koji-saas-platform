@@ -32,6 +32,7 @@ import { createStaffAuthModule } from './server/staffAuth';
 import { registerPlatformRoutes } from './server/platform/platformRoutes';
 import { registerEcosystemRoutes } from './server/platform/ecosystemRoutes';
 import { registerEnterpriseDomainRoutes } from './server/platform/enterpriseDomainsRoutes';
+import { registerCommerceRoutes } from './server/commerce/commerceRoutes';
 import { createTenantIsolationMiddleware, getActiveRequestTenantId } from './server/platform/tenantAsyncContext';
 import { resolvePublicTenantContext } from './server/platform/tenantResolver';
 import { AuthorizationError } from './server/platform/tenantContext';
@@ -245,6 +246,13 @@ async function startServer() {
     staffAuth.verifyCsrfForCookieMutation
   );
   registerEnterpriseDomainRoutes(
+    app,
+    __dirname,
+    platformStore,
+    staffAuth.resolveAuthenticatedCaller,
+    staffAuth.verifyCsrfForCookieMutation
+  );
+  registerCommerceRoutes(
     app,
     __dirname,
     platformStore,

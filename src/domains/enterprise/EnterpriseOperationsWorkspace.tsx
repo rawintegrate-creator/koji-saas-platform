@@ -35,6 +35,7 @@ import {
 } from '../../components/ui/KojiPrimitives';
 import { SpotlightCard } from '../../components/ui/adopted/SpotlightCard';
 import { AnimatedList } from '../../components/ui/adopted/AnimatedList';
+import { StorefrontBuilderPanel } from '../storefront/StorefrontBuilderPanel';
 import {
   calculateRoyaltyStatement,
   createDispatch,
@@ -247,6 +248,7 @@ export function EnterpriseOperationsWorkspace({ tenantId }: { tenantId: string }
           <KojiTabsTrigger value="dispatch">Delivery &amp; Dispatch</KojiTabsTrigger>
           <KojiTabsTrigger value="screens">Digital Screens</KojiTabsTrigger>
           <KojiTabsTrigger value="storefront">Storefront &amp; Display</KojiTabsTrigger>
+          <KojiTabsTrigger value="builder">Storefront Builder</KojiTabsTrigger>
           <KojiTabsTrigger value="hq-bi">HQ Multi-Outlet BI</KojiTabsTrigger>
           <KojiTabsTrigger value="franchise">Franchise Royalty</KojiTabsTrigger>
           <KojiTabsTrigger value="investor">Investor Portal</KojiTabsTrigger>
@@ -380,6 +382,11 @@ export function EnterpriseOperationsWorkspace({ tenantId }: { tenantId: string }
               Broadcast Sample Cart to /display
             </button>
           </div>
+        </KojiTabsContent>
+
+        {/* 2D MULTI-SECTION STOREFRONT BUILDER & PUBLIC COMMERCE */}
+        <KojiTabsContent value="builder" className="space-y-4">
+          <StorefrontBuilderPanel tenantId={tenantId} />
         </KojiTabsContent>
 
         {/* HQ MULTI-OUTLET COMPARATIVE BI (REAL AGGREGATED DATA ONLY) */}

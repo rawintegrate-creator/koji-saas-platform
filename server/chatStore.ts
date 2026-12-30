@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { Express, Request, Response } from 'express';
 import { broadcastLiveEvent } from './liveHub';
 import { readJsonSafe, writeJsonAtomic, type ServerOrderRecord } from './opsStore';
+import { getActiveRequestTenantId } from './platform/tenantAsyncContext';
 import type { NotificationStoreHandle } from './notificationsStore';
 import type { ResolvedStaffCaller } from './staffAuth';
 
@@ -16,6 +17,8 @@ export interface ServerChatMessage {
   senderName: string;
   senderRole: 'customer' | 'staff';
   text: string;
+  attachmentUrl?: string;
+  attachmentType?: 'image' | 'file';
   status: 'sent' | 'delivered' | 'read';
   readBy: string[];
   createdAt: number;
@@ -106,6 +109,45 @@ export function registerChatStoreRoutes(
     res.json({ byOrder, totalUnread });
   });
 
+  // Staff-only Agent Inbox (lists all tenant chat threads sorted by latest activity)
+  app.get('/api/chat/inbox', async (req: Request, res: Response) => {
+    const caller = await resolveStaffCaller(req);
+    if (!caller) {
+      res.status(401).json({ error: 'Staff login required to access chat inbox.' });
+      return;
+    }
+    const [store, orders] = await Promise.all([
+      readChatStore(),
+      readJsonSafe<ServerOrderRecord[]>(ORDERS_FILE, []),
+    ]);
+    const orderMap = new Map((Array.isArray(orders) ? orders : []).map((o) => [o.id, o]));
+    const threads = Object.entries(store)
+      .filter(([, msgs]) => Array.isArray(msgs) && msgs.length > 0)
+      .map(([orderId, msgs]) => {
+        const last = msgs[msgs.length - 1];
+        const ord = orderMap.get(orderId);
+        const unreadCount = msgs.filter((m) => m.senderRole === 'customer' && m.status !== 'read').length;
+        return {
+          orderId,
+          orderNumber: ord?.orderNumber || orderId,
+          customerName: ord?.customerName || last.senderName,
+          orderStatus: ord?.status || 'open',
+          lastMessage: last.text,
+          lastSenderRole: last.senderRole,
+          lastTimestamp: last.createdAt,
+          unreadCount,
+          messageCount: msgs.length,
+        };
+      })
+      .sort((a, b) => b.lastTimestamp - a.lastTimestamp);
+
+    res.json({
+      tenantId: getActiveRequestTenantId() || null,
+      threads,
+      totalUnread: threads.reduce((s, t) => s + t.unreadCount, 0),
+    });
+  });
+
   // Read messages for an order
   app.get('/api/chat/:orderId/messages', async (req: Request, res: Response) => {
     const orderId = sanitizeOrderId(req.params.orderId);
@@ -187,6 +229,12 @@ export function registerChatStoreRoutes(
       return;
     }
 
+    const rawAttachment = typeof req.body?.attachmentUrl === 'string' ? req.body.attachmentUrl.trim() : '';
+    const safeAttachmentUrl =
+      rawAttachment && (/^https?:\/\//i.test(rawAttachment) || rawAttachment.startsWith('/uploads/'))
+        ? rawAttachment.slice(0, 400)
+        : undefined;
+
     const now = Date.now();
     const message: ServerChatMessage = {
       id: `msg-${now.toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
@@ -198,6 +246,10 @@ export function registerChatStoreRoutes(
       senderName,
       senderRole: requestedRole,
       text: cleanText,
+      attachmentUrl: safeAttachmentUrl,
+      attachmentType: safeAttachmentUrl
+        ? (req.body?.attachmentType === 'image' ? 'image' : 'file')
+        : undefined,
       status: 'delivered',
       readBy: [senderUid || requestedRole],
       createdAt: now,
@@ -207,11 +259,15 @@ export function registerChatStoreRoutes(
     store[orderId] = list.slice(-MAX_MESSAGES_PER_ORDER);
     await writeChatStore(store);
 
-    broadcastLiveEvent('chat:message', {
-      orderId,
-      orderNumber: order?.orderNumber || orderId,
-      message,
-    });
+    broadcastLiveEvent(
+      'chat:message',
+      {
+        orderId,
+        orderNumber: order?.orderNumber || orderId,
+        message,
+      },
+      { tenantId: getActiveRequestTenantId() }
+    );
 
     // Fire customizable notification to the opposite party
     void notificationStore.emitEvent(
@@ -272,7 +328,7 @@ export function registerChatStoreRoutes(
     if (changed > 0) {
       store[orderId] = updated;
       await writeChatStore(store);
-      broadcastLiveEvent('chat:read', { orderId, readerRole, changed });
+      broadcastLiveEvent('chat:read', { orderId, readerRole, changed }, { tenantId: getActiveRequestTenantId() });
     }
 
     res.json({ ok: true, changed });

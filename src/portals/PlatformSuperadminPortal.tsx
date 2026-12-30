@@ -624,6 +624,63 @@ export default function PlatformSuperadminPortal() {
                       </div>
                     </div>
 
+                    <div className="pt-4 border-t border-[#EDF0F4] space-y-2.5">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#64676D]">Public Store Discovery Controls</p>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              const r = await fetch(`/api/platform/discovery/${selectedTenant.id}`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                                body: JSON.stringify({ isListedInDiscovery: true }),
+                              });
+                              if (!r.ok) throw new Error('Failed updating discovery listing');
+                              setFeedback({ tone: 'success', msg: `${selectedTenant.name} listed in Public Store Discovery.` });
+                            } catch (e) { setFeedback({ tone: 'error', msg: (e as Error).message }); }
+                          }}
+                          className="px-3 h-8 rounded-lg border border-[#DFE3DB] text-xs font-semibold hover:bg-[#F7F6F2] cursor-pointer"
+                        >
+                          List in Discovery
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              const r = await fetch(`/api/platform/discovery/${selectedTenant.id}`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                                body: JSON.stringify({ isListedInDiscovery: true, isFeatured: true }),
+                              });
+                              if (!r.ok) throw new Error('Failed featuring store');
+                              setFeedback({ tone: 'success', msg: `${selectedTenant.name} marked Featured on /discover.` });
+                            } catch (e) { setFeedback({ tone: 'error', msg: (e as Error).message }); }
+                          }}
+                          className="px-3 h-8 rounded-lg bg-[#FFF1E8] text-[#CE480F] text-xs font-semibold cursor-pointer"
+                        >
+                          Feature Store
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              const r = await fetch(`/api/platform/discovery/${selectedTenant.id}`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                                body: JSON.stringify({ isListedInDiscovery: false, isFeatured: false }),
+                              });
+                              if (!r.ok) throw new Error('Failed hiding store');
+                              setFeedback({ tone: 'success', msg: `${selectedTenant.name} hidden from /discover.` });
+                            } catch (e) { setFeedback({ tone: 'error', msg: (e as Error).message }); }
+                          }}
+                          className="px-3 h-8 rounded-lg border border-[#DFE3DB] text-[#64676D] text-xs font-semibold cursor-pointer"
+                        >
+                          Hide from Discovery
+                        </button>
+                      </div>
+                    </div>
+
                     <div className="pt-4 border-t border-[#EDF0F4] flex items-center justify-between text-xs">
                       <span className="text-[#52585D]">Active entitlements provisioned: <strong>{entitlements.filter((e) => e.isEnabled).length}</strong></span>
                       <button type="button" onClick={() => setSection('entitlements')} className="font-semibold text-[#E85B19] hover:underline cursor-pointer">

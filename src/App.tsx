@@ -18,6 +18,8 @@ const StaffPortalShell = lazy(() => import('./portals/StaffPortalShell'));
 const OperationsHubPortal = lazy(() => import('./portals/OperationsHubPortal'));
 const KioskDisplayPortal = lazy(() => import('./portals/KioskDisplayPortal'));
 const LegacyTenantAppShell = lazy(() => import('./portals/LegacyTenantAppShell'));
+const PublicDiscoveryPage = lazy(() => import('./components/commerce/PublicDiscoveryPage'));
+const TenantStorefrontApp = lazy(() => import('./components/commerce/TenantStorefrontApp'));
 
 function isExplicitTenantStorefrontPath(pathname: string): boolean {
   if (typeof window === 'undefined') return false;
@@ -28,6 +30,8 @@ function isExplicitTenantStorefrontPath(pathname: string): boolean {
 
 type PortalRoute =
   | 'marketing'
+  | 'discover'
+  | 'storefront_2d'
   | 'auth'
   | 'platform'
   | 'app'
@@ -41,6 +45,8 @@ type PortalRoute =
 
 function resolvePortalRoute(pathname: string): PortalRoute {
   const p = pathname.toLowerCase();
+  if (p === '/discover' || p.startsWith('/discover/') || p === '/stores' || p.startsWith('/stores/')) return 'discover';
+  if (p.startsWith('/s/')) return 'storefront_2d';
   if (p === '/auth' || p.startsWith('/auth/')) return 'auth';
   if (p === '/platform' || p.startsWith('/platform/')) return 'platform';
   if (p === '/rnd' || p.startsWith('/rnd/')) return 'rnd';
@@ -108,6 +114,8 @@ export default function App() {
   }, []);
 
   const portal = resolvePortalRoute(pathname);
+  const slugMatch = pathname.match(/^\/s\/([a-zA-Z0-9-]+)/);
+  const storefrontSlug = slugMatch?.[1]?.toLowerCase() || '';
 
   return (
     <KojiMotionRoot>
@@ -115,6 +123,14 @@ export default function App() {
         <ErrorBoundary>
           {portal === 'marketing' ? (
             <KojiOfficialMarketingSite onEnterBackOffice={() => navigatePortal('/auth')} />
+          ) : portal === 'discover' ? (
+            <Suspense fallback={<PortalLoadingFallback label="Store Discovery" />}>
+              <PublicDiscoveryPage onNavigate={navigatePortal} />
+            </Suspense>
+          ) : portal === 'storefront_2d' && storefrontSlug ? (
+            <Suspense fallback={<PortalLoadingFallback label="Tenant Storefront" />}>
+              <TenantStorefrontApp slug={storefrontSlug} onNavigate={navigatePortal} />
+            </Suspense>
           ) : portal === 'kiosk' ? (
             <Suspense fallback={<PortalLoadingFallback label="Self-Ordering Kiosk" />}>
               <KioskDisplayPortal mode="kiosk" />

@@ -175,7 +175,7 @@ test.describe('KOJI SaaS Platform — Complete 6-Experience Browser E2E & Visual
     await page.waitForTimeout(250);
     await page.screenshot({ path: path.join(EVIDENCE_DIR, '05-product2-enterprise-screens-desktop-1440.png') });
 
-    await page.getByRole('tab', { name: /Storefront/i }).click();
+    await page.getByRole('tab', { name: /Storefront & Display/i }).click();
     await page.waitForTimeout(250);
     const pushBtn = page.getByRole('button', { name: /Push.*Display/i }).first();
     if (await pushBtn.isVisible().catch(() => false)) {
