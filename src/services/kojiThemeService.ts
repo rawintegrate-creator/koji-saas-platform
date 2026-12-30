@@ -219,7 +219,13 @@ export const KojiThemeService = {
       }
     }
 
-    document.title = `${storeInfo.name} — ${storeInfo.tagline}`;
+    const isPlatformHost =
+      typeof window !== 'undefined' &&
+      window.location.hostname.toLowerCase() === 'usekoji.rawdigital.tech';
+    document.title =
+      isPlatformHost && storeInfo.name === 'KOJI SPACE'
+        ? 'KOJI — F&B & Hospitality Operating System | RAW DIGITAL TECH'
+        : `${storeInfo.name} — ${storeInfo.tagline}`;
     const themeMeta = document.querySelector('meta[name="theme-color"]');
     if (themeMeta) {
       themeMeta.setAttribute('content', theme.primaryDarkHex);

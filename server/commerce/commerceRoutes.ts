@@ -290,9 +290,9 @@ export function registerCommerceRoutes(
         return;
       }
       let activeStorefront = state.published;
-      if (!activeStorefront) {
-        if (!state.draft) {
-          activeStorefront = defaultStorefrontSnapshot(tenant.id, tenant.name, 'published');
+      if (!activeStorefront || activeStorefront.branding?.brandName === 'published') {
+        if (!state.draft || activeStorefront?.branding?.brandName === 'published') {
+          activeStorefront = defaultStorefrontSnapshot(tenant.id, tenant.slug, tenant.name, 'published');
           state.published = activeStorefront;
           await store.saveTenantState(tenant.id, state);
         } else {
