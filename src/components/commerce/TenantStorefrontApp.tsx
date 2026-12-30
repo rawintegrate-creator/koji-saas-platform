@@ -149,6 +149,7 @@ export default function TenantStorefrontApp({
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [deliveryPin, setDeliveryPin] = useState<{ lat: number; lng: number } | null>(null);
   const [paymentProvider, setPaymentProvider] = useState<PaymentProvider>('qris');
   const [checkoutBusy, setCheckoutBusy] = useState(false);
 
@@ -932,6 +933,8 @@ export default function TenantStorefrontApp({
                     storeAddress={sf.branding.address}
                     address={deliveryAddress}
                     onChangeAddress={setDeliveryAddress}
+                    pin={deliveryPin}
+                    onChangePin={setDeliveryPin}
                     zones={data.deliveryZones}
                     selectedZoneId={cart.deliveryZoneId || data.deliveryZones[0]?.id || null}
                     onSelectZone={(zId) => void handleUpdateFulfillment('delivery', zId)}
@@ -1551,6 +1554,8 @@ export default function TenantStorefrontApp({
                   storeAddress={sf.branding.address}
                   address={deliveryAddress}
                   onChangeAddress={setDeliveryAddress}
+                  pin={deliveryPin}
+                  onChangePin={setDeliveryPin}
                   zones={data.deliveryZones}
                   selectedZoneId={cart?.deliveryZoneId || data.deliveryZones[0]?.id || null}
                   onSelectZone={(zId) => void handleUpdateFulfillment('delivery', zId)}

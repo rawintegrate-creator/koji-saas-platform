@@ -24,6 +24,8 @@ interface InteractiveDeliveryMapProps {
   storeLng?: number;
   address: string;
   onChangeAddress: (address: string) => void;
+  pin?: { lat: number; lng: number } | null;
+  onChangePin?: (pin: { lat: number; lng: number }) => void;
   zones: DeliveryZoneOption[];
   selectedZoneId: string | null;
   onSelectZone: (zoneId: string) => void;
@@ -59,6 +61,8 @@ export function InteractiveDeliveryMap({
   storeLng,
   address,
   onChangeAddress,
+  pin: controlledPin,
+  onChangePin,
   zones,
   selectedZoneId,
   onSelectZone,
@@ -73,10 +77,15 @@ export function InteractiveDeliveryMap({
     [storeLat, storeLng]
   );
 
-  const [pin, setPin] = useState<{ lat: number; lng: number }>({
+  const [internalPin, setInternalPin] = useState<{ lat: number; lng: number }>({
     lat: origin.lat + 0.008,
     lng: origin.lng + 0.006,
   });
+  const pin = controlledPin || internalPin;
+  const setPin = (next: { lat: number; lng: number }) => {
+    setInternalPin(next);
+    if (onChangePin) onChangePin(next);
+  };
   const [searchQuery, setSearchQuery] = useState(address || '');
   const [searching, setSearching] = useState(false);
   const [locating, setLocating] = useState(false);

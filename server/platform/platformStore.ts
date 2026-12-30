@@ -112,28 +112,12 @@ const DEFAULT_FORM_SCHEMA: FormFieldSchema[] = [
   { id: 'fld-handover', label: 'Shift Handover Notes', fieldType: 'textarea', required: false },
 ];
 
+const ENTERPRISE_TENANT_FEATURE_KEYS = KOJI_FEATURE_CATALOG.filter(
+  (f) => f.key !== 'platform.superadmin'
+).map((f) => f.key);
+
 const DEFAULT_STATE = (): PlatformState => {
   const now = Date.now();
-  const baseFeatures = [
-    'pos.cashier',
-    'ordering.self_service',
-    'orders.management',
-    'customer.experience',
-    'storefront.ecommerce',
-    'kitchen.production',
-    'menu.management',
-    'inventory.management',
-    'procurement.purchasing',
-    'recipe.costing',
-    'hr.employee',
-    'workforce.attendance',
-    'workforce.scheduling',
-    'payroll.compensation',
-    'finance.accounting',
-    'crm.loyalty',
-    'portal.owner',
-    'rnd.product_development',
-  ];
 
   return {
     tenants: [
@@ -148,7 +132,7 @@ const DEFAULT_STATE = (): PlatformState => {
         createdAt: new Date().toISOString(),
       },
     ],
-    entitlements: baseFeatures.map((key) => ({
+    entitlements: ENTERPRISE_TENANT_FEATURE_KEYS.map((key) => ({
       tenantId: 'tenant-koji-space',
       featureKey: key,
       source: 'plan',
@@ -243,6 +227,30 @@ export class PlatformStore {
     }
     for (const t of this.state.tenants) {
       await this.syncTenantToPg(t);
+    }
+    // Ensure flagship Enterprise tenant (`tenant-koji-space`) always has all 34 tenant modules provisioned
+    const existingKojiKeys = new Set(
+      this.state.entitlements
+        .filter((e) => e.tenantId === 'tenant-koji-space')
+        .map((e) => e.featureKey)
+    );
+    let addedEnterpriseEnt = false;
+    const nowMs = Date.now();
+    for (const key of ENTERPRISE_TENANT_FEATURE_KEYS) {
+      if (!existingKojiKeys.has(key)) {
+        this.state.entitlements.push({
+          tenantId: 'tenant-koji-space',
+          featureKey: key,
+          source: 'plan',
+          isEnabled: true,
+          effectiveFrom: nowMs - 1000,
+          effectiveUntil: null,
+        });
+        addedEnterpriseEnt = true;
+      }
+    }
+    if (addedEnterpriseEnt) {
+      await this.save(this.state);
     }
     return this.state;
   }
