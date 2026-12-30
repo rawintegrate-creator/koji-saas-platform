@@ -44,7 +44,7 @@ export function ShiftReportPanel({ resolveBearer, refreshKey = 0 }: ShiftReportP
   const handleExportCsv = () => {
     if (!summary) return;
     const rows: string[][] = [
-      ['Laporan Shift KOJI SPACE', `Periode ${summary.rangeDays} Hari`],
+      ['Laporan Shift KOJI', `Periode ${summary.rangeDays} Hari`],
       ['Dibuat Oleh', summary.generatedBy],
       ['Waktu Cetak', new Date(summary.generatedAt).toLocaleString('id-ID')],
       [],
@@ -90,7 +90,7 @@ export function ShiftReportPanel({ resolveBearer, refreshKey = 0 }: ShiftReportP
             Laporan Tutup Shift &amp; Ringkasan Server (Z-Report)
           </h2>
           <p className="text-[11px] text-neutral-500 m-0 mt-0.5">
-            Dihitung langsung dari catatan transaksi server KOJI SPACE (tersinkron real-time).
+            Dihitung langsung dari catatan transaksi server (tersinkron real-time).
           </p>
         </div>
 

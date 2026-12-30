@@ -297,11 +297,15 @@ export function BackOfficeView() {
   const [opsUser, setOpsUser] = useState<User | null>(auth.currentUser);
   const [isOpsAdmin, setIsOpsAdmin] = useState(false);
   const [opsStaffRole, setOpsStaffRole] = useState<StaffRole | null>(null);
-  const [opsProducts, setOpsProducts] = useState<KojiProduct[]>(INITIAL_KOJI_PRODUCTS);
+  const isCleanSaaSMode =
+    typeof window !== 'undefined' &&
+    (window.location.hostname.toLowerCase() === 'usekoji.rawdigital.tech' || import.meta.env.PROD);
+
+  const [opsProducts, setOpsProducts] = useState<KojiProduct[]>(isCleanSaaSMode ? [] : INITIAL_KOJI_PRODUCTS);
   const [hasFirestoreProducts, setHasFirestoreProducts] = useState(false);
-  const [qrTables, setQrTables] = useState<QrTable[]>(DEFAULT_QR_TABLES);
+  const [qrTables, setQrTables] = useState<QrTable[]>(isCleanSaaSMode ? [] : DEFAULT_QR_TABLES);
   const [hasFirestoreQrTables, setHasFirestoreQrTables] = useState(false);
-  const [qrEntries, setQrEntries] = useState<QrEntry[]>(DEFAULT_QR_ENTRIES);
+  const [qrEntries, setQrEntries] = useState<QrEntry[]>(isCleanSaaSMode ? [] : DEFAULT_QR_ENTRIES);
   const [firestoreStoreConfig, setFirestoreStoreConfig] = useState<StoreConfig | null>(null);
 
   useEffect(() => {
@@ -569,12 +573,12 @@ export function BackOfficeView() {
           );
         } else {
           setHasFirestoreProducts(false);
-          setOpsProducts(INITIAL_KOJI_PRODUCTS);
+          setOpsProducts(isCleanSaaSMode ? [] : INITIAL_KOJI_PRODUCTS);
         }
       },
       () => {
         setHasFirestoreProducts(false);
-        setOpsProducts(INITIAL_KOJI_PRODUCTS);
+        setOpsProducts(isCleanSaaSMode ? [] : INITIAL_KOJI_PRODUCTS);
       }
     );
 
@@ -591,12 +595,12 @@ export function BackOfficeView() {
           );
         } else {
           setHasFirestoreQrTables(false);
-          setQrTables(DEFAULT_QR_TABLES);
+          setQrTables(isCleanSaaSMode ? [] : DEFAULT_QR_TABLES);
         }
       },
       () => {
         setHasFirestoreQrTables(false);
-        setQrTables(DEFAULT_QR_TABLES);
+        setQrTables(isCleanSaaSMode ? [] : DEFAULT_QR_TABLES);
       }
     );
 
@@ -611,11 +615,11 @@ export function BackOfficeView() {
             }))
           );
         } else {
-          setQrEntries(DEFAULT_QR_ENTRIES);
+          setQrEntries(isCleanSaaSMode ? [] : DEFAULT_QR_ENTRIES);
         }
       },
       () => {
-        setQrEntries(DEFAULT_QR_ENTRIES);
+        setQrEntries(isCleanSaaSMode ? [] : DEFAULT_QR_ENTRIES);
       }
     );
 
@@ -643,7 +647,22 @@ export function BackOfficeView() {
   }, []);
 
   const mergedOpsStoreConfig: StoreConfig = useMemo(() => {
-    const base = firestoreStoreConfig || DEFAULT_STORE_CONFIG;
+    const cleanBase: StoreConfig = {
+      ...DEFAULT_STORE_CONFIG,
+      storeName: 'KOJI Workspace',
+      tagline: 'F&B & Hospitality Operations',
+      address: '',
+      phone: '',
+      email: '',
+      paymentGatewayName: 'QRIS',
+      wifiSsid: '',
+      wifiNote: '',
+      instagramHandle: '',
+      instagramUrl: '',
+      googleReviewUrl: '',
+      promoBanner: '',
+    };
+    const base = firestoreStoreConfig || (isCleanSaaSMode ? cleanBase : DEFAULT_STORE_CONFIG);
     return {
       ...base,
       storeName: firestoreStoreConfig?.storeName || siteConfig.storeInfo.name || base.storeName,
@@ -927,7 +946,7 @@ export function BackOfficeView() {
         setAuthError={setAuthError}
         authPendingNotice={authPendingNotice}
         setAuthPendingNotice={setAuthPendingNotice}
-        onBackToStorefront={() => navigate('home')}
+        onBackToStorefront={() => window.location.assign('/auth')}
         onGoogleSignIn={() => void handlePortalSignIn()}
         onEmailLogin={handleEmailLogin}
         onRegisterRequest={handleRegisterRequest}
@@ -2697,7 +2716,7 @@ export function BackOfficeView() {
           onChangeWorkspace={isOwnerOnly ? setWorkspace : undefined}
           canAccessCms={isOwnerOnly}
           cmsContent={isOwnerOnly ? cmsContentNode : undefined}
-          onBackToStorefront={() => navigate('home')}
+          onBackToStorefront={() => window.location.assign('/auth')}
         />
       </ErrorBoundary>
     </div>

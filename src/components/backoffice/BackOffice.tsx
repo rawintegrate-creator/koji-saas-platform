@@ -491,7 +491,7 @@ export function BackOffice({
     : (hasFirebaseStaffSession ? staffRole : portalStaff?.role) || 'barista';
   const activeStaffUid = user?.uid || portalStaff?.id || 'staff-session';
   const activeStaffEmail = resolvedEmail || BOOTSTRAP_ADMIN_EMAIL;
-  const activeStaffName = user?.displayName || portalStaff?.name || 'Tim Koji Space';
+  const activeStaffName = user?.displayName || portalStaff?.name || 'Tim Operasional';
   const isOwner = effectiveRole === 'owner';
   const isManagerOrOwner = effectiveRole === 'owner' || effectiveRole === 'manager';
 
@@ -2008,7 +2008,7 @@ export function BackOffice({
   );
 
   const scopedQrTables = useMemo(() => {
-    const list = qrTables && qrTables.length ? qrTables : DEFAULT_QR_TABLES;
+    const list = qrTables && qrTables.length ? qrTables : [];
     // Legacy rows written before `branchId` existed stay visible everywhere;
     // branch-tagged rows are strict. See `scopeQrTables`.
     return scopeQrTables(list, activeBranchId);
@@ -3255,7 +3255,7 @@ export function BackOffice({
         id,
         userId: user?.uid || '',
         visitorId: 'staff',
-        customerName: user?.displayName || 'Tim Koji Space',
+        customerName: user?.displayName || 'Tim Operasional',
         branchId: activeBranchId || DEFAULT_BRANCHES[0].id,
         tableCode: table.tableCode.slice(0, 20),
         orderId: '',
@@ -3536,7 +3536,7 @@ export function BackOffice({
         );
       }
       setReadinessMode(null);
-      showToast(next ? 'Koji Space sekarang BUKA.' : 'Koji Space ditandai TUTUP.');
+      showToast(next ? 'Outlet sekarang BUKA.' : 'Outlet ditandai TUTUP.');
     } catch (err) {
       console.error('storeConfig toggle failed', err);
       showToast(`Gagal mengubah status toko: ${describeFirestoreFailure(err).message}`);
@@ -3988,7 +3988,7 @@ export function BackOffice({
               <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-900 text-sm space-y-1">
                 <div className="font-bold">Akses Terbatas (RBAC)</div>
                 <p className="text-xs m-0 leading-relaxed">
-                  Akun <span className="font-mono font-semibold">{user.email}</span> (UID: <span className="font-mono">{user.uid}</span>) belum aktif di daftar Owner atau Tim Lapangan Koji Space.
+                  Akun <span className="font-mono font-semibold">{user.email}</span> (UID: <span className="font-mono">{user.uid}</span>) belum aktif di daftar Owner atau Tim Operasional.
                 </p>
               </div>
               <div className="flex gap-2">
@@ -7479,7 +7479,7 @@ export function BackOffice({
               shifts={erpState?.shiftSchedules || []}
               staffOptions={staffDirectory.map((a) => ({ id: a.id, name: a.name, role: a.role }))}
               isManagerOrOwner={isManagerOrOwner}
-              storeName={storeConfig.storeName || 'Koji Space'}
+              storeName={storeConfig.storeName || 'KOJI Workspace'}
               resolveBearer={resolvePortalBearer}
               onRefresh={() => {
                 void refreshErpState();
@@ -7504,7 +7504,7 @@ export function BackOffice({
               templates={erpState?.spTemplates || []}
               profiles={erpState?.employeeProfiles || []}
               staffOptions={staffDirectory.map((a) => ({ id: a.id, name: a.name, role: a.role }))}
-              storeName={storeConfig.storeName || 'Koji Space'}
+              storeName={storeConfig.storeName || 'KOJI Workspace'}
               storeAddress={storeConfig.address || ''}
               whatsappConfigured={Boolean(erpState?.automationConfig?.whatsappApiUrl && erpState?.automationConfig?.hasWhatsappApiKey)}
               isManagerOrOwner={isManagerOrOwner}
@@ -7535,7 +7535,7 @@ export function BackOffice({
                 attendanceRecords={attendanceRecords}
                 jobdeskSubmissions={jobdeskSubmissions}
                 shifts={erpState?.shiftSchedules || []}
-                storeName={storeConfig.storeName || 'Koji Space'}
+                storeName={storeConfig.storeName || 'KOJI Workspace'}
                 isManagerOrOwner={isManagerOrOwner}
                 canManageFinance={canFinance}
                 resolveBearer={resolvePortalBearer}
@@ -7722,7 +7722,7 @@ export function BackOffice({
                     <div>
                       <h2 className="font-bold text-base m-0">Identitas Toko, Wi-Fi Tamu &amp; GPS Absensi</h2>
                       <p className="text-xs text-neutral-500 m-0 mt-0.5">
-                        Pengaturan dasar outlet yang aktif langsung di storefront Koji Space.
+                        Pengaturan dasar outlet yang aktif langsung di storefront Anda.
                       </p>
                     </div>
                     <div className="flex items-center gap-3">

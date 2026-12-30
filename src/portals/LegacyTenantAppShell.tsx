@@ -201,9 +201,17 @@ function LegacyKojiRouter({ forceBackOffice }: { forceBackOffice: boolean }) {
 
   const showingFrontEntry = isGuestRestricted && showFrontLanding && (route === 'auth' || !route);
 
+  const isPlatformHost =
+    typeof window !== 'undefined' &&
+    window.location.hostname.toLowerCase() === 'usekoji.rawdigital.tech';
+
   const renderView = () => {
     if (isGuestRestricted) {
       if (showingFrontEntry) {
+        if (isPlatformHost) {
+          window.location.replace('/');
+          return <ShellFallback label="Redirecting to KOJI..." />;
+        }
         return (
           <KojiFrontLanding
             lang={lang}

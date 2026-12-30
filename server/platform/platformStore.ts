@@ -131,12 +131,12 @@ const DEFAULT_STATE = (): PlatformState => {
     tenants: [
       {
         id: 'tenant-koji-space',
-        slug: 'koji-space',
-        name: 'KOJI SPACE',
+        slug: isCleanProduction() ? 'workspace' : 'koji-space',
+        name: isCleanProduction() ? 'KOJI Primary Workspace' : 'KOJI SPACE',
         plan: 'enterprise',
         status: 'active',
         defaultLocale: 'EN',
-        outlets: 3,
+        outlets: isCleanProduction() ? 1 : 3,
         createdAt: new Date().toISOString(),
       },
     ],

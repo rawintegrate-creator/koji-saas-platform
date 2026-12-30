@@ -4,12 +4,11 @@ import App from './App.tsx';
 import { I18nProvider } from './context/I18nContext';
 import './index.css';
 
-if (typeof window !== 'undefined' && import.meta.env.PROD && 'serviceWorker' in navigator) {
-  registerSW({
-    immediate: true,
-    onRegisterError: () => undefined,
-  });
-} else if (typeof window !== 'undefined' && import.meta.env.DEV && 'serviceWorker' in navigator) {
+const isPlatformMarketingHost =
+  typeof window !== 'undefined' &&
+  window.location.hostname.toLowerCase() === 'usekoji.rawdigital.tech';
+
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator && (import.meta.env.DEV || isPlatformMarketingHost)) {
   navigator.serviceWorker
     .getRegistrations()
     .then((registrations) => {
@@ -18,6 +17,17 @@ if (typeof window !== 'undefined' && import.meta.env.PROD && 'serviceWorker' in 
       });
     })
     .catch(() => undefined);
+  if (isPlatformMarketingHost && 'caches' in window) {
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+      .catch(() => undefined);
+  }
+} else if (typeof window !== 'undefined' && import.meta.env.PROD && 'serviceWorker' in navigator) {
+  registerSW({
+    immediate: true,
+    onRegisterError: () => undefined,
+  });
 }
 
 // Tier 1 Demo Key quota & auth failure listener for Google Maps Platform
