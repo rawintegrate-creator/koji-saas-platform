@@ -2,9 +2,15 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
+  ChevronRight,
   Clock,
+  Compass,
+  Gift,
   Heart,
+  Home,
+  LayoutGrid,
   MapPin,
+  Menu,
   MessageCircle,
   Minus,
   Plus,
@@ -15,9 +21,12 @@ import {
   Store,
   Tag,
   Trash2,
+  Truck,
   User,
+  Utensils,
   X,
 } from 'lucide-react';
+import { InteractiveDeliveryMap } from './InteractiveDeliveryMap';
 
 type FulfillmentMode = 'dine_in' | 'takeaway' | 'pickup' | 'delivery' | 'scheduled' | 'preorder';
 type PaymentProvider = 'cash' | 'manual_transfer' | 'qris' | 'gateway_sandbox' | 'gateway_live';
@@ -123,6 +132,11 @@ export default function TenantStorefrontApp({
   });
   const [trackingToken, setTrackingToken] = useState<string>('');
   const [cartOpen, setCartOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [orderModeOpen, setOrderModeOpen] = useState(false);
+  const [voucherModalOpen, setVoucherModalOpen] = useState(false);
+  const [tableCodeInput, setTableCodeInput] = useState('T-01');
+  const [pickupTiming, setPickupTiming] = useState('Now (±15 min)');
   const [view, setView] = useState<'store' | 'checkout' | 'tracking' | 'account'>('store');
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [selectedChoices, setSelectedChoices] = useState<string[]>([]);
@@ -370,12 +384,16 @@ export default function TenantStorefrontApp({
     else showToast('Voucher applied');
   };
 
-  const handleUpdateFulfillment = async (mode: FulfillmentMode, zoneId?: string | null) => {
-    if (!cart) return;
-    const res = await fetch(`/api/commerce/carts/${cart.id}/fulfillment?slug=${encodeURIComponent(slug)}`, {
+  const handleUpdateFulfillment = async (mode: FulfillmentMode, zoneId?: string | null, tableCode?: string | null) => {
+    const ensured = cart?.id ? { cart, token: cartToken } : await ensureCart();
+    const res = await fetch(`/api/commerce/carts/${ensured.cart.id}/fulfillment?slug=${encodeURIComponent(slug)}`, {
       method: 'PATCH',
-      headers: tenantHeaders,
-      body: JSON.stringify({ fulfillmentMode: mode, deliveryZoneId: zoneId }),
+      headers: { ...tenantHeaders, 'X-Cart-Token': ensured.token },
+      body: JSON.stringify({
+        fulfillmentMode: mode,
+        deliveryZoneId: zoneId,
+        ...(tableCode !== undefined ? { tableCode } : {}),
+      }),
     });
     const body = await res.json();
     if (res.ok) setCart(body.cart);
@@ -517,54 +535,153 @@ export default function TenantStorefrontApp({
   });
   const cartCount = cart?.items?.reduce((s: number, i: any) => s + i.quantity, 0) || 0;
 
-  return (
-    <div className="min-h-screen bg-[#F7F6F2] text-[#181B1D] font-sans pb-24">
-      {/* Sticky Minimal Storefront Header */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[#E3E5E8] px-4 sm:px-8 h-16 flex items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => setView('store')}
-          className="flex items-center gap-2.5 min-w-0 cursor-pointer"
-        >
-          <span
-            className="w-8 h-8 rounded-xl text-white flex items-center justify-center font-extrabold text-sm shrink-0"
-            style={{ backgroundColor: brandColor }}
-          >
-            {sf.branding.brandName.slice(0, 1).toUpperCase()}
-          </span>
-          <div className="text-left min-w-0">
-            <p className="text-sm font-extrabold truncate">{sf.branding.brandName}</p>
-            <p className="text-[10px] font-semibold text-[#64676D] flex items-center gap-1">
-              <span className={`w-1.5 h-1.5 rounded-full ${data.isOpenNow ? 'bg-emerald-500' : 'bg-neutral-400'}`} />
-              {data.isOpenNow ? 'Open Now' : 'Closed'}
-            </p>
-          </div>
-        </button>
+  const currentMode: FulfillmentMode = (cart?.fulfillmentMode as FulfillmentMode) || sf.commerceSettings.enabledModes[0] || 'takeaway';
+  const activeDeliveryZone = data.deliveryZones.find((z) => z.id === cart?.deliveryZoneId) || data.deliveryZones[0] || null;
 
-        <div className="flex items-center gap-2">
+  return (
+    <div className="min-h-screen bg-[#F7F6F2] text-[#181B1D] font-sans pb-28 lg:pb-16">
+      {/* Desktop & Mobile Handcrafted Sticky Glass Header (koji-space navigation pattern) */}
+      <header className="sticky top-0 z-30 bg-white/92 backdrop-blur-md border-b border-[#E3E5E8]">
+        <div className="max-w-6xl mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-4">
           <button
             type="button"
-            onClick={() => { setView('account'); void loadAccount(); }}
-            className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-[#E3E5E8] hover:bg-[#F7F6F2] cursor-pointer"
-            aria-label="Customer Account"
+            onClick={() => setView('store')}
+            className="flex items-center gap-2.5 min-w-0 cursor-pointer shrink-0"
           >
-            <User className="w-4 h-4" />
+            <span
+              className="w-9 h-9 rounded-xl text-white flex items-center justify-center font-extrabold text-sm shrink-0 shadow-xs"
+              style={{ backgroundColor: brandColor }}
+            >
+              {sf.branding.brandName.slice(0, 1).toUpperCase()}
+            </span>
+            <div className="text-left min-w-0">
+              <p className="text-sm font-extrabold truncate">{sf.branding.brandName}</p>
+              <p className="text-[10px] font-semibold text-[#64676D] flex items-center gap-1">
+                <span className={`w-1.5 h-1.5 rounded-full ${data.isOpenNow ? 'bg-emerald-500' : 'bg-neutral-400'}`} />
+                {data.isOpenNow ? 'Open Now' : 'Closed'}
+                {sf.branding.city ? ` · ${sf.branding.city}` : ''}
+              </p>
+            </div>
           </button>
-          <button
-            type="button"
-            onClick={() => setCartOpen(true)}
-            className="inline-flex items-center gap-2 h-9 px-3.5 rounded-xl text-white text-xs font-bold cursor-pointer"
-            style={{ backgroundColor: brandColor }}
-          >
-            <ShoppingBag className="w-4 h-4" />
-            <span>Cart</span>
-            <span className="px-1.5 py-0.5 rounded-full bg-white/25 tabular-nums text-[11px]">{cartCount}</span>
-          </button>
+
+          {/* Desktop Center Navigation Tabs with Signature Active Underline */}
+          <nav aria-label="Storefront Navigation" className="hidden lg:flex items-center gap-6 text-sm font-medium text-[#64676D]">
+            {[
+              { id: 'home', label: 'Home', active: view === 'store', onClick: () => setView('store') },
+              {
+                id: 'menu',
+                label: 'Menu',
+                active: false,
+                onClick: () => {
+                  setView('store');
+                  setTimeout(() => document.getElementById('menu-catalog')?.scrollIntoView({ behavior: 'smooth' }), 60);
+                },
+              },
+              { id: 'mode', label: 'Order Mode & Map', active: orderModeOpen, onClick: () => setOrderModeOpen(true) },
+              {
+                id: 'track',
+                label: 'Track',
+                active: view === 'tracking',
+                onClick: () => (activeOrder ? setView('tracking') : setView('account')),
+              },
+              {
+                id: 'account',
+                label: 'My Account',
+                active: view === 'account',
+                onClick: () => {
+                  setView('account');
+                  void loadAccount();
+                },
+              },
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={item.onClick}
+                className={`relative py-1 whitespace-nowrap transition-colors cursor-pointer ${
+                  item.active ? 'text-[#181B1D] font-bold' : 'hover:text-[#181B1D]'
+                }`}
+              >
+                {item.label}
+                {item.active && (
+                  <span
+                    className="absolute left-0 right-0 -bottom-0.5 h-0.5 rounded-full"
+                    style={{ backgroundColor: brandColor }}
+                  />
+                )}
+              </button>
+            ))}
+          </nav>
+
+          {/* Right Actions: Account, Cart Pill, Sidebar Drawer Button */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setOrderModeOpen(true)}
+              className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-full border border-[#E3E5E8] bg-[#F7F6F2] hover:border-[#E85B19] text-xs font-bold cursor-pointer"
+            >
+              {currentMode === 'delivery' ? (
+                <Truck className="w-3.5 h-3.5 text-[#E85B19]" />
+              ) : (
+                <Utensils className="w-3.5 h-3.5 text-[#E85B19]" />
+              )}
+              <span className="capitalize">{currentMode.replace('_', ' ')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setCartOpen(true)}
+              className="inline-flex items-center gap-2 h-9 px-3.5 rounded-full text-white text-xs font-bold cursor-pointer shadow-xs"
+              style={{ backgroundColor: brandColor }}
+            >
+              <ShoppingBag className="w-4 h-4" />
+              <span>Cart</span>
+              <span className="px-1.5 py-0.5 rounded-full bg-white/25 tabular-nums text-[11px]">{cartCount}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-[#E3E5E8] bg-white hover:bg-[#F7F6F2] cursor-pointer"
+              aria-label="Open Store Menu Drawer"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </header>
 
+      {/* Persistent Fulfillment Mode & Delivery Map Quick Bar (inspired by CartCheckoutView) */}
+      {view === 'store' && (
+        <div className="max-w-6xl mx-auto px-4 sm:px-8 pt-4">
+          <div className="px-4 py-2.5 rounded-2xl bg-white border border-[#E3E5E8] flex items-center justify-between gap-3 shadow-2xs">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span
+                className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0"
+                style={{ backgroundColor: '#FFF1E8', color: brandColor }}
+              >
+                {currentMode === 'delivery' ? <Truck className="w-3.5 h-3.5" /> : <MapPin className="w-3.5 h-3.5" />}
+              </span>
+              <p className="text-xs sm:text-sm font-semibold truncate">
+                {currentMode === 'delivery'
+                  ? `Delivery · ${deliveryAddress || activeDeliveryZone?.name || 'Drop map pin to calculate delivery'}`
+                  : currentMode === 'dine_in'
+                    ? `Dine-In · Table ${cart?.tableCode || tableCodeInput}`
+                    : `${currentMode === 'pickup' ? 'Pickup' : 'Takeaway'} · ${pickupTiming}`}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setOrderModeOpen(true)}
+              className="text-xs font-extrabold whitespace-nowrap shrink-0 cursor-pointer hover:underline"
+              style={{ color: brandColor }}
+            >
+              Change Mode / Map
+            </button>
+          </div>
+        </div>
+      )}
+
       {toast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-[#181B1D] text-white text-xs font-semibold shadow-lg">
+        <div className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-[#181B1D] text-white text-xs font-semibold shadow-lg">
           {toast}
         </div>
       )}
@@ -808,16 +925,34 @@ export default function TenantStorefrontApp({
                   </button>
                 ))}
               </div>
-              {cart.fulfillmentMode === 'delivery' && data.deliveryZones.length > 0 && (
-                <select
-                  value={cart.deliveryZoneId || ''}
-                  onChange={(e) => handleUpdateFulfillment('delivery', e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl border border-[#E3E5E8] text-xs"
-                >
-                  {data.deliveryZones.map((z) => (
-                    <option key={z.id} value={z.id}>{z.name} (+{idr(z.feeIdr)}, ~{z.etaMinutes} min)</option>
-                  ))}
-                </select>
+              {cart.fulfillmentMode === 'delivery' && (
+                <div className="pt-2 space-y-3">
+                  <InteractiveDeliveryMap
+                    storeName={sf.branding.brandName}
+                    storeAddress={sf.branding.address}
+                    address={deliveryAddress}
+                    onChangeAddress={setDeliveryAddress}
+                    zones={data.deliveryZones}
+                    selectedZoneId={cart.deliveryZoneId || data.deliveryZones[0]?.id || null}
+                    onSelectZone={(zId) => void handleUpdateFulfillment('delivery', zId)}
+                    savedAddresses={addresses}
+                    brandColor={brandColor}
+                  />
+                </div>
+              )}
+              {cart.fulfillmentMode === 'dine_in' && (
+                <div className="pt-2">
+                  <label className="text-xs font-semibold text-[#64676D] block mb-1">Table Number</label>
+                  <input
+                    value={tableCodeInput}
+                    onChange={(e) => {
+                      setTableCodeInput(e.target.value);
+                      void handleUpdateFulfillment('dine_in', null, e.target.value);
+                    }}
+                    placeholder="e.g. T-01"
+                    className="w-40 h-10 px-3 rounded-xl border border-[#E3E5E8] text-sm"
+                  />
+                </div>
               )}
             </section>
 
@@ -1176,6 +1311,19 @@ export default function TenantStorefrontApp({
                 </>
               )}
             </div>
+            <div className="p-3 border-t border-[#E3E5E8] flex gap-2">
+              <button
+                type="button"
+                onClick={() => setVoucherModalOpen(true)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F7F6F2] hover:bg-[#ECEAE3] border border-[#E3E5E8] flex items-center justify-between text-xs font-bold cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Gift className="w-4 h-4 text-[#E85B19]" />
+                  <span>{cart?.voucherCode ? `Voucher: ${cart.voucherCode}` : 'Browse Store Vouchers'}</span>
+                </span>
+                <ChevronRight className="w-4 h-4 text-[#858992]" />
+              </button>
+            </div>
             {cart && cart.items.length > 0 && (
               <div className="p-5 border-t border-[#E3E5E8] space-y-2 text-xs">
                 <div className="flex justify-between"><span className="text-[#64676D]">Subtotal</span><span className="tabular-nums font-semibold">{idr(cart.pricing.subtotalIdr)}</span></div>
@@ -1197,18 +1345,18 @@ export default function TenantStorefrontApp({
 
       {/* LIVE ORDER CHAT DRAWER */}
       {chatOpen && activeOrder && (
-        <div className="fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl flex flex-col max-h-[80vh]">
+        <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl flex flex-col max-h-[80vh] shadow-2xl">
             <div className="p-4 border-b border-[#E3E5E8] flex items-center justify-between">
               <p className="text-sm font-extrabold">Chat · Order #{activeOrder.orderNumber}</p>
-              <button type="button" onClick={() => setChatOpen(false)} className="cursor-pointer"><X className="w-4 h-4" /></button>
+              <button type="button" onClick={() => setChatOpen(false)} className="w-8 h-8 rounded-full hover:bg-[#F7F6F2] flex items-center justify-center cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
             <div className="flex-1 overflow-y-auto p-4 space-y-2 min-h-[200px]">
               {chatMessages.length === 0 ? (
                 <p className="text-xs text-[#858992] text-center py-8">Start a conversation with the store team.</p>
               ) : (
                 chatMessages.map((m) => (
-                  <div key={m.id} className={`p-2.5 rounded-xl text-xs max-w-[85%] ${m.senderRole === 'customer' ? 'bg-[#181B1D] text-white ml-auto' : 'bg-[#F7F6F2] text-[#181B1D]'}`}>
+                  <div key={m.id} className={`p-2.5 rounded-2xl text-xs max-w-[85%] ${m.senderRole === 'customer' ? 'bg-[#181B1D] text-white ml-auto' : 'bg-[#F7F6F2] text-[#181B1D]'}`}>
                     <p className="font-bold text-[10px] opacity-70">{m.senderName}</p>
                     <p>{m.text}</p>
                   </div>
@@ -1216,12 +1364,341 @@ export default function TenantStorefrontApp({
               )}
             </div>
             <form onSubmit={handleSendChat} className="p-3 border-t border-[#E3E5E8] flex gap-2">
-              <input value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder="Type a message..." className="flex-1 h-9 px-3 rounded-xl border border-[#E3E5E8] text-xs" />
-              <button type="submit" className="w-9 h-9 rounded-xl text-white flex items-center justify-center cursor-pointer" style={{ backgroundColor: brandColor }}>
+              <input value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder="Type a message..." className="flex-1 h-10 px-3 rounded-xl border border-[#E3E5E8] text-xs" />
+              <button type="submit" className="w-10 h-10 rounded-xl text-white flex items-center justify-center cursor-pointer" style={{ backgroundColor: brandColor }}>
                 <Send className="w-4 h-4" />
               </button>
             </form>
           </div>
+        </div>
+      )}
+
+      {/* SLIDE-OVER STOREFRONT SIDEBAR DRAWER (koji-space SlideDrawer pattern) */}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end">
+          <div className="fixed inset-0 bg-[#181B1D]/50 backdrop-blur-xs" onClick={() => setDrawerOpen(false)} />
+          <aside className="relative z-10 w-full max-w-sm bg-[#F7F6F2] h-full overflow-y-auto flex flex-col justify-between shadow-2xl">
+            <div>
+              <div className="px-5 pt-5 pb-5 bg-[#FFF1E8] border-b border-[#E3E5E8]">
+                <div className="flex items-start justify-between gap-3 mb-3">
+                  <div>
+                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#CE480F]">
+                      {sf.branding.cuisineCategory}
+                    </p>
+                    <h2 className="text-xl font-extrabold text-[#181B1D] leading-tight">
+                      {sf.branding.brandName}
+                    </h2>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setDrawerOpen(false)}
+                    aria-label="Close Store Menu"
+                    className="w-9 h-9 rounded-full bg-white text-[#181B1D] flex items-center justify-center shadow-sm cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <p className="text-xs text-[#64676D]">{sf.branding.tagline}</p>
+              </div>
+
+              <div className="p-4 space-y-1">
+                {[
+                  { label: 'Storefront Home', icon: Home, action: () => { setView('store'); setDrawerOpen(false); } },
+                  {
+                    label: 'Browse Menu',
+                    icon: LayoutGrid,
+                    action: () => {
+                      setView('store');
+                      setDrawerOpen(false);
+                      setTimeout(() => document.getElementById('menu-catalog')?.scrollIntoView({ behavior: 'smooth' }), 80);
+                    },
+                  },
+                  { label: 'Order Mode & Delivery Map', icon: Truck, action: () => { setDrawerOpen(false); setOrderModeOpen(true); } },
+                  { label: 'Vouchers & Offers', icon: Gift, action: () => { setDrawerOpen(false); setVoucherModalOpen(true); } },
+                  { label: 'Track Active Order', icon: Clock, action: () => { setDrawerOpen(false); setView(activeOrder ? 'tracking' : 'account'); } },
+                  { label: 'My Account & Loyalty', icon: User, action: () => { setDrawerOpen(false); setView('account'); void loadAccount(); } },
+                  {
+                    label: 'Explore All Stores',
+                    icon: Compass,
+                    action: () => {
+                      setDrawerOpen(false);
+                      if (onNavigate) onNavigate('/discover');
+                      else window.location.assign('/discover');
+                    },
+                  },
+                ].map((link) => {
+                  const Icon = link.icon;
+                  return (
+                    <button
+                      key={link.label}
+                      type="button"
+                      onClick={link.action}
+                      className="w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-left text-sm font-semibold text-[#181B1D] hover:bg-white transition-colors cursor-pointer"
+                    >
+                      <span className="flex items-center gap-3">
+                        <Icon className="w-4 h-4 text-[#E85B19]" />
+                        <span>{link.label}</span>
+                      </span>
+                      <ChevronRight className="w-4 h-4 text-[#858992]" />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="p-5 border-t border-[#E3E5E8] bg-white space-y-2 text-xs text-[#64676D]">
+              {sf.branding.address && (
+                <p className="flex items-start gap-2">
+                  <MapPin className="w-3.5 h-3.5 text-[#E85B19] mt-0.5 shrink-0" />
+                  <span>{sf.branding.address}</span>
+                </p>
+              )}
+              <p className="text-[11px] font-semibold text-[#858992]">Powered by KOJI Hospitality OS</p>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* ORDER MODE & INTERACTIVE DELIVERY MAP POPUP MODAL */}
+      {orderModeOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+            <div className="sticky top-0 z-10 bg-white/95 backdrop-blur-md px-6 py-4 border-b border-[#E3E5E8] flex items-center justify-between">
+              <div>
+                <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#E85B19]">Fulfillment Method</p>
+                <h2 className="text-lg font-extrabold">Choose Order Mode &amp; Delivery Map</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOrderModeOpen(false)}
+                aria-label="Close Order Mode Modal"
+                className="w-9 h-9 rounded-full bg-[#F7F6F2] hover:bg-[#ECEAE3] flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                {sf.commerceSettings.enabledModes.map((m) => {
+                  const active = currentMode === m;
+                  return (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => {
+                        const defaultZone = m === 'delivery' ? (cart?.deliveryZoneId || data.deliveryZones[0]?.id || null) : null;
+                        void handleUpdateFulfillment(m, defaultZone, m === 'dine_in' ? tableCodeInput : undefined);
+                      }}
+                      className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
+                        active ? 'text-white border-transparent shadow-sm' : 'bg-[#F7F6F2] border-[#E3E5E8] hover:bg-white'
+                      }`}
+                      style={active ? { backgroundColor: brandColor } : undefined}
+                    >
+                      <p className="text-xs font-extrabold capitalize">{m.replace('_', ' ')}</p>
+                      <p className={`text-[11px] mt-0.5 ${active ? 'text-white/80' : 'text-[#64676D]'}`}>
+                        {m === 'delivery'
+                          ? 'Drop map pin & courier'
+                          : m === 'dine_in'
+                            ? 'Served to your table'
+                            : m === 'scheduled' || m === 'preorder'
+                              ? 'Schedule ahead'
+                              : 'Self-pickup at counter'}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {currentMode === 'dine_in' && (
+                <div className="p-4 rounded-2xl bg-[#F7F6F2] border border-[#E3E5E8] space-y-2">
+                  <label className="text-xs font-bold block">Table Number / Code</label>
+                  <input
+                    value={tableCodeInput}
+                    onChange={(e) => {
+                      setTableCodeInput(e.target.value);
+                      void handleUpdateFulfillment('dine_in', null, e.target.value);
+                    }}
+                    placeholder="e.g. T-01, Indoor 4"
+                    className="w-full sm:w-64 h-10 px-3 rounded-xl border border-[#E3E5E8] bg-white text-sm"
+                  />
+                </div>
+              )}
+
+              {(currentMode === 'takeaway' || currentMode === 'pickup') && (
+                <div className="p-4 rounded-2xl bg-[#F7F6F2] border border-[#E3E5E8] space-y-2">
+                  <p className="text-xs font-bold">Pickup Timing</p>
+                  <div className="flex flex-wrap gap-2">
+                    {['Now (±15 min)', 'In 15 min', 'In 30 min'].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setPickupTiming(preset)}
+                        className={`px-3.5 h-9 rounded-full text-xs font-bold border cursor-pointer ${
+                          pickupTiming === preset ? 'bg-[#181B1D] text-white border-[#181B1D]' : 'bg-white border-[#E3E5E8]'
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {currentMode === 'delivery' && (
+                <InteractiveDeliveryMap
+                  storeName={sf.branding.brandName}
+                  storeAddress={sf.branding.address}
+                  address={deliveryAddress}
+                  onChangeAddress={setDeliveryAddress}
+                  zones={data.deliveryZones}
+                  selectedZoneId={cart?.deliveryZoneId || data.deliveryZones[0]?.id || null}
+                  onSelectZone={(zId) => void handleUpdateFulfillment('delivery', zId)}
+                  savedAddresses={addresses}
+                  brandColor={brandColor}
+                />
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setOrderModeOpen(false);
+                  showToast(`Order mode set to ${currentMode.replace('_', ' ')}`);
+                }}
+                className="w-full h-11 rounded-full text-white text-sm font-bold cursor-pointer"
+                style={{ backgroundColor: brandColor }}
+              >
+                Confirm {currentMode.replace('_', ' ')} Mode
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* VOUCHER PICKER POPUP MODAL */}
+      {voucherModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl max-w-md w-full p-6 space-y-4 max-h-[82vh] overflow-y-auto shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-extrabold flex items-center gap-2">
+                <Gift className="w-5 h-5 text-[#E85B19]" /> Store Vouchers
+              </h3>
+              <button type="button" onClick={() => setVoucherModalOpen(false)} className="w-8 h-8 rounded-full bg-[#F7F6F2] flex items-center justify-center cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex gap-2">
+              <input
+                value={voucherInput}
+                onChange={(e) => setVoucherInput(e.target.value)}
+                placeholder="Enter voucher code..."
+                className="flex-1 h-10 px-3 rounded-xl border border-[#E3E5E8] text-xs uppercase"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  void ensureCart().then(() => handleApplyVoucher(voucherInput));
+                  setVoucherModalOpen(false);
+                }}
+                className="px-4 h-10 rounded-xl bg-[#181B1D] text-white text-xs font-bold cursor-pointer"
+              >
+                Apply
+              </button>
+            </div>
+            <div className="space-y-2.5">
+              {data.promotions.length === 0 ? (
+                <p className="text-xs text-[#64676D] text-center py-6">No public vouchers active right now.</p>
+              ) : (
+                data.promotions.map((p) => (
+                  <div key={p.code} className="p-3.5 rounded-2xl border border-[#E3E5E8] bg-[#F7F6F2] flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-extrabold" style={{ color: brandColor }}>{p.code}</p>
+                      <p className="text-xs font-bold">{p.title}</p>
+                      <p className="text-[11px] text-[#64676D]">Min {idr(p.minOrderIdr)}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVoucherInput(p.code);
+                        void ensureCart().then(() => handleApplyVoucher(p.code));
+                        setVoucherModalOpen(false);
+                      }}
+                      className="px-3.5 h-8 rounded-full text-white text-xs font-bold cursor-pointer"
+                      style={{ backgroundColor: brandColor }}
+                    >
+                      Use
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* FLOATING GLASS MOBILE BOTTOM NAVBAR (koji-space MobileBottomNav pattern) */}
+      {view !== 'checkout' && (
+        <div className="lg:hidden fixed bottom-0 left-0 right-0 z-30 px-3 pb-3 pt-1 pointer-events-none">
+          <nav
+            aria-label="Storefront Mobile Navigation"
+            className="pointer-events-auto max-w-md mx-auto bg-white/92 backdrop-blur-md border border-[#E3E5E8] rounded-[22px] shadow-[0_8px_28px_rgba(24,27,29,0.14)] px-1.5 py-1.5"
+          >
+            <div className="grid grid-cols-5 items-center">
+              {[
+                { id: 'home', label: 'Home', icon: Home, active: view === 'store' && !orderModeOpen, onClick: () => setView('store') },
+                {
+                  id: 'menu',
+                  label: 'Menu',
+                  icon: LayoutGrid,
+                  active: false,
+                  onClick: () => {
+                    setView('store');
+                    setTimeout(() => document.getElementById('menu-catalog')?.scrollIntoView({ behavior: 'smooth' }), 60);
+                  },
+                },
+                { id: 'mode', label: 'Order', icon: Truck, active: orderModeOpen, onClick: () => setOrderModeOpen(true) },
+                {
+                  id: 'track',
+                  label: 'Track',
+                  icon: Clock,
+                  active: view === 'tracking',
+                  onClick: () => (activeOrder ? setView('tracking') : setView('account')),
+                },
+                {
+                  id: 'account',
+                  label: 'Account',
+                  icon: User,
+                  active: view === 'account',
+                  onClick: () => {
+                    setView('account');
+                    void loadAccount();
+                  },
+                },
+              ].map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={item.onClick}
+                    className={`relative flex flex-col items-center justify-center py-1.5 gap-0.5 min-h-[46px] rounded-2xl transition-colors cursor-pointer ${
+                      item.active ? '' : 'text-[#64676D]'
+                    }`}
+                    style={item.active ? { color: brandColor } : undefined}
+                  >
+                    <Icon className="w-[19px] h-[19px]" />
+                    <span className="text-[10px] font-semibold leading-tight whitespace-nowrap">{item.label}</span>
+                    {item.active && (
+                      <span
+                        className="absolute bottom-0.5 w-6 h-[3px] rounded-full"
+                        style={{ backgroundColor: brandColor }}
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
         </div>
       )}
     </div>
