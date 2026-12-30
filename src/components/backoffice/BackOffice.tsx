@@ -9141,6 +9141,8 @@ export function BackOffice({
         products={products}
         storeConfig={storeConfig}
         canDeleteOrder={isManagerOrOwner}
+        useServerOps={!hasFirebaseStaffSession}
+        portalToken={portalToken}
         onClose={() => setSelectedOrder(null)}
         onUpdateOrder={handleUpdateOrder}
         onDeleteOrder={handleDeleteOrder}

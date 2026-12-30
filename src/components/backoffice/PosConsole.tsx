@@ -1007,7 +1007,7 @@ export function PosConsole({
                           type="button"
                           disabled={isBusy}
                           onClick={() => handlePullToPos(ord, false)}
-                          className="flex-1 min-h-[40px] px-3.5 py-2 rounded-lg bg-[#181B1D] hover:bg-[#233D2B] text-[#F7F6F2] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          className="flex-1 min-h-[40px] px-3.5 py-2 rounded-lg bg-[#181B1D] hover:bg-[#25292B] text-[#F7F6F2] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                         >
                           <Coffee className="w-3.5 h-3.5 text-[#E85B19]" />
                           {ord.paymentStatus === 'paid' ? 'Tarik & Racik' : 'Tarik & Konfirmasi'}
@@ -1178,7 +1178,7 @@ export function PosConsole({
 
                   {/* Sold-out scrim */}
                   {soldOut && (
-                    <div className="absolute inset-0 bg-[#0D1912]/55 flex items-center justify-center z-10 pointer-events-none">
+                    <div className="absolute inset-0 bg-[#181B1D]/55 flex items-center justify-center z-10 pointer-events-none">
                       <span className="px-2.5 py-1 rounded bg-white text-[#181B1D] text-[11px] font-extrabold uppercase tracking-wider">
                         Habis
                       </span>
@@ -1192,7 +1192,7 @@ export function PosConsole({
                         ×{inCart.qty}
                       </span>
                     ) : (
-                      <span className="px-2 py-0.5 rounded-full bg-[#0D1912]/75 backdrop-blur-[2px] text-[#F7F6F2] font-mono text-[11px] tabular-nums">
+                      <span className="px-2 py-0.5 rounded-full bg-[#181B1D]/75 backdrop-blur-[2px] text-[#F7F6F2] font-mono text-[11px] tabular-nums">
                         Stok {p.stock}
                       </span>
                     )}
@@ -1214,7 +1214,7 @@ export function PosConsole({
                   </button>
 
                   {/* Bottom gradient scrim with core info only */}
-                  <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-[#0D1912]/95 via-[#0D1912]/65 to-transparent pt-10 pb-2.5 px-2.5 pointer-events-none">
+                  <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-[#181B1D]/95 via-[#181B1D]/65 to-transparent pt-10 pb-2.5 px-2.5 pointer-events-none">
                     <div className="font-bold text-xs text-white leading-tight line-clamp-2">
                       {p.name}
                     </div>
@@ -1248,7 +1248,7 @@ export function PosConsole({
             type="button"
             aria-label="Tutup tiket"
             onClick={() => setTicketDrawerOpen(false)}
-            className="fixed inset-0 bg-[#0D1912]/55 backdrop-blur-[2px] border-0 p-0 cursor-default"
+            className="fixed inset-0 bg-[#181B1D]/55 backdrop-blur-[2px] border-0 p-0 cursor-default"
           />
           <form
             ref={posFormRef}
@@ -1960,7 +1960,7 @@ export function PosConsole({
                 <button
                   type="button"
                   onClick={() => handlePrintReceipt(receiptOrder)}
-                  className="min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#181B1D] hover:bg-[#233D2B] text-[#F7F6F2] text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+                  className="min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#181B1D] hover:bg-[#25292B] text-[#F7F6F2] text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" /> Struk
                 </button>
@@ -2241,7 +2241,7 @@ export function PosConsole({
 
         return (
           <div
-            className="fixed inset-0 z-[125] flex items-center justify-center p-4 bg-[#0D1912]/65 backdrop-blur-xs"
+            className="fixed inset-0 z-[125] flex items-center justify-center p-4 bg-[#181B1D]/65 backdrop-blur-xs"
             role="dialog"
             aria-modal="true"
             aria-label={`Product knowledge ${detailProduct.name}`}
@@ -2251,13 +2251,13 @@ export function PosConsole({
               className="w-full max-w-lg rounded-2xl bg-white border border-[#181B1D]/15 overflow-hidden shadow-2xl max-h-[90vh] flex flex-col"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="relative h-56 sm:h-64 bg-[#0D1912] shrink-0">
+              <div className="relative h-56 sm:h-64 bg-[#181B1D] shrink-0">
                 <img
                   src={getProductImageUrl(detailProduct)}
                   alt={detailProduct.name}
                   className="w-full h-full object-cover"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0D1912]/85 via-transparent to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#181B1D]/85 via-transparent to-transparent" />
                 <button
                   type="button"
                   onClick={() => setDetailProduct(null)}

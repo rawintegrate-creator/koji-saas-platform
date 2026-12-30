@@ -9,6 +9,8 @@ import { getMemberSessionSecret } from '../memberStore';
 import { registerBackofficeV3Routes } from './backofficeV3Routes';
 import { registerEcosystemRoutes } from './ecosystemRoutes';
 import { registerPlatformRoutes } from './platformRoutes';
+import { registerOpsStoreRoutes } from '../opsStore';
+import { runWithTenantContext } from './tenantAsyncContext';
 import type { ResolvedStaffCaller } from '../staffAuth';
 
 async function reqJson(
@@ -82,6 +84,17 @@ async function run() {
   const platformStore = registerPlatformRoutes(app, tmpDir, resolveCaller, verifyCsrf);
   registerEcosystemRoutes(app, tmpDir, platformStore, resolveCaller, verifyCsrf);
   registerBackofficeV3Routes(app, tmpDir, platformStore, resolveCaller, verifyCsrf);
+
+  // Bind tenant async context for opsStore tests using the caller's tenantId
+  app.use('/api/ops', async (req, _res, next) => {
+    const caller = await resolveCaller(req);
+    const tid = caller?.memberships?.[0]?.tenantId || tA;
+    runWithTenantContext(
+      { tenantId: tid, tenantSlug: tid, resolutionSource: 'authenticated_membership' } as any,
+      () => next()
+    );
+  });
+  registerOpsStoreRoutes(app, tmpDir, resolveCaller, verifyCsrf);
 
   // Seed Tenant B
   await platformStore.createTenant({
@@ -235,7 +248,74 @@ async function run() {
       if (prevS === undefined) delete process.env.STAFF_SESSION_SECRET; else process.env.STAFF_SESSION_SECRET = prevS;
     }
 
-    console.log('ALL_BACKOFFICE_V3_SECURITY_BUILDERS_AND_RND_TESTS_PASSED (12/12)');
+    // 7. POS Cashbook Auto-Post, Recipe BOM Auto-Deduction/Restore & KDS Internal Staff Notes
+    const dataDirA = path.join(tmpDir, 'data', 'tenants', tA);
+    await fs.mkdir(dataDirA, { recursive: true });
+    await fs.writeFile(
+      path.join(dataDirA, 'backoffice-state.json'),
+      JSON.stringify({
+        warehouseItems: [{ id: 'w-beans', name: 'Espresso Beans', stock: 1000, unit: 'g' }],
+        recipes: [{ productId: 'p-latte', productName: 'Koji Latte', ingredients: [{ warehouseItemId: 'w-beans', qty: 18 }] }],
+        inventoryLogs: [],
+      })
+    );
+
+    const posOrder = await reqJson(baseUrl, 'POST', '/api/ops/orders', {
+      token: 'tok-owner-a',
+      body: {
+        id: 'POS-V3-TEST-1',
+        orderNumber: 'POS-V3-TEST-1',
+        customerName: 'QA Buyer',
+        orderType: 'Takeaway',
+        orderChannel: 'POS Kasir',
+        items: [{ productId: 'p-latte', name: 'Koji Latte', price: 32000, qty: 2 }],
+        paymentMethod: 'QRIS',
+        paymentStatus: 'paid',
+        status: 'preparing',
+      },
+    });
+    assert.equal(posOrder.status, 201);
+    assert.equal(posOrder.json.order.cashbookPosted, true, 'Paid POS order MUST auto-post to Cashbook');
+    assert.equal(posOrder.json.order.bomDeducted, true, 'POS order MUST auto-deduct Recipe BOM from warehouse');
+
+    const boAfterSale = JSON.parse(await fs.readFile(path.join(dataDirA, 'backoffice-state.json'), 'utf8'));
+    assert.equal(boAfterSale.warehouseItems[0].stock, 964, '1000g - 2*18g MUST equal 964g');
+
+    const erpAfterSale = JSON.parse(await fs.readFile(path.join(dataDirA, 'erp-state.json'), 'utf8'));
+    assert.equal(erpAfterSale.cashbookEntries.length, 1);
+    assert.equal(erpAfterSale.cashbookEntries[0].category, 'sales_income');
+    assert.equal(erpAfterSale.cashbookEntries[0].amount, 64000);
+
+    // KDS Internal Staff Notes (create, read, cross-tenant isolated)
+    const noteRes = await reqJson(baseUrl, 'POST', '/api/ops/orders/POS-V3-TEST-1/notes', {
+      token: 'tok-owner-a',
+      body: { text: 'Less ice, extra shot' },
+    });
+    assert.equal(noteRes.status, 201);
+    assert.equal(noteRes.json.notes.length, 1);
+
+    const crossNote = await reqJson(baseUrl, 'GET', '/api/ops/orders/POS-V3-TEST-1/notes', {
+      token: 'tok-owner-b',
+    });
+    assert.equal(crossNote.status, 404, 'Tenant B MUST NOT read Tenant A KDS internal notes');
+
+    // Refund/Void MUST reverse Cashbook and restore Recipe BOM stock
+    const voidRes = await reqJson(baseUrl, 'PATCH', '/api/ops/orders/POS-V3-TEST-1', {
+      token: 'tok-owner-a',
+      body: { status: 'cancelled', paymentStatus: 'refunded', cancelReason: 'QA refund test' },
+    });
+    assert.equal(voidRes.status, 200);
+    assert.equal(voidRes.json.order.cashbookReversed, true, 'Voided paid order MUST reverse Cashbook');
+    assert.equal(voidRes.json.order.bomRestored, true, 'Cancelled order MUST restore Recipe BOM');
+
+    const boAfterRefund = JSON.parse(await fs.readFile(path.join(dataDirA, 'backoffice-state.json'), 'utf8'));
+    assert.equal(boAfterRefund.warehouseItems[0].stock, 1000, 'Restored warehouse stock MUST return to 1000g');
+
+    const erpAfterRefund = JSON.parse(await fs.readFile(path.join(dataDirA, 'erp-state.json'), 'utf8'));
+    assert.equal(erpAfterRefund.cashbookEntries.length, 2);
+    assert.equal(erpAfterRefund.cashbookEntries[0].category, 'reversal');
+
+    console.log('ALL_BACKOFFICE_V3_SECURITY_BUILDERS_AND_RND_TESTS_PASSED (16/16)');
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await fs.rm(tmpDir, { recursive: true, force: true });

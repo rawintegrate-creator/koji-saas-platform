@@ -32,8 +32,8 @@ async function run() {
       `SELECT filename FROM schema_migrations ORDER BY filename ASC`
     );
     assert.ok(
-      migRows.rows.length >= 9,
-      `Expected at least 9 migrations (001..009), found ${migRows.rows.length}`
+      migRows.rows.length >= 10,
+      `Expected at least 10 migrations (001..010), found ${migRows.rows.length}`
     );
 
     // 2. Provision two isolated tenants in PostgreSQL
@@ -155,6 +155,13 @@ async function run() {
       'tenant_commerce_entitlements',
       'commerce_loyalty_ledger',
       'commerce_order_feedback',
+      'navigation_versions',
+      'dynamic_form_definitions',
+      'dynamic_form_versions',
+      'dynamic_form_submissions',
+      'shift_template_versions',
+      'shift_execution_logs',
+      'rnd_release_snapshots',
     ];
     for (const tbl of rlsTables) {
       const rlsRow: { rows: Array<{ relforcerowsecurity: boolean }> } = await pool.query(
@@ -190,10 +197,55 @@ async function run() {
       c3.release();
     }
 
-    // 8. Verify rollback scripts 009 -> 008 -> 007 and clean forward re-apply of 007..009
+    // 7b. Non-superuser cross-tenant isolation on Migration 010 tables (navigation_versions & rnd_release_snapshots)
+    const c4 = await pool.connect();
+    try {
+      await c4.query('BEGIN');
+      await c4.query('SET LOCAL ROLE koji_rls_tester');
+      await c4.query("SELECT set_config('app.current_tenant_id', $1, true)", [tA]);
+      await c4.query(
+        `INSERT INTO navigation_versions (tenant_id, version_number, status, items, published_by)
+         VALUES ($1, 1, 'published', '[]'::jsonb, 'owner@alpha')
+         ON CONFLICT (tenant_id, version_number) DO NOTHING`,
+        [tA]
+      );
+      await c4.query(
+        `INSERT INTO rnd_release_snapshots (tenant_id, project_id, version_label, snapshot_hash, approval_ref, released_by)
+         VALUES ($1, 'rnd-rls-1', 'v1.0', 'sha256-rls', 'apr-1', 'owner@alpha')
+         ON CONFLICT (tenant_id, project_id, version_label) DO NOTHING`,
+        [tA]
+      );
+
+      let rndSpoofRejected = false;
+      try {
+        await c4.query('SAVEPOINT sp_rnd_b');
+        await c4.query(
+          `INSERT INTO rnd_release_snapshots (tenant_id, project_id, version_label, snapshot_hash, approval_ref, released_by)
+           VALUES ($1, 'rnd-rls-spoof', 'v1.0', 'sha256-spoof', 'apr-s', 'spoof@alpha')`,
+          [tB]
+        );
+      } catch {
+        rndSpoofRejected = true;
+        await c4.query('ROLLBACK TO SAVEPOINT sp_rnd_b');
+      }
+      assert.equal(rndSpoofRejected, true, 'RLS WITH CHECK must reject cross-tenant rnd_release_snapshots INSERT');
+
+      await c4.query("SELECT set_config('app.current_tenant_id', $1, true)", [tB]);
+      const crossNav = await c4.query(`SELECT * FROM navigation_versions WHERE published_by = 'owner@alpha'`);
+      assert.equal(crossNav.rows.length, 0, 'FORCE RLS must block cross-tenant navigation_versions SELECT');
+      const crossRnd = await c4.query(`SELECT * FROM rnd_release_snapshots WHERE project_id = 'rnd-rls-1'`);
+      assert.equal(crossRnd.rows.length, 0, 'FORCE RLS must block cross-tenant rnd_release_snapshots SELECT');
+      await c4.query('COMMIT');
+    } finally {
+      await c4.query('RESET app.current_tenant_id').catch(() => undefined);
+      c4.release();
+    }
+
+    // 8. Verify rollback scripts 010 -> 009 -> 008 -> 007 and clean forward re-apply of 007..010
     const rollbacksDir = path.resolve(ROOT_DIR, 'server', 'db', 'rollbacks');
     const migrationsDir = path.resolve(ROOT_DIR, 'server', 'db', 'migrations');
     for (const rb of [
+      '010_rollback_backoffice_v3.sql',
       '009_rollback_loyalty_and_feedback.sql',
       '008_rollback_commerce_hardening.sql',
       '007_rollback_public_commerce.sql',
@@ -205,11 +257,16 @@ async function run() {
       `SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'commerce_loyalty_ledger') AS exists`
     );
     assert.equal(afterRb.rows[0].exists, false, 'Rollback 009 must drop commerce_loyalty_ledger');
+    const afterRb10 = await pool.query<{ exists: boolean }>(
+      `SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'rnd_release_snapshots') AS exists`
+    );
+    assert.equal(afterRb10.rows[0].exists, false, 'Rollback 010 must drop rnd_release_snapshots');
 
     for (const fwd of [
       '007_public_commerce_and_storefront.sql',
       '008_commerce_hardening_and_redemptions.sql',
       '009_loyalty_ledger_and_feedback.sql',
+      '010_backoffice_v3_builders_and_rnd_hardening.sql',
     ]) {
       const fwdSql = await fs.readFile(path.join(migrationsDir, fwd), 'utf8');
       await pool.query(fwdSql);
@@ -218,7 +275,11 @@ async function run() {
     const afterFwd = await pool.query<{ exists: boolean }>(
       `SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'commerce_loyalty_ledger') AS exists`
     );
-    assert.equal(afterFwd.rows[0].exists, true, 'Forward re-apply of 007..009 must recreate commerce_loyalty_ledger');
+    assert.equal(afterFwd.rows[0].exists, true, 'Forward re-apply of 007..010 must recreate commerce_loyalty_ledger');
+    const afterFwd10 = await pool.query<{ exists: boolean }>(
+      `SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'rnd_release_snapshots') AS exists`
+    );
+    assert.equal(afterFwd10.rows[0].exists, true, 'Forward re-apply of 007..010 must recreate rnd_release_snapshots');
 
     await writeAuthoritativeStore('pg-rls-smoke.json', { ok: true, checkedAt: 12345 });
     const roundTrip = await readAuthoritativeStore<{ ok: boolean; checkedAt: number }>('pg-rls-smoke.json', {
@@ -228,7 +289,7 @@ async function run() {
     assert.equal(roundTrip.ok, true);
     assert.equal(roundTrip.checkedAt, 12345);
 
-    console.log('ALL_POSTGRESQL_MIGRATIONS_001_TO_009_ROLLBACKS_FORCE_RLS_AND_POOL_ISOLATION_TESTS_PASSED (8/8)');
+    console.log('ALL_POSTGRESQL_MIGRATIONS_001_TO_010_ROLLBACKS_FORCE_RLS_AND_POOL_ISOLATION_TESTS_PASSED (9/9)');
   } finally {
     await pool.end();
   }

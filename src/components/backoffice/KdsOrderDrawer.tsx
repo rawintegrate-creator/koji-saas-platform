@@ -67,6 +67,8 @@ interface KdsOrderDrawerProps {
   products?: KojiProduct[];
   storeConfig?: StoreConfig;
   canDeleteOrder?: boolean;
+  useServerOps?: boolean;
+  portalToken?: string | null;
   onClose: () => void;
   onUpdateOrder: (
     order: KojiOrder,
@@ -92,6 +94,8 @@ export const KdsOrderDrawer: React.FC<KdsOrderDrawerProps> = ({
   products = [],
   storeConfig,
   canDeleteOrder = false,
+  useServerOps = false,
+  portalToken = null,
   onClose,
   onUpdateOrder,
   onDeleteOrder,
@@ -144,11 +148,31 @@ export const KdsOrderDrawer: React.FC<KdsOrderDrawerProps> = ({
     }
   }, [order, activeTab]);
 
-  // Subscribe to staff-only internalNotes subcollection
+  // Subscribe to staff-only internalNotes (Server-Ops REST API or legacy Firestore subcollection)
   useEffect(() => {
     if (!order?.id) {
       setInternalNotes([]);
       return;
+    }
+    if (useServerOps) {
+      let cancelled = false;
+      const headers: Record<string, string> = {};
+      if (portalToken) headers.Authorization = `Bearer ${portalToken}`;
+      fetch(`/api/ops/orders/${encodeURIComponent(order.id)}/notes`, {
+        credentials: 'include',
+        headers,
+      })
+        .then(async (res) => {
+          if (!res.ok) return;
+          const data = (await res.json()) as { notes?: OrderInternalNote[] };
+          if (!cancelled && Array.isArray(data.notes)) {
+            setInternalNotes(data.notes);
+          }
+        })
+        .catch(() => undefined);
+      return () => {
+        cancelled = true;
+      };
     }
     const q = query(
       collection(db, 'orders', order.id, 'internalNotes'),
@@ -169,7 +193,7 @@ export const KdsOrderDrawer: React.FC<KdsOrderDrawerProps> = ({
       }
     );
     return () => unsub();
-  }, [order?.id]);
+  }, [order?.id, order?.updatedAt, useServerOps, portalToken]);
 
   useEffect(() => {
     if (notesScrollRef.current) {
@@ -221,6 +245,42 @@ export const KdsOrderDrawer: React.FC<KdsOrderDrawerProps> = ({
     if (!clean || sendingNote) return;
     setSendingNote(true);
     setNoteError(null);
+    if (useServerOps) {
+      try {
+        const csrfMatch =
+          typeof document !== 'undefined'
+            ? document.cookie.match(/(?:^|;\s*)koji_staff_csrf=([^;]+)/)
+            : null;
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+        };
+        if (portalToken) headers.Authorization = `Bearer ${portalToken}`;
+        if (csrfMatch?.[1]) headers['X-CSRF-Token'] = decodeURIComponent(csrfMatch[1]);
+        const res = await fetch(`/api/ops/orders/${encodeURIComponent(order.id)}/notes`, {
+          method: 'POST',
+          credentials: 'include',
+          headers,
+          body: JSON.stringify({ text: clean }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          notes?: OrderInternalNote[];
+        };
+        if (!res.ok) {
+          throw new Error(data.error || 'Gagal menyimpan catatan internal staf.');
+        }
+        if (Array.isArray(data.notes)) {
+          setInternalNotes(data.notes);
+        }
+        setNoteInput('');
+      } catch (err) {
+        setNoteError(err instanceof Error ? err.message : 'Gagal menyimpan catatan internal staf.');
+      } finally {
+        setSendingNote(false);
+      }
+      return;
+    }
     const noteId = `note-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     try {
       await setDoc(doc(db, 'orders', order.id, 'internalNotes', noteId), {

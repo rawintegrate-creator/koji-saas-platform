@@ -1,7 +1,7 @@
 #!/bin/sh
 set -e
 
-echo "=== [1/4] LIVE POSTGRESQL 16 MIGRATIONS (001-009), ROLLBACKS (009-007), FORCE RLS & POOL ISOLATION ==="
+echo "=== [1/4] LIVE POSTGRESQL 16 MIGRATIONS (001-010), ROLLBACKS (010-007), FORCE RLS & POOL ISOLATION ==="
 npx tsx server/db/postgresRls.test.ts
 
 echo "=== [2/4] KOJI SPACE MIGRATION DRY-RUN ==="

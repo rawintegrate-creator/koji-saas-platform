@@ -84,6 +84,20 @@ export interface ServerOrderRecord {
   stockRestored?: boolean;
   loyaltyCredited?: boolean;
   loyaltyReversed?: boolean;
+  cashbookPosted?: boolean;
+  cashbookEntryId?: string;
+  cashbookReversed?: boolean;
+  bomDeducted?: boolean;
+  bomRestored?: boolean;
+  internalNotes?: Array<{
+    id: string;
+    orderId: string;
+    senderUid: string;
+    senderName: string;
+    senderRole: string;
+    text: string;
+    createdAt: number;
+  }>;
   paidAt?: number;
   refundedAt?: number;
   createdAt: number;
@@ -223,6 +237,8 @@ export function registerOpsStoreRoutes(
   const ORDERS_FILE = path.resolve(rootDir, 'data', 'ops-orders.json');
   const SITE_CONFIG_FILE = path.resolve(rootDir, 'data', 'site-config.json');
   const MEMBERS_FILE = path.resolve(rootDir, 'data', 'members.json');
+  const ERP_STATE_FILE = path.resolve(rootDir, 'data', 'erp-state.json');
+  const BACKOFFICE_STATE_FILE = path.resolve(rootDir, 'data', 'backoffice-state.json');
 
   let opsLockChain: Promise<void> = Promise.resolve();
   async function withOpsLock<T>(fn: () => Promise<T>): Promise<T> {
@@ -350,6 +366,158 @@ export function registerOpsStoreRoutes(
       },
     };
     await writeJsonAtomic(SITE_CONFIG_FILE, nextConfig);
+    return true;
+  }
+
+  async function syncOrderCashbook(
+    order: ServerOrderRecord,
+    mode: 'sale' | 'reversal',
+    actor: string
+  ): Promise<{ posted: boolean; entryId?: string }> {
+    if (!order || order.total <= 0) return { posted: false };
+    const erp = await readJsonSafe<Record<string, unknown>>(ERP_STATE_FILE, {});
+    const entries: Array<Record<string, unknown>> = Array.isArray(erp.cashbookEntries)
+      ? [...(erp.cashbookEntries as Array<Record<string, unknown>>)]
+      : [];
+    const dateKey = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+
+    if (mode === 'sale') {
+      const existing = entries.find(
+        (e) => e.referenceType === 'pos_order' && e.referenceId === order.id
+      );
+      if (existing) return { posted: true, entryId: String(existing.id || `cb-pos-${order.id}`) };
+      const entryId = `cb-pos-${order.id}`;
+      entries.unshift({
+        id: entryId,
+        dateKey,
+        type: 'in',
+        category: 'sales_income',
+        amount: order.total,
+        description: `POS Sale ${order.orderNumber} (${order.paymentMethod} · ${order.customerName})`,
+        referenceType: 'pos_order',
+        referenceId: order.id,
+        approvalStatus: 'approved',
+        createdBy: actor,
+        approvedBy: actor,
+        createdAt: Date.now(),
+      });
+      await writeJsonAtomic(ERP_STATE_FILE, {
+        ...erp,
+        cashbookEntries: entries.slice(0, 3000),
+        updatedAt: Date.now(),
+      });
+      broadcastLiveEvent('backoffice:updated', { collection: 'erp', ts: Date.now() });
+      return { posted: true, entryId };
+    }
+
+    const existingRev = entries.find(
+      (e) => e.referenceType === 'pos_order_refund' && e.referenceId === order.id
+    );
+    if (existingRev) return { posted: true, entryId: String(existingRev.id || `cb-rev-${order.id}`) };
+    const revId = `cb-rev-${order.id}`;
+    entries.unshift({
+      id: revId,
+      dateKey,
+      type: 'out',
+      category: 'reversal',
+      amount: order.total,
+      description: `POS Void/Refund ${order.orderNumber}${order.cancelReason ? ` — ${order.cancelReason}` : ''}`,
+      referenceType: 'pos_order_refund',
+      referenceId: order.id,
+      reversalOfId: order.cashbookEntryId || `cb-pos-${order.id}`,
+      approvalStatus: 'approved',
+      createdBy: actor,
+      approvedBy: actor,
+      createdAt: Date.now(),
+    });
+    await writeJsonAtomic(ERP_STATE_FILE, {
+      ...erp,
+      cashbookEntries: entries.slice(0, 3000),
+      updatedAt: Date.now(),
+    });
+    broadcastLiveEvent('backoffice:updated', { collection: 'erp', ts: Date.now() });
+    return { posted: true, entryId: revId };
+  }
+
+  async function syncOrderRecipeBom(
+    order: ServerOrderRecord,
+    direction: 'decrement' | 'restore',
+    actor: string
+  ): Promise<boolean> {
+    const state = await readJsonSafe<Record<string, unknown>>(BACKOFFICE_STATE_FILE, {});
+    const warehouseItems = Array.isArray(state.warehouseItems)
+      ? [...(state.warehouseItems as Array<Record<string, unknown>>)]
+      : [];
+    const recipes = Array.isArray(state.recipes)
+      ? (state.recipes as Array<Record<string, unknown>>)
+      : [];
+    if (warehouseItems.length === 0 || recipes.length === 0) return false;
+
+    const deltas = new Map<string, number>();
+    for (const orderItem of order.items) {
+      const pid = String(orderItem.productId || '').toLowerCase();
+      const pname = String(orderItem.name || '').toLowerCase();
+      const recipe = recipes.find((r) => {
+        const rpId = String(r.productId || '').toLowerCase();
+        const rpName = String(r.productName || '').toLowerCase();
+        return (pid && rpId === pid) || (pname && rpName === pname);
+      });
+      if (!recipe || !Array.isArray(recipe.ingredients)) continue;
+      for (const rawIng of recipe.ingredients as Array<Record<string, unknown>>) {
+        const wId = String(rawIng.warehouseItemId || rawIng.itemId || '').trim();
+        const qtyPerUnit = Number(rawIng.qty ?? rawIng.amount ?? rawIng.quantity ?? 0);
+        if (!wId || !Number.isFinite(qtyPerUnit) || qtyPerUnit <= 0) continue;
+        deltas.set(wId, (deltas.get(wId) || 0) + qtyPerUnit * orderItem.qty);
+      }
+    }
+    if (deltas.size === 0) return false;
+
+    const sign = direction === 'restore' ? 1 : -1;
+    const now = Date.now();
+    const newLogs: Array<Record<string, unknown>> = [];
+    let changed = false;
+    let idx = 0;
+
+    const updatedItems = warehouseItems.map((item) => {
+      const itemId = String(item.id || '').trim();
+      const delta = deltas.get(itemId);
+      if (!delta) return item;
+      const stockKey = typeof item.stock === 'number' ? 'stock' : 'currentStock';
+      const curStock = Number(item[stockKey] ?? 0);
+      const nextStock = Math.max(0, Number((curStock + sign * delta).toFixed(3)));
+      changed = true;
+      idx += 1;
+      newLogs.push({
+        id: `inv-${now}-${idx}`,
+        itemId,
+        itemName: String(item.name || itemId),
+        delta: Number((sign * delta).toFixed(3)),
+        reason:
+          direction === 'decrement'
+            ? `POS BOM auto-deduct ${order.orderNumber}`
+            : `POS BOM restore ${order.orderNumber}`,
+        orderId: order.id,
+        createdBy: actor,
+        createdAt: now,
+      });
+      return {
+        ...item,
+        [stockKey]: nextStock,
+        updatedAt: now,
+      };
+    });
+
+    if (!changed) return false;
+    const existingLogs = Array.isArray(state.inventoryLogs)
+      ? (state.inventoryLogs as Array<Record<string, unknown>>)
+      : [];
+    await writeJsonAtomic(BACKOFFICE_STATE_FILE, {
+      ...state,
+      warehouseItems: updatedItems,
+      inventoryLogs: [...newLogs, ...existingLogs].slice(0, 2000),
+      updatedAt: now,
+    });
+    broadcastLiveEvent('backoffice:updated', { collection: 'warehouseItems', ts: now });
     return true;
   }
 
@@ -517,6 +685,20 @@ export function registerOpsStoreRoutes(
       const stockChanged = await adjustStockInSiteConfig(items, 'decrement').catch(() => false);
       record.stockDecremented = stockChanged;
 
+      const bomChanged = await syncOrderRecipeBom(record, 'decrement', caller?.email || 'storefront').catch(
+        () => false
+      );
+      record.bomDeducted = bomChanged;
+
+      if (isInitialPaid) {
+        const cb = await syncOrderCashbook(record, 'sale', caller?.email || 'pos-system').catch(() => ({
+          posted: false as const,
+          entryId: undefined,
+        }));
+        record.cashbookPosted = cb.posted;
+        record.cashbookEntryId = cb.entryId;
+      }
+
       if (isInitialPaid && record.memberId && record.memberId !== 'KJ-GUEST') {
         const credited = await applyMemberOrderLoyalty({
           memberRef: record.memberId,
@@ -605,9 +787,14 @@ export function registerOpsStoreRoutes(
 
         let stockRestored = Boolean(current.stockRestored);
         let stockChanged = false;
+        let bomRestored = Boolean(current.bomRestored);
         if (nextStatus === 'cancelled' && current.stockDecremented && !stockRestored) {
           stockChanged = await adjustStockInSiteConfig(current.items, 'restore').catch(() => false);
           stockRestored = stockChanged || stockRestored;
+        }
+        if (nextStatus === 'cancelled' && current.bomDeducted && !bomRestored) {
+          const okBom = await syncOrderRecipeBom(current, 'restore', 'customer-cancel').catch(() => false);
+          bomRestored = okBom || bomRestored;
         }
 
         const updated: ServerOrderRecord = {
@@ -615,6 +802,7 @@ export function registerOpsStoreRoutes(
           paymentStatus: nextPay,
           status: nextStatus,
           stockRestored,
+          bomRestored,
           updatedAt: now,
         };
         orders[idx] = updated;
@@ -684,12 +872,24 @@ export function registerOpsStoreRoutes(
       let earnedPoints = current.earnedPoints || 0;
       let loyaltyCredited = Boolean(current.loyaltyCredited);
       let loyaltyReversed = Boolean(current.loyaltyReversed);
+      let cashbookPosted = Boolean(current.cashbookPosted);
+      let cashbookEntryId = current.cashbookEntryId;
+      let cashbookReversed = Boolean(current.cashbookReversed);
+      let bomRestored = Boolean(current.bomRestored);
       let paidAt = current.paidAt;
       let refundedAt = current.refundedAt;
 
       const eligibleNet = Math.max(0, current.subtotal - current.discount);
       if (isBecomingPaid && !paidAt) {
         paidAt = now;
+      }
+      if (isBecomingPaid && !cashbookPosted && !cashbookReversed) {
+        const cb = await syncOrderCashbook(current, 'sale', caller.email).catch(() => ({
+          posted: false as const,
+          entryId: undefined,
+        }));
+        cashbookPosted = cb.posted;
+        cashbookEntryId = cb.entryId;
       }
       if (isBecomingPaid && !loyaltyCredited && !loyaltyReversed) {
         const computedPts = eligibleNet > 0 ? Math.floor(eligibleNet / 5000) : 0;
@@ -707,6 +907,25 @@ export function registerOpsStoreRoutes(
       if (isCancellingOrRefunding) {
         if (nextPayRaw === 'refunded' && !refundedAt) {
           refundedAt = now;
+        }
+        if (current.bomDeducted && !bomRestored) {
+          const okBom = await syncOrderRecipeBom(current, 'restore', caller.email).catch(() => false);
+          bomRestored = okBom || bomRestored;
+        }
+        if ((cashbookPosted || current.paymentStatus === 'paid') && !cashbookReversed) {
+          const cbRev = await syncOrderCashbook(
+            {
+              ...current,
+              cashbookEntryId,
+              cancelReason:
+                body.cancelReason !== undefined
+                  ? sanitizeShortText(body.cancelReason, 240)
+                  : current.cancelReason,
+            },
+            'reversal',
+            caller.email
+          ).catch(() => ({ posted: false as const, entryId: undefined }));
+          if (cbRev.posted) cashbookReversed = true;
         }
         if (loyaltyCredited && !loyaltyReversed && current.memberId && current.memberId !== 'KJ-GUEST') {
           const ok = await applyMemberOrderLoyalty({
@@ -740,6 +959,10 @@ export function registerOpsStoreRoutes(
           body.changeAmount !== undefined ? clampMoney(body.changeAmount) : current.changeAmount,
         earnedPoints,
         stockRestored,
+        bomRestored,
+        cashbookPosted,
+        cashbookEntryId,
+        cashbookReversed,
         loyaltyCredited,
         loyaltyReversed,
         paidAt,
@@ -794,6 +1017,71 @@ export function registerOpsStoreRoutes(
     }
     broadcastLiveEvent('orders:updated', { orderId: id, action: 'deleted' });
     res.json({ ok: true });
+  });
+
+  // GET KDS internal staff notes (tenant-scoped, authenticated staff only)
+  app.get('/api/ops/orders/:id/notes', async (req: Request, res: Response) => {
+    const caller = await resolveStaffCaller(req);
+    if (!caller) {
+      res.status(401).json({ error: 'Login staf diperlukan untuk membaca catatan internal.' });
+      return;
+    }
+    const id = sanitizeShortText(req.params.id, 64);
+    const orders = await readOrders();
+    const order = orders.find((o) => o.id === id || o.orderNumber === id);
+    if (!order) {
+      res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+      return;
+    }
+    res.json({ notes: Array.isArray(order.internalNotes) ? order.internalNotes : [] });
+  });
+
+  // POST KDS internal staff note (tenant-scoped, authenticated staff only + CSRF)
+  app.post('/api/ops/orders/:id/notes', async (req: Request, res: Response) => {
+    const caller = await resolveStaffCaller(req);
+    if (!caller) {
+      res.status(401).json({ error: 'Login staf diperlukan untuk menambah catatan internal.' });
+      return;
+    }
+    if (!verifyCsrfForCookieMutation(req)) {
+      res.status(403).json({ error: 'Permintaan tidak valid.' });
+      return;
+    }
+    const text = sanitizeShortText((req.body || {}).text, 500);
+    if (!text) {
+      res.status(400).json({ error: 'Isi catatan internal tidak boleh kosong.' });
+      return;
+    }
+    const id = sanitizeShortText(req.params.id, 64);
+
+    const result = await withOpsLock(async () => {
+      const orders = await readOrders();
+      const idx = orders.findIndex((o) => o.id === id || o.orderNumber === id);
+      if (idx === -1) return null;
+      const target = orders[idx];
+      const now = Date.now();
+      const note = {
+        id: `note-${now}-${crypto.randomBytes(3).toString('hex')}`,
+        orderId: target.id,
+        senderUid: caller.account.id,
+        senderName: (caller.account.name || caller.email).trim().slice(0, 80),
+        senderRole: caller.role,
+        text,
+        createdAt: now,
+      };
+      const existingNotes = Array.isArray(target.internalNotes) ? target.internalNotes : [];
+      const nextNotes = [...existingNotes, note].slice(-100);
+      orders[idx] = { ...target, internalNotes: nextNotes, updatedAt: now };
+      await writeOrders(orders);
+      return { orderId: target.id, note, notes: nextNotes };
+    });
+
+    if (!result) {
+      res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+      return;
+    }
+    broadcastLiveEvent('orders:updated', { orderId: result.orderId, action: 'note_added' });
+    res.status(201).json({ note: result.note, notes: result.notes });
   });
 
   // Daily Ops / Shift Closing Summary (Z-Report)
