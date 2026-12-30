@@ -9,10 +9,111 @@ export interface AuthoritativeTenantContext {
   tenantId: string;
   tenantSlug: string;
   tenantStatus: PlatformTenant['status'];
-  resolutionSource: 'membership' | 'platform_switch' | 'public_domain' | 'public_slug' | 'public_tenant_id';
+  resolutionSource:
+    | 'membership'
+    | 'platform_switch'
+    | 'public_domain'
+    | 'public_subdomain'
+    | 'public_slug';
   actorEmail: string | null;
   actorRole: string | null;
   isPlatformOperator: boolean;
+}
+
+export type HostRouteDecision =
+  | { kind: 'platform'; host: string }
+  | {
+      kind: 'tenant';
+      host: string;
+      tenant: PlatformTenant;
+      source: 'public_domain' | 'public_subdomain';
+    };
+
+function getPlatformPublicHosts(): Set<string> {
+  const configured = (process.env.PLATFORM_PUBLIC_HOSTS || 'usekoji.rawdigital.tech')
+    .split(',')
+    .map((h) => h.trim().toLowerCase().replace(/:\d+$/, ''))
+    .filter(Boolean);
+  return new Set(configured);
+}
+
+function getTenantSubdomainBase(): string {
+  return (process.env.KOJI_TENANT_BASE_DOMAIN || 'rawdigital.tech')
+    .trim()
+    .toLowerCase()
+    .replace(/^\.+/, '')
+    .replace(/:\d+$/, '');
+}
+
+/**
+ * Pure, deterministic host-header router separating:
+ *  - `usekoji.rawdigital.tech` -> Public KOJI Platform (`/`, `/discover`)
+ *  - `{slug}.rawdigital.tech` -> Tenant Storefront (exact slug match; `kojispace` exact label -> `koji-space`)
+ *  - Verified Custom Domain -> Exact match in tenant storefront configs
+ *  - Suspended/cancelled tenant -> throws 403 TENANT_SUSPENDED
+ *  - Unknown host -> throws 404 TENANT_UNRESOLVED (NEVER falls back to KOJI SPACE!)
+ */
+export function resolveHostRoute(params: {
+  rawHost: string;
+  tenants: PlatformTenant[];
+  customDomainMap: Record<string, string>; // lower(domain) -> tenantId
+}): HostRouteDecision {
+  const host = String(params.rawHost || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase()
+    .replace(/:\d+$/, '');
+
+  if (!host) {
+    throw new AuthorizationError(404, 'TENANT_UNRESOLVED', 'Empty host cannot be resolved.');
+  }
+
+  // 1. Official KOJI Public Platform Host (`usekoji.rawdigital.tech`)
+  if (getPlatformPublicHosts().has(host)) {
+    return { kind: 'platform', host };
+  }
+
+  // 2. Exact Verified Custom Domain lookup
+  const customTenantId = params.customDomainMap[host];
+  if (customTenantId) {
+    const matched = params.tenants.find((t) => t.id === customTenantId);
+    if (!matched) {
+      throw new AuthorizationError(404, 'TENANT_NOT_FOUND', 'Configured domain tenant does not exist.');
+    }
+    if (matched.status === 'suspended' || matched.status === 'cancelled') {
+      throw new AuthorizationError(403, 'TENANT_SUSPENDED', `Storefront is currently ${matched.status}.`);
+    }
+    return { kind: 'tenant', host, tenant: matched, source: 'public_domain' };
+  }
+
+  // 3. Exact Tenant Subdomain under `*.rawdigital.tech` (single-label subdomain ONLY; zero substring matching!)
+  const baseDomain = getTenantSubdomainBase();
+  const suffix = `.${baseDomain}`;
+  if (baseDomain && host.endsWith(suffix)) {
+    const subLabel = host.slice(0, -suffix.length);
+    if (subLabel && !subLabel.includes('.')) {
+      const normalizedCompact = subLabel.replace(/-/g, '');
+      const matched = params.tenants.find(
+        (t) =>
+          t.slug.toLowerCase() === subLabel ||
+          // Allows exact canonical `kojispace.rawdigital.tech` -> `koji-space` without any substring matching
+          (subLabel === 'kojispace' && t.slug.toLowerCase() === 'koji-space') ||
+          t.slug.toLowerCase().replace(/-/g, '') === normalizedCompact
+      );
+      if (matched) {
+        if (matched.status === 'suspended' || matched.status === 'cancelled') {
+          throw new AuthorizationError(403, 'TENANT_SUSPENDED', `Storefront is currently ${matched.status}.`);
+        }
+        return { kind: 'tenant', host, tenant: matched, source: 'public_subdomain' };
+      }
+    }
+  }
+
+  throw new AuthorizationError(
+    404,
+    'TENANT_UNRESOLVED',
+    `Unregistered or unverified domain "${host}". Refusing fallback.`
+  );
 }
 
 function getActiveMemberships(caller: ResolvedStaffCaller): Array<{ tenantId: string; role: string; status: string }> {
@@ -27,13 +128,7 @@ function getActiveMemberships(caller: ResolvedStaffCaller): Array<{ tenantId: st
 
 /**
  * Resolves the authoritative TenantContext for an authenticated staff/platform request.
- *
- * Security invariants:
- * - Non-platform actors CANNOT spoof tenantId via body, query, or header.
- * - Attempting to target an unauthorized tenant throws 403 CROSS_TENANT_ACCESS_DENIED.
- * - Missing membership throws 403 TENANT_CONTEXT_MISSING (fail closed).
- * - Suspended/cancelled tenants throw 403 TENANT_SUSPENDED for tenant actors.
- * - Platform operators explicitly switching tenant context are audited.
+ * Non-platform actors CANNOT spoof tenantId via body, query, or header.
  */
 export async function resolveAuthenticatedTenantContext(
   req: Request,
@@ -48,7 +143,6 @@ export async function resolveAuthenticatedTenantContext(
   const isPlatformOp = isPlatformAdminCaller(caller);
   const memberships = getActiveMemberships(caller);
 
-  // Explicit tenant switch headers/params (NEVER trusted unless verified against memberships or platform admin)
   const headerTenant = String(req.headers['x-koji-tenant-id'] || '').trim();
   const queryTenant = typeof req.query.tenantId === 'string' ? req.query.tenantId.trim() : '';
   const bodyTenant =
@@ -81,11 +175,7 @@ export async function resolveAuthenticatedTenantContext(
     }
   } else {
     if (memberships.length === 0) {
-      throw new AuthorizationError(
-        403,
-        'TENANT_CONTEXT_MISSING',
-        'No active tenant membership found for this account.'
-      );
+      throw new AuthorizationError(403, 'TENANT_CONTEXT_MISSING', 'No active tenant membership found for this account.');
     }
 
     if (requestedTenantId) {
@@ -128,9 +218,10 @@ export async function resolveAuthenticatedTenantContext(
  * Resolves a public storefront / kiosk / display request to a VERIFIED tenant identity.
  *
  * Security invariants:
- * - NO substring matching (`host.includes('kojispace')` is FORBIDDEN).
- * - NO silent fallback to `tenant-koji-space` on unknown or unverified domains!
- * - Rejects suspended or cancelled tenants safely (403).
+ * - NEVER trusts arbitrary `X-Koji-Tenant-Id` from unauthenticated guests!
+ * - Resolves strictly from verified Host / Subdomain / Registered Slug.
+ * - Rejects `usekoji.rawdigital.tech` as platform-only (never resolves to a tenant).
+ * - Rejects unknown/unverified domains (`404`) and suspended tenants (`403`) with ZERO fallback to KOJI SPACE.
  */
 export async function resolvePublicTenantContext(
   req: Request,
@@ -145,15 +236,12 @@ export async function resolvePublicTenantContext(
   const slugInput = String(req.query.slug || req.headers['x-koji-tenant-slug'] || '')
     .trim()
     .toLowerCase();
-  const explicitTenantId = String(
-    req.query.tenantId || req.headers['x-koji-tenant-id'] || ''
-  ).trim();
 
   const tenants = await platformStore.listTenants();
 
-  // 1. Exact registered slug match
+  // 1. Exact registered slug match (e.g. /s/:slug)
   if (slugInput) {
-    const matched = tenants.find((t) => t.slug.toLowerCase() === slugInput || t.id === slugInput);
+    const matched = tenants.find((t) => t.slug.toLowerCase() === slugInput);
     if (!matched) {
       throw new AuthorizationError(404, 'TENANT_NOT_FOUND', `Unregistered tenant slug: "${slugInput}".`);
     }
@@ -171,42 +259,29 @@ export async function resolvePublicTenantContext(
     };
   }
 
-  // 2. Exact verified custom domain match from storefrontConfigs
-  if (hostInput && hostInput !== 'localhost' && hostInput !== '127.0.0.1' && ecosystemStore) {
-    for (const t of tenants) {
-      const cfg = await ecosystemStore.getStorefrontConfig(t.id);
-      const cfgDomain = String(cfg.domain || '').trim().toLowerCase().replace(/:\d+$/, '');
-      if (cfgDomain && cfgDomain === hostInput) {
-        if (t.status === 'suspended' || t.status === 'cancelled') {
-          throw new AuthorizationError(403, 'TENANT_SUSPENDED', 'This storefront is currently unavailable.');
-        }
-        return {
-          tenantId: t.id,
-          tenantSlug: t.slug,
-          tenantStatus: t.status,
-          resolutionSource: 'public_domain',
-          actorEmail: null,
-          actorRole: 'public',
-          isPlatformOperator: false,
-        };
+  // 2. Host / Subdomain / Verified Custom Domain resolution
+  if (hostInput && hostInput !== 'localhost' && hostInput !== '127.0.0.1' && hostInput !== '[::1]') {
+    const customDomainMap: Record<string, string> = {};
+    if (ecosystemStore) {
+      for (const t of tenants) {
+        const cfg = await ecosystemStore.getStorefrontConfig(t.id);
+        const cfgDomain = String(cfg.domain || '').trim().toLowerCase().replace(/:\d+$/, '');
+        if (cfgDomain) customDomainMap[cfgDomain] = t.id;
       }
     }
-  }
-
-  // 3. Explicit registered tenantId (e.g. kiosk / QR table / explicit storefront link)
-  if (explicitTenantId) {
-    const matched = tenants.find((t) => t.id === explicitTenantId || t.slug === explicitTenantId);
-    if (!matched) {
-      throw new AuthorizationError(404, 'TENANT_NOT_FOUND', `Unregistered tenant: "${explicitTenantId}".`);
-    }
-    if (matched.status === 'suspended' || matched.status === 'cancelled') {
-      throw new AuthorizationError(403, 'TENANT_SUSPENDED', 'This storefront is currently unavailable.');
+    const decision = resolveHostRoute({ rawHost: hostInput, tenants, customDomainMap });
+    if (decision.kind === 'platform') {
+      throw new AuthorizationError(
+        400,
+        'PLATFORM_HOST_NOT_TENANT',
+        'Public platform host does not resolve to a tenant storefront.'
+      );
     }
     return {
-      tenantId: matched.id,
-      tenantSlug: matched.slug,
-      tenantStatus: matched.status,
-      resolutionSource: 'public_tenant_id',
+      tenantId: decision.tenant.id,
+      tenantSlug: decision.tenant.slug,
+      tenantStatus: decision.tenant.status,
+      resolutionSource: decision.source,
       actorEmail: null,
       actorRole: 'public',
       isPlatformOperator: false,
@@ -216,6 +291,6 @@ export async function resolvePublicTenantContext(
   throw new AuthorizationError(
     404,
     'TENANT_UNRESOLVED',
-    'Could not resolve a verified tenant for this domain or request. Refusing silent fallback.'
+    'Could not resolve a verified tenant from host or registered slug. Refusing silent fallback.'
   );
 }

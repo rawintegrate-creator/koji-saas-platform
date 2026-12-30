@@ -29,15 +29,19 @@ import {
   type PaymentProvider,
   type StorefrontConfigSnapshot,
   type StorefrontDayHours,
+  type TenantCommerceEntitlements,
   type VoucherRecord,
+  type VoucherRedemptionRecord,
 } from './commerceTypes';
 
 export interface TenantCommerceState {
   draft: StorefrontConfigSnapshot | null;
   published: StorefrontConfigSnapshot | null;
   versions: StorefrontConfigSnapshot[];
+  entitlements: TenantCommerceEntitlements;
   deliveryZones: DeliveryZoneRecord[];
   vouchers: VoucherRecord[];
+  voucherRedemptions: VoucherRedemptionRecord[];
   carts: CartRecord[];
   orders: CommerceOrderTrackingRecord[];
   payments: PaymentAttemptRecord[];
@@ -131,13 +135,30 @@ export function defaultStorefrontSnapshot(
   };
 }
 
+export function defaultCommerceEntitlements(): TenantCommerceEntitlements {
+  return {
+    storefront: true,
+    discovery: true,
+    guestCheckout: true,
+    delivery: true,
+    pickup: true,
+    scheduledOrder: true,
+    liveChat: true,
+    loyalty: true,
+    updatedBy: 'system',
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 function emptyState(): TenantCommerceState {
   return {
     draft: null,
     published: null,
     versions: [],
+    entitlements: defaultCommerceEntitlements(),
     deliveryZones: [],
     vouchers: [],
+    voucherRedemptions: [],
     carts: [],
     orders: [],
     payments: [],
@@ -153,6 +174,7 @@ export class CommerceStore {
   private readonly siteConfigBaseFile: string;
   private readonly opsOrdersBaseFile: string;
   private readonly discoveryFile: string;
+  private readonly tenantLocks = new Map<string, Promise<void>>();
 
   constructor(rootDir: string) {
     this.rootDir = rootDir;
@@ -162,13 +184,79 @@ export class CommerceStore {
     this.discoveryFile = path.resolve(rootDir, 'data', 'discovery-index.json');
   }
 
+  /**
+   * Serializes critical mutations (checkout + voucher redemption) per tenant to eliminate
+   * TOCTOU concurrency race conditions on voucher usage limits.
+   */
+  async withTenantLock<T>(tenantId: string, fn: () => Promise<T>): Promise<T> {
+    const prev = this.tenantLocks.get(tenantId) || Promise.resolve();
+    let release!: () => void;
+    const next = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const chained = prev.then(() => next);
+    this.tenantLocks.set(tenantId, chained);
+    await prev;
+    try {
+      return await fn();
+    } finally {
+      release();
+      if (this.tenantLocks.get(tenantId) === chained) {
+        this.tenantLocks.delete(tenantId);
+      }
+    }
+  }
+
   async loadTenantState(tenantId: string): Promise<TenantCommerceState> {
     const raw = await readTenantAuthoritativeStore<Partial<TenantCommerceState> | null>(
       this.commerceBaseFile,
       tenantId,
       null
     );
-    return { ...emptyState(), ...(raw || {}) };
+    const base = emptyState();
+    return {
+      ...base,
+      ...(raw || {}),
+      entitlements: { ...base.entitlements, ...(raw?.entitlements || {}) },
+      voucherRedemptions: Array.isArray(raw?.voucherRedemptions) ? raw.voucherRedemptions : [],
+    };
+  }
+
+  async getCommerceEntitlements(tenantId: string): Promise<TenantCommerceEntitlements> {
+    const state = await this.loadTenantState(tenantId);
+    return state.entitlements;
+  }
+
+  async updateCommerceEntitlements(
+    tenantId: string,
+    patch: Partial<Omit<TenantCommerceEntitlements, 'updatedBy' | 'updatedAt'>>,
+    actorEmail: string
+  ): Promise<TenantCommerceEntitlements> {
+    return this.withTenantLock(tenantId, async () => {
+      const state = await this.loadTenantState(tenantId);
+      state.entitlements = {
+        ...state.entitlements,
+        ...patch,
+        updatedBy: actorEmail,
+        updatedAt: new Date().toISOString(),
+      };
+      await this.saveTenantState(tenantId, state);
+      recordAuditEvent({
+        actorUserId: actorEmail,
+        actorRole: 'platform_owner',
+        tenantId,
+        action: 'platform.commerce_entitlements_updated',
+        targetType: 'tenant_commerce_entitlements',
+        targetId: tenantId,
+        reason: JSON.stringify(patch),
+      });
+      return state.entitlements;
+    });
+  }
+
+  async isLiveChatEnabled(tenantId: string): Promise<boolean> {
+    const ent = await this.getCommerceEntitlements(tenantId);
+    return ent.liveChat !== false;
   }
 
   async saveTenantState(tenantId: string, state: TenantCommerceState): Promise<void> {
@@ -306,7 +394,7 @@ export class CommerceStore {
     const category = (filters.category || '').trim().toLowerCase();
     const city = (filters.city || '').trim().toLowerCase();
 
-    return Object.values(index)
+    const rawMatches = Object.values(index)
       .filter((entry) => {
         // Hard security boundary: suspended/cancelled/unpublished/unlisted NEVER appear!
         if (!activeTenantIds.has(entry.tenantId)) return false;
@@ -322,8 +410,18 @@ export class CommerceStore {
           if (!hay.includes(q)) return false;
         }
         return true;
-      })
-      .sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured) || b.popularityScore - a.popularityScore);
+      });
+
+    // Backend enforcement: also verify Superadmin `discovery` & `storefront` entitlements per tenant
+    const entitled: DiscoveryEntry[] = [];
+    for (const entry of rawMatches) {
+      const ent = await this.getCommerceEntitlements(entry.tenantId);
+      if (ent.storefront && ent.discovery) {
+        entitled.push(entry);
+      }
+    }
+
+    return entitled.sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured) || b.popularityScore - a.popularityScore);
   }
 
   async updateDiscoveryAdminFlags(

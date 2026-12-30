@@ -34,7 +34,7 @@ import { registerEcosystemRoutes } from './server/platform/ecosystemRoutes';
 import { registerEnterpriseDomainRoutes } from './server/platform/enterpriseDomainsRoutes';
 import { registerCommerceRoutes } from './server/commerce/commerceRoutes';
 import { createTenantIsolationMiddleware, getActiveRequestTenantId } from './server/platform/tenantAsyncContext';
-import { resolvePublicTenantContext } from './server/platform/tenantResolver';
+import { resolveHostRoute, resolvePublicTenantContext } from './server/platform/tenantResolver';
 import { AuthorizationError } from './server/platform/tenantContext';
 import { deleteTenantAuthoritativeStore } from './server/db/pgDocumentStore';
 
@@ -208,7 +208,7 @@ async function startServer() {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Access-Control-Allow-Credentials', 'true');
       res.setHeader('Vary', 'Origin');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-Order-Number, X-Sender-Uid, X-Koji-Tenant-Id, X-Koji-Tenant-Slug');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-Order-Number, X-Sender-Uid, X-Koji-Tenant-Id, X-Koji-Tenant-Slug, X-Cart-Token, X-Tracking-Token, X-Guest-Session');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
       if (req.method === 'OPTIONS') {
         res.status(204).end();
@@ -252,12 +252,13 @@ async function startServer() {
     staffAuth.resolveAuthenticatedCaller,
     staffAuth.verifyCsrfForCookieMutation
   );
-  registerCommerceRoutes(
+  const commerceStore = registerCommerceRoutes(
     app,
     __dirname,
     platformStore,
     staffAuth.resolveAuthenticatedCaller,
-    staffAuth.verifyCsrfForCookieMutation
+    staffAuth.verifyCsrfForCookieMutation,
+    ecosystemStore
   );
   registerLiveStreamRoute(app, staffAuth.resolveAuthenticatedCaller, async (tenantOrSlug) => {
     const clean = tenantOrSlug.trim().toLowerCase();
@@ -266,13 +267,36 @@ async function startServer() {
     return found ? { id: found.id, status: found.status } : null;
   });
 
-  // Authoritative public storefront host / slug resolver (NO substring matching, NO silent fallback)
+  // Authoritative public host / subdomain / slug resolver (NO substring matching, NO silent fallback)
   app.get('/api/public/resolve-tenant', async (req, res) => {
     try {
+      const explicitSlug = String(req.query.slug || req.headers['x-koji-tenant-slug'] || '').trim();
+      const rawHost = String(req.query.host || req.headers['x-forwarded-host'] || req.headers.host || '').trim();
+
+      // Check platform host separation first when resolving by Host header
+      if (!explicitSlug && rawHost) {
+        const cleanHost = rawHost.split(',')[0].trim().toLowerCase().replace(/:\d+$/, '');
+        if (cleanHost && cleanHost !== 'localhost' && cleanHost !== '127.0.0.1' && cleanHost !== '[::1]') {
+          const tenants = await platformStore.listTenants();
+          const customDomainMap: Record<string, string> = {};
+          for (const t of tenants) {
+            const cfg = await ecosystemStore.getStorefrontConfig(t.id);
+            const cfgDomain = String(cfg.domain || '').trim().toLowerCase().replace(/:\d+$/, '');
+            if (cfgDomain) customDomainMap[cfgDomain] = t.id;
+          }
+          const decision = resolveHostRoute({ rawHost: cleanHost, tenants, customDomainMap });
+          if (decision.kind === 'platform') {
+            res.json({ resolved: true, kind: 'platform', host: decision.host });
+            return;
+          }
+        }
+      }
+
       const ctx = await resolvePublicTenantContext(req, platformStore, ecosystemStore);
       const storefront = await ecosystemStore.getStorefrontConfig(ctx.tenantId);
       res.json({
         resolved: true,
+        kind: 'tenant',
         tenantId: ctx.tenantId,
         tenantSlug: ctx.tenantSlug,
         status: ctx.tenantStatus,
@@ -339,7 +363,8 @@ async function startServer() {
     __dirname,
     staffAuth.resolveAuthenticatedCaller,
     staffAuth.verifyCsrfForCookieMutation,
-    notificationStore
+    notificationStore,
+    (tid) => commerceStore.isLiveChatEnabled(tid)
   );
   registerKnowledgeStoreRoutes(
     app,

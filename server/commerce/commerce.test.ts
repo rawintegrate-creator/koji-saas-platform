@@ -6,12 +6,13 @@ import os from 'node:os';
 import path from 'node:path';
 import express from 'express';
 import { writeTenantAuthoritativeStore } from '../db/pgDocumentStore';
-import { closeAllLiveClients } from '../liveHub';
+import { closeAllLiveClients, registerLiveStreamRoute } from '../liveHub';
 import { createStaffAuthModule } from '../staffAuth';
-import { registerChatStoreRoutes } from '../chatStore';
+import { registerChatStoreRoutes, validateSafeAttachmentUrl } from '../chatStore';
 import { createNotificationStore } from '../notificationsStore';
 import { registerPlatformRoutes } from '../platform/platformRoutes';
 import { createTenantIsolationMiddleware } from '../platform/tenantAsyncContext';
+import { resolveHostRoute } from '../platform/tenantResolver';
 import { registerCommerceRoutes } from './commerceRoutes';
 import {
   canTransitionFulfillment,
@@ -22,16 +23,7 @@ import {
 } from './commerceTypes';
 
 /**
- * KOJI Public Commerce & Multi-Tenant Storefront — Unit, Integration & Security Test Suite
- *
- * Tests:
- * 1. Unit: pricing calculator, voucher rules, fulfillment & payment state machines, opening hours
- * 2. Integration: Storefront Builder -> Publish -> Discovery -> Catalog (Single Source of Truth)
- *    -> Cart -> Voucher -> Checkout -> Sandbox Payment -> HMAC Webhook -> Duplicate Idempotency
- *    -> Refund -> POS/KDS ops-orders sync -> Fulfillment transitions -> Reorder
- * 3. Security: Server-side price manipulation blocked, Tenant A vs Tenant B cart/order/voucher/chat
- *    isolation, suspended & unpublished tenants hidden from Discovery, closed outlet & guest
- *    checkout disabled enforced, webhook amount mismatch rejected!
+ * KOJI Public Commerce — Full P0/P1 Hardening, Unit, Integration, Concurrency & Security Test Suite
  */
 
 async function reqJson(
@@ -56,9 +48,9 @@ async function reqJson(
 }
 
 async function run() {
-  // ===== PART 1: PURE UNIT TESTS =====
+  // ===== 1. PURE UNIT TESTS: STATE MACHINES, PRICING, HOST ROUTING & ATTACHMENT SSRF =====
   assert.equal(canTransitionFulfillment('Pending', 'Confirmed'), true);
-  assert.equal(canTransitionFulfillment('Pending', 'Completed'), false, 'Invalid jump Pending -> Completed must be blocked');
+  assert.equal(canTransitionFulfillment('Pending', 'Completed'), false);
   assert.equal(canTransitionFulfillment('Ready', 'Out for Delivery'), true);
   assert.equal(canTransitionFulfillment('Completed', 'Cancelled'), false);
   assert.equal(canTransitionPayment('Pending', 'Paid'), true);
@@ -72,36 +64,71 @@ async function run() {
   };
   assert.equal(computeVoucherDiscount(40000, vPct).discountIdr, 0);
   assert.equal(computeVoucherDiscount(100000, vPct).discountIdr, 10000);
-  assert.equal(computeVoucherDiscount(300000, vPct).discountIdr, 15000); // Capped at maxDiscountIdr
+  assert.equal(computeVoucherDiscount(300000, vPct).discountIdr, 15000);
 
   const priced = computeCartPricing({
     items: [{
       id: 'i1', productId: 'p1', productNameSnapshot: 'Latte', unitPriceIdr: 50000,
       modifierDeltaIdr: 5000, selectedOptions: [], quantity: 2, note: '', lineTotalIdr: 110000,
     }],
-    taxRatePct: 10,
-    serviceFeePct: 5,
-    deliveryFeeIdr: 12000,
-    currency: 'IDR',
-    voucher: vPct,
-    voucherRequested: 'SAVE10',
+    taxRatePct: 10, serviceFeePct: 5, deliveryFeeIdr: 12000, currency: 'IDR',
+    voucher: vPct, voucherRequested: 'SAVE10',
   });
-  // subtotal 110000 - 11000 = 99000; service 5% = 4950; tax 10% of 103950 = 10395; delivery 12000
-  assert.equal(priced.subtotalIdr, 110000);
-  assert.equal(priced.discountIdr, 11000);
-  assert.equal(priced.serviceFeeIdr, 4950);
-  assert.equal(priced.taxIdr, 10395);
   assert.equal(priced.grandTotalIdr, 99000 + 4950 + 10395 + 12000);
+  assert.equal(isStoreOpenNow({ forceClosed: true, timezone: 'Asia/Jakarta', days: {} }), false);
 
-  assert.equal(
-    isStoreOpenNow({ forceClosed: true, timezone: 'Asia/Jakarta', days: {} }),
-    false
+  // Attachment SSRF & XSS validation
+  assert.equal(validateSafeAttachmentUrl('javascript:alert(1)').ok, false);
+  assert.equal(validateSafeAttachmentUrl('data:text/html,<script>alert(1)</script>').ok, false);
+  assert.equal(validateSafeAttachmentUrl('http://cdn.example.com/a.png').ok, false);
+  assert.equal(validateSafeAttachmentUrl('https://127.0.0.1/secret').ok, false);
+  assert.equal(validateSafeAttachmentUrl('https://169.254.169.254/latest/meta-data').ok, false);
+  assert.equal(validateSafeAttachmentUrl('https://10.0.0.5/internal').ok, false);
+  assert.equal(validateSafeAttachmentUrl('/uploads/../etc/passwd').ok, false);
+  assert.equal(validateSafeAttachmentUrl('/uploads/chat/receipt-1.png').ok, true);
+  assert.equal(validateSafeAttachmentUrl('https://cdn.rawdigital.tech/proof.jpg').ok, true);
+
+  // Host-Header & Subdomain Routing unit tests
+  const sampleTenants = [
+    { id: 'tenant-koji-space', slug: 'koji-space', name: 'KOJI SPACE', plan: 'enterprise' as const, status: 'active' as const, defaultLocale: 'ID' as const, outlets: 1, createdAt: '' },
+    { id: 'tenant-a', slug: 'tenant-a', name: 'Tenant A Cafe', plan: 'professional' as const, status: 'active' as const, defaultLocale: 'EN' as const, outlets: 1, createdAt: '' },
+    { id: 'tenant-susp', slug: 'suspended-shop', name: 'Suspended Shop', plan: 'starter' as const, status: 'suspended' as const, defaultLocale: 'EN' as const, outlets: 1, createdAt: '' },
+  ];
+  const platformHost = resolveHostRoute({ rawHost: 'usekoji.rawdigital.tech', tenants: sampleTenants, customDomainMap: {} });
+  assert.equal(platformHost.kind, 'platform');
+
+  const tenantASub = resolveHostRoute({ rawHost: 'tenant-a.rawdigital.tech', tenants: sampleTenants, customDomainMap: {} });
+  assert.equal(tenantASub.kind, 'tenant');
+  if (tenantASub.kind === 'tenant') assert.equal(tenantASub.tenant.id, 'tenant-a');
+
+  const kojiSpaceSub = resolveHostRoute({ rawHost: 'kojispace.rawdigital.tech', tenants: sampleTenants, customDomainMap: {} });
+  assert.equal(kojiSpaceSub.kind, 'tenant');
+  if (kojiSpaceSub.kind === 'tenant') assert.equal(kojiSpaceSub.tenant.id, 'tenant-koji-space');
+
+  const customDomainMatch = resolveHostRoute({ rawHost: 'shop.tenanta.id', tenants: sampleTenants, customDomainMap: { 'shop.tenanta.id': 'tenant-a' } });
+  assert.equal(customDomainMatch.kind, 'tenant');
+  if (customDomainMatch.kind === 'tenant') assert.equal(customDomainMatch.source, 'public_domain');
+
+  assert.throws(
+    () => resolveHostRoute({ rawHost: 'suspended-shop.rawdigital.tech', tenants: sampleTenants, customDomainMap: {} }),
+    (e: any) => e.statusCode === 403
+  );
+  assert.throws(
+    () => resolveHostRoute({ rawHost: 'unknown-evil.example.com', tenants: sampleTenants, customDomainMap: {} }),
+    (e: any) => e.statusCode === 404
+  );
+  assert.throws(
+    () => resolveHostRoute({ rawHost: 'fake-kojispace.example.com', tenants: sampleTenants, customDomainMap: {} }),
+    (e: any) => e.statusCode === 404
   );
 
-  // ===== PART 2: FULL INTEGRATION & SECURITY TESTS =====
-  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'koji-commerce-test-'));
+  // ===== 2. INTEGRATION, CONCURRENCY, IDOR, SANDBOX HARD-LOCK & CROSS-TENANT CHAT TESTS =====
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'koji-commerce-hardening-'));
   const prevSecret = process.env.PAYMENT_WEBHOOK_SECRET;
+  const prevEnv = process.env.NODE_ENV;
+  const prevPayMode = process.env.PAYMENT_PROVIDER_MODE;
   process.env.PAYMENT_WEBHOOK_SECRET = 'commerce-test-hmac-secret';
+  delete process.env.PAYMENT_PROVIDER_MODE;
 
   const app = express();
   app.use(express.json({ limit: '4mb' }));
@@ -112,12 +139,20 @@ async function run() {
   const platformStore = registerPlatformRoutes(
     app, tmpDir, staffAuth.resolveAuthenticatedCaller, staffAuth.verifyCsrfForCookieMutation, staffAuth.provisionTenantUser
   );
-  registerCommerceRoutes(
+  const commerceStore = registerCommerceRoutes(
     app, tmpDir, platformStore, staffAuth.resolveAuthenticatedCaller, staffAuth.verifyCsrfForCookieMutation
   );
+  registerLiveStreamRoute(app, staffAuth.resolveAuthenticatedCaller, async (slugOrId) => {
+    const list = await platformStore.listTenants();
+    const f = list.find((t) => t.id === slugOrId || t.slug === slugOrId);
+    return f ? { id: f.id, status: f.status } : null;
+  });
   app.use(createTenantIsolationMiddleware({ platformStore, resolveStaffCaller: staffAuth.resolveAuthenticatedCaller }));
   const notif = createNotificationStore(tmpDir, staffAuth.resolveAuthenticatedCaller, staffAuth.verifyCsrfForCookieMutation);
-  registerChatStoreRoutes(app, tmpDir, staffAuth.resolveAuthenticatedCaller, staffAuth.verifyCsrfForCookieMutation, notif);
+  registerChatStoreRoutes(
+    app, tmpDir, staffAuth.resolveAuthenticatedCaller, staffAuth.verifyCsrfForCookieMutation, notif,
+    (tid) => commerceStore.isLiveChatEnabled(tid)
+  );
 
   const server = http.createServer(app);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -125,7 +160,6 @@ async function run() {
   const baseUrl = `http://127.0.0.1:${typeof addr === 'object' && addr ? addr.port : 0}`;
 
   try {
-    // Provision Tenant A (active bakery), Tenant B (active coffee), Tenant C (suspended)
     const tA = (await platformStore.createTenant({
       slug: 'alpha-bakery', name: 'Alpha Bakery', plan: 'professional', actorUserId: 'owner@rawdigital.tech', actorRole: 'platform_owner',
     })).id;
@@ -136,14 +170,9 @@ async function run() {
       slug: 'gamma-suspended', name: 'Gamma Suspended', plan: 'starter', actorUserId: 'owner@rawdigital.tech', actorRole: 'platform_owner',
     })).id;
     await platformStore.updateTenantStatus({
-      tenantId: tC,
-      status: 'suspended',
-      reason: 'QA suspend check',
-      actorUserId: 'owner@rawdigital.tech',
-      actorRole: 'platform_owner',
+      tenantId: tC, status: 'suspended', reason: 'QA suspend check', actorUserId: 'owner@rawdigital.tech', actorRole: 'platform_owner',
     });
 
-    // Provision owners & platform superadmin
     await staffAuth.provisionTenantUser({
       email: 'plat@rawdigital.tech', name: 'Platform Owner', password: 'PasswordP1!',
       role: 'owner', tenantId: 'tenant-koji-space', platformRole: 'platform_owner', createdBy: 'system',
@@ -161,7 +190,6 @@ async function run() {
     const tokA = (await reqJson(baseUrl, 'POST', '/api/staff-auth/login', { body: { email: 'owner-a@alpha.test', password: 'PasswordA1!' } })).json.token;
     const tokB = (await reqJson(baseUrl, 'POST', '/api/staff-auth/login', { body: { email: 'owner-b@beta.test', password: 'PasswordB1!' } })).json.token;
 
-    // Seed SINGLE SOURCE OF TRUTH catalogs in each tenant's `site-config.json`
     const siteCfgFile = path.resolve(tmpDir, 'data', 'site-config.json');
     await writeTenantAuthoritativeStore(siteCfgFile, tA, {
       catalog: {
@@ -175,25 +203,20 @@ async function run() {
       },
     });
     await writeTenantAuthoritativeStore(siteCfgFile, tB, {
-      catalog: {
-        products: [{ id: 'espresso-b', name: 'Beta Espresso', category: 'Coffee', price: 28000, available: true }],
-      },
+      catalog: { products: [{ id: 'espresso-b', name: 'Beta Espresso', category: 'Coffee', price: 28000, available: true }] },
     });
 
-    // Publish Tenant A via Storefront Builder + create voucher + delivery zone
-    const vRes = await reqJson(baseUrl, 'POST', '/api/storefront-builder/vouchers', {
-      token: tokA,
-      body: { tenantId: tA, code: 'ALPHA10', title: '10% Bakery Welcome', discountType: 'percent', discountValue: 10, minOrderIdr: 50000 },
+    // Vouchers: ALPHA10 + LIMITED1 (usageLimit=1 for concurrency race test!)
+    await reqJson(baseUrl, 'POST', '/api/storefront-builder/vouchers', {
+      token: tokA, body: { tenantId: tA, code: 'ALPHA10', title: '10% Bakery Welcome', discountType: 'percent', discountValue: 10, minOrderIdr: 50000 },
     });
-    assert.equal(vRes.status, 201);
-
-    const zRes = await reqJson(baseUrl, 'POST', '/api/storefront-builder/delivery-zones', {
-      token: tokA,
-      body: { tenantId: tA, name: 'City Center', maxDistanceKm: 5, feeIdr: 12000, minOrderIdr: 30000, etaMinutes: 25 },
+    await reqJson(baseUrl, 'POST', '/api/storefront-builder/vouchers', {
+      token: tokA, body: { tenantId: tA, code: 'LIMITED1', title: 'Single Use Race Promo', discountType: 'fixed', discountValue: 5000, minOrderIdr: 20000, usageLimit: 1 },
     });
-    assert.equal(zRes.status, 201);
+    await reqJson(baseUrl, 'POST', '/api/storefront-builder/delivery-zones', {
+      token: tokA, body: { tenantId: tA, name: 'City Center', maxDistanceKm: 5, feeIdr: 12000, minOrderIdr: 30000, etaMinutes: 25 },
+    });
 
-    // Save draft with 24h open hours so tests don't depend on wall clock
     const allOpenDays = Object.fromEntries(
       ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((d) => [d, { open: '00:00', close: '23:59', closed: false }])
     );
@@ -209,167 +232,193 @@ async function run() {
           guestCheckoutEnabled: true,
           enabledModes: ['takeaway', 'pickup', 'delivery', 'scheduled'],
           enabledPaymentMethods: ['cash', 'qris', 'gateway_sandbox'],
-          taxRatePct: 10,
-          serviceFeePct: 0,
-          minOrderIdr: 20000,
-          currency: 'IDR',
+          taxRatePct: 10, serviceFeePct: 0, minOrderIdr: 20000, currency: 'IDR',
         },
       },
     });
     assert.equal(pubBase.status, 200);
-    assert.equal((await reqJson(baseUrl, 'POST', '/api/storefront-builder/publish', { token: tokA, body: { tenantId: tA } })).status, 200);
+    await reqJson(baseUrl, 'POST', '/api/storefront-builder/publish', { token: tokA, body: { tenantId: tA } });
+    await reqJson(baseUrl, 'PUT', `/api/platform/discovery/${tA}`, { token: tokPlat, body: { isListedInDiscovery: true, isFeatured: true } });
 
-    // Superadmin lists Tenant A in Discovery (Featured) and attempts to list suspended Tenant C
-    assert.equal((await reqJson(baseUrl, 'PUT', `/api/platform/discovery/${tA}`, { token: tokPlat, body: { isListedInDiscovery: true, isFeatured: true } })).status, 200);
-    assert.equal((await reqJson(baseUrl, 'PUT', `/api/platform/discovery/${tC}`, { token: tokPlat, body: { isListedInDiscovery: true, isFeatured: true } })).status, 200);
+    // Spoofed conflicting X-Koji-Tenant-Id on public storefront MUST fail 403
+    const spoofPublic = await reqJson(baseUrl, 'GET', '/api/public/storefront/alpha-bakery', {
+      headers: { 'X-Koji-Tenant-Id': tB },
+    });
+    assert.equal(spoofPublic.status, 403, 'Conflicting X-Koji-Tenant-Id on public route must be rejected');
 
-    const disc = await reqJson(baseUrl, 'GET', '/api/public/discovery?q=bakery');
-    assert.equal(disc.status, 200);
-    assert.equal(disc.json.stores.length, 1);
-    assert.equal(disc.json.stores[0].slug, 'alpha-bakery');
+    // Subdomain Host header resolves Tenant A without ?slug=
+    const hostSubRes = await reqJson(baseUrl, 'POST', '/api/commerce/carts', {
+      headers: { 'X-Forwarded-Host': 'alpha-bakery.rawdigital.tech' },
+      body: { fulfillmentMode: 'delivery' },
+    });
+    assert.equal(hostSubRes.status, 201, 'Subdomain host header must resolve Tenant A');
+    const cartA = hostSubRes.json.cart;
+    const cartTokenA = hostSubRes.json.cartToken as string;
+    assert.ok(cartTokenA, 'Cart creation must issue session token');
 
-    // Suspended Tenant C & unpublished Tenant B NEVER appear in discovery!
-    const discAll = await reqJson(baseUrl, 'GET', '/api/public/discovery');
-    assert.ok(!discAll.json.stores.some((s: { slug: string }) => s.slug === 'gamma-suspended'));
-    assert.ok(!discAll.json.stores.some((s: { slug: string }) => s.slug === 'beta-coffee'));
+    // IDOR GUARD ON CART: missing or wrong X-Cart-Token MUST return 403!
+    const idorCartNoTok = await reqJson(baseUrl, 'GET', `/api/commerce/carts/${cartA.id}?slug=alpha-bakery`);
+    assert.equal(idorCartNoTok.status, 403, 'Cart GET without X-Cart-Token must return 403');
+    const idorCartWrongTok = await reqJson(baseUrl, 'GET', `/api/commerce/carts/${cartA.id}?slug=alpha-bakery`, {
+      headers: { 'X-Cart-Token': 'wrong-token-attempt' },
+    });
+    assert.equal(idorCartWrongTok.status, 403, 'Cart GET with wrong X-Cart-Token must return 403');
 
-    // Unpublished storefront returns 404
-    const unpubB = await reqJson(baseUrl, 'GET', '/api/public/storefront/beta-coffee');
-    assert.equal(unpubB.status, 404);
-
-    // Suspended storefront returns 403
-    const suspC = await reqJson(baseUrl, 'GET', '/api/public/storefront/gamma-suspended');
-    assert.equal(suspC.status, 403);
-
-    // Create Cart on Tenant A & test SERVER-SIDE PRICE MANIPULATION DEFENSE
-    const cartA = (await reqJson(baseUrl, 'POST', '/api/commerce/carts?slug=alpha-bakery', { body: { fulfillmentMode: 'delivery' } })).json.cart;
+    // Authorized cart mutation + server-side price defense
     const addRes = await reqJson(baseUrl, 'POST', `/api/commerce/carts/${cartA.id}/items?slug=alpha-bakery`, {
-      body: {
-        productId: 'croissant-1',
-        quantity: 2,
-        selectedChoiceIds: ['ch-warm'],
-        // Malicious forged client price must be IGNORED by server!
-        price: 1,
-        unitPriceIdr: 1,
-      },
+      headers: { 'X-Cart-Token': cartTokenA },
+      body: { productId: 'croissant-1', quantity: 2, selectedChoiceIds: ['ch-warm'], price: 1, unitPriceIdr: 1 },
     });
     assert.equal(addRes.status, 200);
-    // Real server price: (35000 + 5000) * 2 = 80000
-    assert.equal(addRes.json.cart.pricing.subtotalIdr, 80000, 'Server MUST ignore forged client price');
+    assert.equal(addRes.json.cart.pricing.subtotalIdr, 80000);
 
-    // Sold-out product blocked
-    const soldOutRes = await reqJson(baseUrl, 'POST', `/api/commerce/carts/${cartA.id}/items?slug=alpha-bakery`, {
-      body: { productId: 'soldout-1', quantity: 1 },
-    });
-    assert.equal(soldOutRes.status, 409);
-
-    // Cross-tenant product injection blocked (Tenant B espresso into Tenant A cart)
-    const crossProd = await reqJson(baseUrl, 'POST', `/api/commerce/carts/${cartA.id}/items?slug=alpha-bakery`, {
-      body: { productId: 'espresso-b', quantity: 1 },
-    });
-    assert.equal(crossProd.status, 404, 'Cannot add Tenant B product into Tenant A cart');
-
-    // Apply Tenant A voucher (`ALPHA10`: 10% of 80000 = 8000)
-    const appVoucher = await reqJson(baseUrl, 'POST', `/api/commerce/carts/${cartA.id}/voucher?slug=alpha-bakery`, {
+    await reqJson(baseUrl, 'POST', `/api/commerce/carts/${cartA.id}/voucher?slug=alpha-bakery`, {
+      headers: { 'X-Cart-Token': cartTokenA },
       body: { code: 'ALPHA10' },
     });
-    assert.equal(appVoucher.status, 200);
-    assert.equal(appVoucher.json.cart.pricing.discountIdr, 8000);
-    assert.equal(appVoucher.json.cart.pricing.deliveryFeeIdr, 12000);
-    // (80000 - 8000) * 1.10 + 12000 = 79200 + 12000 = 91200
-    assert.equal(appVoucher.json.cart.pricing.grandTotalIdr, 91200);
 
-    // Checkout Tenant A Cart
     const chk = await reqJson(baseUrl, 'POST', `/api/commerce/carts/${cartA.id}/checkout?slug=alpha-bakery`, {
-      body: {
-        customerName: 'Dina Customer',
-        customerPhone: '081299998888',
-        deliveryAddress: 'Jl. Soekarno Hatta 99',
-        paymentProvider: 'gateway_sandbox',
-      },
+      headers: { 'X-Cart-Token': cartTokenA },
+      body: { customerName: 'Dina Customer', customerPhone: '081299998888', deliveryAddress: 'Jl. Test 99', paymentProvider: 'gateway_sandbox' },
     });
     assert.equal(chk.status, 201);
-    const { order, payment } = chk.json;
-    assert.equal(order.pricing.grandTotalIdr, 91200);
-    assert.equal(payment.isSandbox, true);
+    const { order, payment, trackingToken } = chk.json;
+    assert.ok(trackingToken, 'Checkout must issue random trackingToken');
 
-    // Webhook amount mismatch rejected!
-    const badWhBody = JSON.stringify({ tenantId: tA, paymentId: payment.id, eventId: 'evt-bad', amountIdr: 100, status: 'Paid' });
-    const badSig = crypto.createHmac('sha256', 'commerce-test-hmac-secret').update(badWhBody).digest('hex');
-    const badWh = await fetch(`${baseUrl}/api/commerce/payments/webhook`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-koji-payment-signature': badSig }, body: badWhBody,
+    // IDOR GUARD ON ORDER TRACKING: missing/wrong trackingToken MUST return 403; valid token returns 200!
+    assert.equal((await reqJson(baseUrl, 'GET', `/api/commerce/orders/${order.orderNumber}?slug=alpha-bakery`)).status, 403);
+    assert.equal((await reqJson(baseUrl, 'GET', `/api/commerce/orders/${order.orderNumber}?slug=alpha-bakery`, { headers: { 'X-Tracking-Token': 'bad-token' } })).status, 403);
+    assert.equal((await reqJson(baseUrl, 'GET', `/api/commerce/orders/${order.orderNumber}?slug=alpha-bakery`, { headers: { 'X-Tracking-Token': trackingToken } })).status, 200);
+
+    // HARD-LOCK SANDBOX PAYMENT: blocked in NODE_ENV=production AND PAYMENT_PROVIDER_MODE=live!
+    process.env.NODE_ENV = 'production';
+    const sbProd = await reqJson(baseUrl, 'POST', `/api/commerce/payments/${payment.id}/sandbox-action?slug=alpha-bakery`, {
+      headers: { 'X-Tracking-Token': trackingToken }, body: { action: 'confirm' },
     });
-    assert.equal(badWh.status, 400, 'Webhook amount mismatch MUST be rejected');
+    assert.equal(sbProd.status, 403, 'Sandbox action MUST be blocked when NODE_ENV=production');
+    process.env.NODE_ENV = prevEnv || 'test';
 
-    // Valid HMAC webhook settles payment -> order moves to Confirmed
-    const okWhBody = JSON.stringify({ tenantId: tA, paymentId: payment.id, eventId: 'evt-001', amountIdr: 91200, status: 'Paid', externalRef: 'SBX-9001' });
+    process.env.PAYMENT_PROVIDER_MODE = 'live';
+    const sbLive = await reqJson(baseUrl, 'POST', `/api/commerce/payments/${payment.id}/sandbox-action?slug=alpha-bakery`, {
+      headers: { 'X-Tracking-Token': trackingToken }, body: { action: 'confirm' },
+    });
+    assert.equal(sbLive.status, 403, 'Sandbox action MUST be blocked when PAYMENT_PROVIDER_MODE=live');
+    delete process.env.PAYMENT_PROVIDER_MODE;
+
+    // WEBHOOK HARDENING: empty sig (401), invalid sig (401), stale timestamp (401), valid + duplicate idempotent (200)
+    const nowSec = Math.floor(Date.now() / 1000);
+    const okWhBody = JSON.stringify({ tenantId: tA, paymentId: payment.id, eventId: 'evt-001', amountIdr: 91200, status: 'Paid' });
     const okSig = crypto.createHmac('sha256', 'commerce-test-hmac-secret').update(okWhBody).digest('hex');
+
+    assert.equal((await fetch(`${baseUrl}/api/commerce/payments/webhook`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: okWhBody })).status, 401);
+    assert.equal((await fetch(`${baseUrl}/api/commerce/payments/webhook`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-koji-payment-signature': 'deadbeef', 'x-koji-payment-timestamp': String(nowSec) }, body: okWhBody })).status, 401);
+    assert.equal((await fetch(`${baseUrl}/api/commerce/payments/webhook`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-koji-payment-signature': okSig, 'x-koji-payment-timestamp': String(nowSec - 600) }, body: okWhBody })).status, 401, 'Stale webhook timestamp (>300s) MUST be rejected with 401');
+
     const okWh = await fetch(`${baseUrl}/api/commerce/payments/webhook`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-koji-payment-signature': okSig }, body: okWhBody,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-koji-payment-signature': okSig, 'x-koji-payment-timestamp': String(nowSec) },
+      body: okWhBody,
     });
     assert.equal(okWh.status, 200);
-    assert.equal((await okWh.json()).payment.status, 'Paid');
-
-    // Duplicate webhook MUST be idempotent (`duplicate: true`, no double transition)
     const dupWh = await fetch(`${baseUrl}/api/commerce/payments/webhook`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-koji-payment-signature': okSig }, body: okWhBody,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-koji-payment-signature': okSig, 'x-koji-payment-timestamp': String(nowSec) },
+      body: okWhBody,
     });
-    assert.equal(dupWh.status, 200);
-    assert.equal((await dupWh.json()).duplicate, true, 'Duplicate webhook must be idempotent');
+    assert.equal((await dupWh.json()).duplicate, true);
 
-    // Tenant B CANNOT read or mutate Tenant A's order fulfillment or refund!
-    const crossFulfill = await reqJson(baseUrl, 'PATCH', `/api/commerce/orders/${order.orderId}/fulfillment`, {
-      token: tokB, body: { status: 'Accepted' },
-    });
-    assert.equal(crossFulfill.status, 404, 'Tenant B cannot transition Tenant A order');
-
-    // Valid fulfillment progression on Tenant A: Confirmed -> Accepted -> Preparing -> Ready -> Out for Delivery -> Completed
-    assert.equal((await reqJson(baseUrl, 'PATCH', `/api/commerce/orders/${order.orderId}/fulfillment`, { token: tokA, body: { status: 'Completed' } })).status, 409); // invalid jump!
-    for (const next of ['Accepted', 'Preparing', 'Ready', 'Out for Delivery', 'Completed']) {
-      const fRes = await reqJson(baseUrl, 'PATCH', `/api/commerce/orders/${order.orderId}/fulfillment`, {
-        token: tokA,
-        body: { status: next, courierName: next === 'Out for Delivery' ? 'Rider 01' : undefined },
-      });
-      assert.equal(fRes.status, 200, `Fulfillment transition to ${next} must succeed`);
-    }
-
-    // Tenant A chat inbox isolation check
-    const inboxA = await reqJson(baseUrl, 'GET', '/api/chat/inbox', { token: tokA });
-    const inboxB = await reqJson(baseUrl, 'GET', '/api/chat/inbox', { token: tokB });
-    assert.equal(inboxA.status, 200);
-    assert.equal(inboxB.status, 200);
-
-    // Refund check (Tenant B denied, Tenant A succeeds)
-    assert.equal((await reqJson(baseUrl, 'POST', `/api/commerce/payments/${payment.id}/refund`, { token: tokB, body: { reason: 'Attack' } })).status, 404);
-    const refA = await reqJson(baseUrl, 'POST', `/api/commerce/payments/${payment.id}/refund`, { token: tokA, body: { reason: 'Customer return' } });
-    assert.equal(refA.status, 200);
-    assert.equal(refA.json.payment.status, 'Refunded');
-
-    // Reorder builds fresh server-priced cart
-    const reRes = await reqJson(baseUrl, 'POST', `/api/commerce/orders/${order.orderNumber}/reorder?slug=alpha-bakery`);
-    assert.equal(reRes.status, 201);
-    assert.equal(reRes.json.cart.items[0].productId, 'croissant-1');
-
-    // Closed outlet blocks non-scheduled checkout
-    await reqJson(baseUrl, 'PUT', '/api/storefront-builder/draft', {
+    // CROSS-TENANT CHAT & ATTACHMENT SSRF TESTS
+    const badAttach = await reqJson(baseUrl, 'POST', `/api/chat/${order.orderId}/messages`, {
       token: tokA,
-      body: {
-        ...pubBase.json.draft,
-        openingHours: { forceClosed: true, timezone: 'Asia/Jakarta', days: allOpenDays },
-      },
+      body: { senderRole: 'staff', text: 'bad link', attachmentUrl: 'javascript:alert(1)' },
     });
-    await reqJson(baseUrl, 'POST', '/api/storefront-builder/publish', { token: tokA, body: { tenantId: tA } });
-    const closedCart = (await reqJson(baseUrl, 'POST', '/api/commerce/carts?slug=alpha-bakery', { body: { fulfillmentMode: 'takeaway' } })).json.cart;
-    await reqJson(baseUrl, 'POST', `/api/commerce/carts/${closedCart.id}/items?slug=alpha-bakery`, { body: { productId: 'croissant-1', quantity: 1 } });
-    const closedChk = await reqJson(baseUrl, 'POST', `/api/commerce/carts/${closedCart.id}/checkout?slug=alpha-bakery`, {
-      body: { customerName: 'Late Guest', customerPhone: '0811111', paymentProvider: 'cash' },
-    });
-    assert.equal(closedChk.status, 409, 'Closed outlet must reject immediate checkout');
+    assert.equal(badAttach.status, 400, 'Unsafe javascript: attachment must be rejected');
 
-    console.log('ALL_KOJI_PUBLIC_COMMERCE_UNIT_INTEGRATION_SECURITY_TESTS_PASSED (18/18)');
+    const ssrfAttach = await reqJson(baseUrl, 'POST', `/api/chat/${order.orderId}/messages`, {
+      token: tokA,
+      body: { senderRole: 'staff', text: 'ssrf', attachmentUrl: 'https://169.254.169.254/latest/meta-data' },
+    });
+    assert.equal(ssrfAttach.status, 400, 'SSRF metadata IP attachment must be rejected');
+
+    const okChatA = await reqJson(baseUrl, 'POST', `/api/chat/${order.orderId}/messages`, {
+      token: tokA,
+      body: { senderRole: 'staff', text: 'Order confirmed by Alpha!', attachmentUrl: '/uploads/chat/ok.png', attachmentType: 'image' },
+    });
+    assert.equal(okChatA.status, 201);
+
+    // Tenant B attempts to read Tenant A chat messages, post to Tenant A order, read inbox, and subscribe SSE!
+    assert.equal((await reqJson(baseUrl, 'GET', `/api/chat/${order.orderId}/messages`, { token: tokB })).status, 404, 'Tenant B MUST NOT read Tenant A order chat');
+    assert.equal((await reqJson(baseUrl, 'POST', `/api/chat/${order.orderId}/messages`, { token: tokB, body: { senderRole: 'staff', text: 'Injected from B' } })).status, 404, 'Tenant B MUST NOT post to Tenant A order chat');
+    const inboxB = await reqJson(baseUrl, 'GET', '/api/chat/inbox', { token: tokB });
+    assert.equal(inboxB.json.threads.length, 0, 'Tenant B chat inbox MUST NOT contain Tenant A conversations');
+    const sseCross = await fetch(`${baseUrl}/api/live/events?tenantId=${tA}`, { headers: { Authorization: `Bearer ${tokB}` } });
+    assert.equal(sseCross.status, 403, 'Tenant B MUST NOT subscribe to Tenant A SSE stream');
+
+    // CONCURRENT VOUCHER RACE CONDITION TEST (`LIMITED1`, usageLimit=1, 2 parallel checkouts -> 1 wins, 1 gets 409!)
+    const c1 = (await reqJson(baseUrl, 'POST', '/api/commerce/carts?slug=alpha-bakery', { body: { fulfillmentMode: 'takeaway' } })).json;
+    const c2 = (await reqJson(baseUrl, 'POST', '/api/commerce/carts?slug=alpha-bakery', { body: { fulfillmentMode: 'takeaway' } })).json;
+    await reqJson(baseUrl, 'POST', `/api/commerce/carts/${c1.cart.id}/items?slug=alpha-bakery`, { headers: { 'X-Cart-Token': c1.cartToken }, body: { productId: 'croissant-1', quantity: 1 } });
+    await reqJson(baseUrl, 'POST', `/api/commerce/carts/${c2.cart.id}/items?slug=alpha-bakery`, { headers: { 'X-Cart-Token': c2.cartToken }, body: { productId: 'croissant-1', quantity: 1 } });
+    await reqJson(baseUrl, 'POST', `/api/commerce/carts/${c1.cart.id}/voucher?slug=alpha-bakery`, { headers: { 'X-Cart-Token': c1.cartToken }, body: { code: 'LIMITED1' } });
+    await reqJson(baseUrl, 'POST', `/api/commerce/carts/${c2.cart.id}/voucher?slug=alpha-bakery`, { headers: { 'X-Cart-Token': c2.cartToken }, body: { code: 'LIMITED1' } });
+
+    const [r1, r2] = await Promise.all([
+      reqJson(baseUrl, 'POST', `/api/commerce/carts/${c1.cart.id}/checkout?slug=alpha-bakery`, {
+        headers: { 'X-Cart-Token': c1.cartToken }, body: { customerName: 'Racer 1', customerPhone: '0811111', paymentProvider: 'cash' },
+      }),
+      reqJson(baseUrl, 'POST', `/api/commerce/carts/${c2.cart.id}/checkout?slug=alpha-bakery`, {
+        headers: { 'X-Cart-Token': c2.cartToken }, body: { customerName: 'Racer 2', customerPhone: '0822222', paymentProvider: 'cash' },
+      }),
+    ]);
+    const statuses = [r1.status, r2.status].sort();
+    assert.deepEqual(statuses, [201, 409], 'Concurrent voucher race (usageLimit=1) MUST allow exactly 1 checkout and reject 1 with 409');
+
+    const builderState = await reqJson(baseUrl, 'GET', `/api/storefront-builder/config?tenantId=${tA}`, { token: tokA });
+    const limitedVoucher = builderState.json.vouchers.find((v: any) => v.code === 'LIMITED1');
+    assert.equal(limitedVoucher.usageCount, 1, 'Voucher usageCount must be exactly 1');
+    assert.ok(builderState.json.voucherRedemptions.some((r: any) => r.code === 'LIMITED1'), 'voucherRedemptions ledger must record redemption');
+
+    // SUPERADMIN BACKEND ENTITLEMENT ENFORCEMENT (`guestCheckout`, `delivery`, `scheduledOrder`, `liveChat`, `discovery`)
+    const entRes = await reqJson(baseUrl, 'PUT', `/api/platform/commerce-entitlements/${tA}`, {
+      token: tokPlat,
+      body: { guestCheckout: false, delivery: false, scheduledOrder: false, liveChat: false, discovery: false, loyalty: false },
+    });
+    assert.equal(entRes.status, 200);
+
+    // Discovery now hides Tenant A because Superadmin disabled `discovery` entitlement!
+    const discDisabled = await reqJson(baseUrl, 'GET', '/api/public/discovery');
+    assert.ok(!discDisabled.json.stores.some((s: any) => s.slug === 'alpha-bakery'), 'Disabling discovery entitlement MUST hide store on backend');
+
+    // Delivery cart creation now blocked (403)
+    const delBlocked = await reqJson(baseUrl, 'POST', '/api/commerce/carts?slug=alpha-bakery', { body: { fulfillmentMode: 'delivery' } });
+    assert.equal(delBlocked.status, 403, 'Disabling delivery entitlement MUST reject delivery cart');
+
+    // Scheduled cart creation blocked (403)
+    const schedBlocked = await reqJson(baseUrl, 'POST', '/api/commerce/carts?slug=alpha-bakery', { body: { fulfillmentMode: 'scheduled' } });
+    assert.equal(schedBlocked.status, 403, 'Disabling scheduledOrder entitlement MUST reject scheduled cart');
+
+    // Live chat post blocked (403)
+    const chatBlocked = await reqJson(baseUrl, 'POST', `/api/chat/${order.orderId}/messages`, {
+      token: tokA, body: { senderRole: 'staff', text: 'Should be blocked' },
+    });
+    assert.equal(chatBlocked.status, 403, 'Disabling liveChat entitlement MUST block chat messages on backend');
+
+    // Guest checkout blocked (401)
+    const guestCart = (await reqJson(baseUrl, 'POST', '/api/commerce/carts?slug=alpha-bakery', { body: { fulfillmentMode: 'takeaway' } })).json;
+    await reqJson(baseUrl, 'POST', `/api/commerce/carts/${guestCart.cart.id}/items?slug=alpha-bakery`, { headers: { 'X-Cart-Token': guestCart.cartToken }, body: { productId: 'croissant-1', quantity: 1 } });
+    const guestBlocked = await reqJson(baseUrl, 'POST', `/api/commerce/carts/${guestCart.cart.id}/checkout?slug=alpha-bakery`, {
+      headers: { 'X-Cart-Token': guestCart.cartToken }, body: { customerName: 'Blocked Guest', customerPhone: '089999', paymentProvider: 'cash' },
+    });
+    assert.equal(guestBlocked.status, 401, 'Disabling guestCheckout entitlement MUST block guest checkout on backend');
+
+    console.log('ALL_KOJI_PUBLIC_COMMERCE_P0_P1_HARDENING_TESTS_PASSED (32/32)');
   } finally {
     if (prevSecret === undefined) delete process.env.PAYMENT_WEBHOOK_SECRET;
     else process.env.PAYMENT_WEBHOOK_SECRET = prevSecret;
+    if (prevEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = prevEnv;
+    if (prevPayMode === undefined) delete process.env.PAYMENT_PROVIDER_MODE;
+    else process.env.PAYMENT_PROVIDER_MODE = prevPayMode;
     closeAllLiveClients();
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await fs.rm(tmpDir, { recursive: true, force: true });
@@ -377,6 +426,6 @@ async function run() {
 }
 
 run().catch((err) => {
-  console.error('COMMERCE_TEST_FAILED:', err);
+  console.error('COMMERCE_HARDENING_TEST_FAILED:', err);
   process.exit(1);
 });

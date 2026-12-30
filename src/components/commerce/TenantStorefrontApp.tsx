@@ -109,6 +109,10 @@ export default function TenantStorefrontApp({
   }, [slug]);
 
   const [cart, setCart] = useState<any | null>(null);
+  const [cartToken, setCartToken] = useState<string>(() => {
+    try { return localStorage.getItem(`koji_cart_tok_${slug}`) || ''; } catch { return ''; }
+  });
+  const [trackingToken, setTrackingToken] = useState<string>('');
   const [cartOpen, setCartOpen] = useState(false);
   const [view, setView] = useState<'store' | 'checkout' | 'tracking' | 'account'>('store');
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -149,10 +153,11 @@ export default function TenantStorefrontApp({
       'Content-Type': 'application/json',
       'X-Requested-With': 'XMLHttpRequest',
       'X-Koji-Tenant-Slug': slug,
-      ...(data?.tenant?.id ? { 'X-Koji-Tenant-Id': data.tenant.id } : {}),
+      ...(cartToken ? { 'X-Cart-Token': cartToken } : {}),
+      ...(trackingToken ? { 'X-Tracking-Token': trackingToken } : {}),
       'X-Guest-Session': guestSession,
     }),
-    [slug, guestSession, data?.tenant?.id]
+    [slug, guestSession, cartToken, trackingToken]
   );
 
   const loadStorefront = useCallback(async () => {
@@ -189,23 +194,27 @@ export default function TenantStorefrontApp({
   }, [slug, tenantHeaders]);
 
   const ensureCart = useCallback(async () => {
-    if (cart?.id && cart?.status === 'active') return cart;
+    if (cart?.id && cart?.status === 'active' && cartToken) return { cart, token: cartToken };
     const savedKey = `koji_cart_${slug}`;
+    const savedTokKey = `koji_cart_tok_${slug}`;
     let savedId = '';
+    let savedTok = cartToken;
     try {
       savedId = localStorage.getItem(savedKey) || '';
+      savedTok = savedTok || localStorage.getItem(savedTokKey) || '';
     } catch {
       // ignore
     }
-    if (savedId) {
+    if (savedId && savedTok) {
       const res = await fetch(`/api/commerce/carts/${savedId}?slug=${encodeURIComponent(slug)}`, {
-        headers: tenantHeaders,
+        headers: { ...tenantHeaders, 'X-Cart-Token': savedTok },
       });
       if (res.ok) {
         const body = await res.json();
         if (body.cart?.status === 'active') {
           setCart(body.cart);
-          return body.cart;
+          setCartToken(savedTok);
+          return { cart: body.cart, token: savedTok };
         }
       }
     }
@@ -216,14 +225,17 @@ export default function TenantStorefrontApp({
     });
     const createdBody = await createdRes.json();
     if (!createdRes.ok) throw new Error(createdBody?.error || 'Could not create cart.');
+    const newTok = createdBody.cartToken || createdBody.cart?.sessionToken || '';
     setCart(createdBody.cart);
+    setCartToken(newTok);
     try {
       localStorage.setItem(savedKey, createdBody.cart.id);
+      localStorage.setItem(savedTokKey, newTok);
     } catch {
       // ignore
     }
-    return createdBody.cart;
-  }, [cart, slug, tenantHeaders]);
+    return { cart: createdBody.cart, token: newTok };
+  }, [cart, cartToken, slug, tenantHeaders]);
 
   useEffect(() => {
     void loadStorefront();
@@ -261,10 +273,10 @@ export default function TenantStorefrontApp({
 
   const handleAddToCart = async (product: Product, choiceIds: string[] = [], qty = 1, note = '') => {
     try {
-      const c = await ensureCart();
+      const { cart: c, token } = await ensureCart();
       const res = await fetch(`/api/commerce/carts/${c.id}/items?slug=${encodeURIComponent(slug)}`, {
         method: 'POST',
-        headers: tenantHeaders,
+        headers: { ...tenantHeaders, 'X-Cart-Token': token },
         body: JSON.stringify({ productId: product.id, quantity: qty, selectedChoiceIds: choiceIds, note }),
       });
       const body = await res.json();
@@ -335,9 +347,13 @@ export default function TenantStorefrontApp({
       if (!res.ok) throw new Error(body?.error || 'Checkout failed.');
       setActiveOrder(body.order);
       setActivePayment(body.payment);
+      const tTok = body.trackingToken || body.order?.trackingToken || '';
+      setTrackingToken(tTok);
       setCart(null);
+      setCartToken('');
       try {
         localStorage.removeItem(`koji_cart_${slug}`);
+        localStorage.removeItem(`koji_cart_tok_${slug}`);
       } catch {
         // ignore
       }

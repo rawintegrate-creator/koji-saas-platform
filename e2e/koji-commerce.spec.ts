@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { expect, test } from '@playwright/test';
 
 test.describe('KOJI Public Commerce & Multi-Tenant Storefront E2E', () => {
@@ -26,7 +27,7 @@ test.describe('KOJI Public Commerce & Multi-Tenant Storefront E2E', () => {
     expect(text).not.toMatch(/Griya Shanta/i);
   });
 
-  test('End-to-End Guest Commerce Journey: Provision Tenant -> Storefront Builder Publish -> Discovery -> Cart -> Voucher -> Checkout -> Sandbox Pay -> Track -> Chat', async ({ page }) => {
+  test('End-to-End Guest Commerce Journey: Provision Tenant -> Storefront Builder Publish -> Discovery -> Cart -> Voucher -> Checkout -> Sandbox Pay -> Track -> Chat', async ({ page, browser }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
 
@@ -95,40 +96,82 @@ test.describe('KOJI Public Commerce & Multi-Tenant Storefront E2E', () => {
     await page.getByRole('tab', { name: /Storefront Builder/i }).click();
     await expect(page.getByText(/2D Multi-Section Storefront Builder/i)).toBeVisible();
 
-    // 4. Customer opens /discover on mobile 390px and clicks into /s/artisan-qa-bake
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/discover', { waitUntil: 'networkidle' });
-    await expect(page.getByText(/Artisan QA Bakehouse/i).first()).toBeVisible();
-    await page.getByText(/Artisan QA Bakehouse/i).first().click();
+    // 4. Genuine unauthenticated Guest opens /discover on mobile 390px (fresh browser context — ZERO staff cookies!)
+    const guestCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const guestPage = await guestCtx.newPage();
+    guestPage.on('pageerror', (e) => errors.push(e.message));
 
-    await expect(page.getByRole('heading', { name: /Artisan QA Bakehouse/i }).first()).toBeVisible();
-    await page.getByRole('button', { name: /^Add$/i }).first().click();
-    await page.waitForTimeout(300);
+    await guestPage.goto('/discover', { waitUntil: 'networkidle' });
+    await expect(guestPage.getByText(/Artisan QA Bakehouse/i).first()).toBeVisible();
+    await guestPage.getByText(/Artisan QA Bakehouse/i).first().click();
 
-    // Open cart drawer, apply voucher WELCOME10, checkout
-    await page.getByRole('button', { name: /Cart/i }).click();
-    await page.getByPlaceholder(/Voucher code/i).fill('WELCOME10');
-    await page.getByRole('button', { name: /^Apply$/i }).click();
-    await page.waitForTimeout(300);
-    await page.getByRole('button', { name: /Proceed to Checkout/i }).click();
+    await expect(guestPage.getByRole('heading', { name: /Artisan QA Bakehouse/i }).first()).toBeVisible();
+    await guestPage.getByRole('button', { name: /^Add$/i }).first().click();
+    await guestPage.waitForTimeout(300);
 
-    await page.getByPlaceholder(/Full Name/i).fill('Rina Guest');
-    await page.getByPlaceholder(/Phone \/ WhatsApp/i).fill('08123456789');
-    await page.getByRole('button', { name: /Place Order/i }).click();
+    // Open cart drawer, apply voucher WELCOME10, checkout (uses X-Cart-Token)
+    await guestPage.getByRole('button', { name: /Cart/i }).click();
+    await guestPage.getByPlaceholder(/Voucher code/i).fill('WELCOME10');
+    await guestPage.getByRole('button', { name: /^Apply$/i }).click();
+    await guestPage.waitForTimeout(300);
+    await guestPage.getByRole('button', { name: /Proceed to Checkout/i }).click();
 
-    // Tracking screen & SANDBOX payment confirmation
-    await expect(page.getByText(/SANDBOX Payment Simulator/i)).toBeVisible({ timeout: 10_000 });
-    await page.getByRole('button', { name: /Mark Paid/i }).click();
-    await expect(page.getByText(/Payment: Paid/i).first()).toBeVisible();
+    await guestPage.getByPlaceholder(/Full Name/i).fill('Rina Guest');
+    await guestPage.getByPlaceholder(/Phone \/ WhatsApp/i).fill('08123456789');
+    await guestPage.getByRole('button', { name: /Place Order/i }).click();
 
-    // Send live chat message on order
-    await page.getByRole('button', { name: /Chat with Store/i }).click();
-    await page.getByPlaceholder(/Type a message/i).fill('Please slice the bread!');
-    await page.locator('form button[type="submit"]').click();
-    await expect(page.getByText(/Please slice the bread!/i)).toBeVisible();
+    // Tracking screen: verify SANDBOX hard-lock in NODE_ENV=production (must reject 403!),
+    // then settle legitimately via signed HMAC-SHA256 webhook + refresh UI!
+    await expect(guestPage.getByText(/Order #/i)).toBeVisible({ timeout: 10_000 });
+    const [sandboxResp] = await Promise.all([
+      guestPage.waitForResponse((r) => r.url().includes('/sandbox-action') && r.request().method() === 'POST'),
+      guestPage.getByRole('button', { name: /Mark Paid/i }).click(),
+    ]);
+    expect(sandboxResp.status()).toBe(403);
 
-    const overflowCheck = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+    // Fetch created order & payment via operator session to simulate signed gateway webhook callback
+    const ordData = await page.evaluate(async (tid) => {
+      const r = await fetch(`/api/storefront-builder/config?tenantId=${encodeURIComponent(tid)}`, {
+        headers: { 'X-Koji-Tenant-Id': tid },
+      });
+      const b = await r.json();
+      return b.orders?.[0];
+    }, setupRes.tid);
+    expect(ordData?.paymentId).toBeTruthy();
+
+    const whPayload = JSON.stringify({
+      tenantId: setupRes.tid,
+      paymentId: ordData.paymentId,
+      eventId: `pw-evt-${Date.now()}`,
+      amountIdr: ordData.pricing.grandTotalIdr,
+      status: 'Paid',
+    });
+    const whSig = crypto
+      .createHmac('sha256', 'koji-playwright-e2e-ephemeral-webhook-secret-32chars')
+      .update(whPayload)
+      .digest('hex');
+    const whRes = await guestPage.request.post('/api/commerce/payments/webhook', {
+      headers: {
+        'Content-Type': 'application/json',
+        'x-koji-payment-signature': whSig,
+        'x-koji-payment-timestamp': String(Math.floor(Date.now() / 1000)),
+      },
+      data: whPayload,
+    });
+    expect(whRes.status()).toBe(200);
+
+    await guestPage.getByRole('button', { name: /Refresh Status/i }).click();
+    await expect(guestPage.getByText(/Payment: Paid/i).first()).toBeVisible();
+
+    // Send live chat message as pure unauthenticated guest (no staff cookie, no X-Koji-Tenant-Id)
+    await guestPage.getByRole('button', { name: /Chat with Store/i }).click();
+    await guestPage.getByPlaceholder(/Type a message/i).fill('Please slice the bread!');
+    await guestPage.locator('form button[type="submit"]').click();
+    await expect(guestPage.getByText(/Please slice the bread!/i)).toBeVisible();
+
+    const overflowCheck = await guestPage.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
     expect(overflowCheck.sw).toBeLessThanOrEqual(overflowCheck.cw + 2);
+    await guestCtx.close();
     expect(errors).toEqual([]);
   });
 });

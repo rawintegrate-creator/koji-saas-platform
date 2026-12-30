@@ -128,19 +128,16 @@ export function createTenantIsolationMiddleware(deps: TenantMiddlewareDeps): Req
         return;
       }
 
-      // 3. Public endpoints: require verified host, registered slug, or registered tenantId
+      // 3. Public endpoints: require verified host or registered slug (NEVER trust arbitrary X-Koji-Tenant-Id from guests)
       const hostRaw = String(req.headers['x-forwarded-host'] || req.headers.host || '');
-      const hasExplicitTenantHint = Boolean(
+      const hasExplicitPublicHint = Boolean(
         req.query.slug ||
           req.query.host ||
-          req.query.tenantId ||
-          req.headers['x-koji-tenant-slug'] ||
-          req.headers['x-koji-tenant-id'] ||
-          (req.body && typeof req.body === 'object' && typeof req.body.tenantId === 'string' && req.body.tenantId.trim())
+          req.headers['x-koji-tenant-slug']
       );
 
-      // Unknown external host OR explicit tenant/slug hint MUST pass strict resolver (never falls back!)
-      if (hasExplicitTenantHint || !isLocalLoopbackHost(hostRaw)) {
+      // Unknown external host OR explicit slug hint MUST pass strict resolver (never falls back!)
+      if (hasExplicitPublicHint || !isLocalLoopbackHost(hostRaw)) {
         const ctx = await resolvePublicTenantContext(req, deps.platformStore, deps.ecosystemStore);
         runWithTenantContext(ctx, () => next());
         return;

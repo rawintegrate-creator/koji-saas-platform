@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import net from 'node:net';
 import path from 'node:path';
 import type { Express, Request, Response } from 'express';
 import { broadcastLiveEvent } from './liveHub';
@@ -6,6 +7,81 @@ import { readJsonSafe, writeJsonAtomic, type ServerOrderRecord } from './opsStor
 import { getActiveRequestTenantId } from './platform/tenantAsyncContext';
 import type { NotificationStoreHandle } from './notificationsStore';
 import type { ResolvedStaffCaller } from './staffAuth';
+
+/**
+ * Strictly validates chat attachment URLs:
+ * - Allows relative `/uploads/<safe-path>` (no `..` traversal)
+ * - Allows `https://` ONLY on public non-private hosts (and optional ALLOWED_UPLOAD_DOMAINS)
+ * - Blocks `http://`, `javascript:`, `data:`, `file:`, localhost, private RFC1918/link-local/ULA IPs (SSRF)
+ */
+export function validateSafeAttachmentUrl(rawUrl: string): { ok: true; url?: string } | { ok: false; error: string } {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed) return { ok: true, url: undefined };
+  if (trimmed.length > 400) return { ok: false, error: 'Attachment URL too long.' };
+
+  // Local safe upload path
+  if (trimmed.startsWith('/uploads/')) {
+    if (trimmed.includes('..') || /[\s<>'"\\]/.test(trimmed)) {
+      return { ok: false, error: 'Invalid upload attachment path.' };
+    }
+    return { ok: true, url: trimmed };
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { ok: false, error: 'Attachment URL must be a valid https:// URL or /uploads/ path.' };
+  }
+
+  if (parsed.protocol !== 'https:') {
+    return { ok: false, error: 'Only https:// attachment URLs or /uploads/ paths are permitted.' };
+  }
+
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (
+    !host ||
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '::1' ||
+    host === '0.0.0.0' ||
+    host === '169.254.169.254' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal')
+  ) {
+    return { ok: false, error: 'Internal or loopback attachment hosts are blocked.' };
+  }
+
+  const ipVer = net.isIP(host);
+  if (ipVer === 4) {
+    const p = host.split('.').map(Number);
+    if (
+      p[0] === 10 ||
+      p[0] === 127 ||
+      p[0] === 0 ||
+      (p[0] === 169 && p[1] === 254) ||
+      (p[0] === 172 && p[1] >= 16 && p[1] <= 31) ||
+      (p[0] === 192 && p[1] === 168)
+    ) {
+      return { ok: false, error: 'Private IP attachment URLs are blocked.' };
+    }
+  } else if (ipVer === 6) {
+    if (host === '::1' || host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80')) {
+      return { ok: false, error: 'Private IPv6 attachment URLs are blocked.' };
+    }
+  }
+
+  const allowedDomains = (process.env.ALLOWED_UPLOAD_DOMAINS || '')
+    .split(',')
+    .map((d) => d.trim().toLowerCase())
+    .filter(Boolean);
+  if (allowedDomains.length > 0 && !allowedDomains.some((d) => host === d || host.endsWith(`.${d}`))) {
+    return { ok: false, error: 'Attachment host is not in ALLOWED_UPLOAD_DOMAINS.' };
+  }
+
+  return { ok: true, url: parsed.toString() };
+}
 
 export interface ServerChatMessage {
   id: string;
@@ -41,7 +117,8 @@ export function registerChatStoreRoutes(
   rootDir: string,
   resolveStaffCaller: (req: Request) => Promise<ResolvedStaffCaller | null>,
   verifyStaffCsrf: (req: Request) => boolean,
-  notificationStore: NotificationStoreHandle
+  notificationStore: NotificationStoreHandle,
+  isLiveChatEnabledForTenant?: (tenantId: string) => Promise<boolean>
 ): void {
   const CHAT_FILE = path.resolve(rootDir, 'data', 'chat-messages.json');
   const ORDERS_FILE = path.resolve(rootDir, 'data', 'ops-orders.json');
@@ -159,6 +236,11 @@ export function registerChatStoreRoutes(
     const senderUidHint = String(req.query.senderUid || req.headers['x-sender-uid'] || '').trim();
     const order = await findOrderById(orderId);
 
+    if (!order) {
+      res.status(404).json({ error: 'Order conversation not found in this tenant.' });
+      return;
+    }
+
     if (!staffCaller && !authorizeCustomerAccess(order, req, senderUidHint)) {
       res.status(403).json({ error: 'Akses ditolak untuk membaca chat pesanan ini.' });
       return;
@@ -195,13 +277,27 @@ export function registerChatStoreRoutes(
     const senderUid = staffCaller
       ? staffCaller.email || staffCaller.account?.id || 'staff'
       : String(req.body?.senderUid || '').trim().slice(0, 128);
+    const activeTenantId = getActiveRequestTenantId();
+    if (activeTenantId && isLiveChatEnabledForTenant) {
+      const chatAllowed = await isLiveChatEnabledForTenant(activeTenantId);
+      if (!chatAllowed) {
+        res.status(403).json({ error: 'Live chat entitlement is disabled for this tenant.' });
+        return;
+      }
+    }
+
     const order = await findOrderById(orderId);
+    if (!order) {
+      // Fail closed for both staff AND customers: never allow posting into nonexistent or cross-tenant orders!
+      res.status(404).json({ error: 'Order conversation not found in this tenant.' });
+      return;
+    }
 
     if (requestedRole === 'customer' && !authorizeCustomerAccess(order, req, senderUid)) {
       res.status(403).json({ error: 'Tidak memiliki izin mengirim pesan pada pesanan ini.' });
       return;
     }
-    if (order && !ACTIVE_CHAT_STATUSES.has(order.status)) {
+    if (!ACTIVE_CHAT_STATUSES.has(order.status)) {
       res.status(409).json({ error: `Chat sudah ditutup karena pesanan berstatus ${order.status}.` });
       return;
     }
@@ -230,10 +326,12 @@ export function registerChatStoreRoutes(
     }
 
     const rawAttachment = typeof req.body?.attachmentUrl === 'string' ? req.body.attachmentUrl.trim() : '';
-    const safeAttachmentUrl =
-      rawAttachment && (/^https?:\/\//i.test(rawAttachment) || rawAttachment.startsWith('/uploads/'))
-        ? rawAttachment.slice(0, 400)
-        : undefined;
+    const attachCheck = validateSafeAttachmentUrl(rawAttachment);
+    if (!attachCheck.ok) {
+      res.status(400).json({ error: attachCheck.error });
+      return;
+    }
+    const safeAttachmentUrl = attachCheck.url;
 
     const now = Date.now();
     const message: ServerChatMessage = {

@@ -5,8 +5,9 @@ import { verifyPaymentWebhookSignature } from '../infra/providers';
 import { broadcastLiveEvent } from '../liveHub';
 import { resolveMemberTokenFromRequest } from '../memberStore';
 import { recordAuditEvent } from '../platform/auditLog';
+import type { EcosystemStore } from '../platform/ecosystemStore';
 import type { PlatformStore } from '../platform/platformStore';
-import { resolveAuthenticatedTenantContext } from '../platform/tenantResolver';
+import { resolveAuthenticatedTenantContext, resolveHostRoute } from '../platform/tenantResolver';
 import { isPlatformAdminCaller, type ResolvedStaffCaller } from '../staffAuth';
 import { CommerceStore, defaultStorefrontSnapshot } from './commerceStore';
 import {
@@ -18,13 +19,18 @@ import {
   UpdateCartItemSchema,
   VoucherCreateSchema,
   isStoreOpenNow,
+  type CartRecord,
   type CommerceFulfillmentStatus,
   type CommerceOrderTrackingRecord,
+  type FulfillmentMode,
   type PaymentAttemptRecord,
+  type TenantCommerceEntitlements,
 } from './commerceTypes';
 
 type ResolveCallerFn = (req: Request) => Promise<ResolvedStaffCaller | null>;
 type VerifyCsrfFn = (req: Request) => boolean;
+
+const WEBHOOK_REPLAY_WINDOW_SEC = 300; // ±5 minutes
 
 function sendErr(res: Response, err: unknown) {
   if (err instanceof z.ZodError) {
@@ -40,45 +46,90 @@ function isPlatformOp(caller: ResolvedStaffCaller | null): boolean {
   return isPlatformAdminCaller(caller);
 }
 
+function timingSafeEqualsStr(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function assertFulfillmentEntitlement(mode: FulfillmentMode, ent: TenantCommerceEntitlements): void {
+  if (mode === 'delivery' && !ent.delivery) {
+    throw Object.assign(new Error('Delivery fulfillment is disabled by platform entitlement.'), { statusCode: 403 });
+  }
+  if ((mode === 'pickup' || mode === 'takeaway') && !ent.pickup) {
+    throw Object.assign(new Error('Pickup / takeaway fulfillment is disabled by platform entitlement.'), { statusCode: 403 });
+  }
+  if ((mode === 'scheduled' || mode === 'preorder') && !ent.scheduledOrder) {
+    throw Object.assign(new Error('Scheduled / pre-order fulfillment is disabled by platform entitlement.'), { statusCode: 403 });
+  }
+}
+
 export function registerCommerceRoutes(
   app: Express,
   rootDir: string,
   platformStore: PlatformStore,
   resolveStaffCaller: ResolveCallerFn,
-  verifyCsrf: VerifyCsrfFn
+  verifyCsrf: VerifyCsrfFn,
+  ecosystemStore?: EcosystemStore | null
 ): CommerceStore {
   const store = new CommerceStore(rootDir);
 
-  async function resolvePublicTenantBySlugOrHeader(req: Request) {
-    const slug = String(
-      req.params.slug ||
-        req.headers['x-koji-tenant-slug'] ||
-        req.query.slug ||
-        ''
-    )
+  /**
+   * Resolves public storefront tenant strictly from:
+   *  1. URL path `:slug`, query `slug`, or `X-Koji-Tenant-Slug`
+   *  2. Verified Host / Subdomain (`{slug}.rawdigital.tech` or registered custom domain)
+   * NEVER trusts arbitrary `X-Koji-Tenant-Id` from unauthenticated guests!
+   */
+  async function resolvePublicTenantBySlugOrHost(req: Request) {
+    const slug = String(req.params.slug || req.headers['x-koji-tenant-slug'] || req.query.slug || '')
       .trim()
       .toLowerCase();
-    const tenantIdHint = String(
-      req.headers['x-koji-tenant-id'] ||
-        req.query.tenantId ||
-        req.body?.tenantId ||
-        ''
-    ).trim();
-
     const tenants = await platformStore.listTenants();
-    const found = slug
-      ? tenants.find((t) => t.slug.toLowerCase() === slug || t.id === slug)
-      : tenantIdHint
-        ? tenants.find((t) => t.id === tenantIdHint || t.slug.toLowerCase() === tenantIdHint.toLowerCase())
-        : null;
 
-    if (!found) {
-      throw Object.assign(new Error('Storefront tenant not found.'), { statusCode: 404 });
+    if (slug) {
+      const found = tenants.find((t) => t.slug.toLowerCase() === slug);
+      if (!found) {
+        throw Object.assign(new Error('Storefront tenant not found.'), { statusCode: 404 });
+      }
+      if (found.status === 'suspended' || found.status === 'cancelled') {
+        throw Object.assign(new Error(`Storefront is currently ${found.status}.`), { statusCode: 403 });
+      }
+      // Guard against guest trying to spoof a conflicting X-Koji-Tenant-Id header
+      const rawHeaderTid = String(req.headers['x-koji-tenant-id'] || '').trim();
+      if (rawHeaderTid && rawHeaderTid !== found.id) {
+        throw Object.assign(new Error('Conflicting tenant header rejected.'), { statusCode: 403 });
+      }
+      return found;
     }
-    if (found.status === 'suspended' || found.status === 'cancelled') {
-      throw Object.assign(new Error(`Storefront is currently ${found.status}.`), { statusCode: 403 });
+
+    const hostInput = String(req.query.host || req.headers['x-forwarded-host'] || req.headers.host || '')
+      .split(',')[0]
+      .trim()
+      .toLowerCase()
+      .replace(/:\d+$/, '');
+
+    if (hostInput && hostInput !== 'localhost' && hostInput !== '127.0.0.1' && hostInput !== '[::1]') {
+      const customDomainMap: Record<string, string> = {};
+      if (ecosystemStore) {
+        for (const t of tenants) {
+          const cfg = await ecosystemStore.getStorefrontConfig(t.id);
+          const cfgDomain = String(cfg.domain || '').trim().toLowerCase().replace(/:\d+$/, '');
+          if (cfgDomain) customDomainMap[cfgDomain] = t.id;
+        }
+      }
+      const decision = resolveHostRoute({ rawHost: hostInput, tenants, customDomainMap });
+      if (decision.kind === 'platform') {
+        throw Object.assign(new Error('Platform host does not serve a single tenant storefront.'), { statusCode: 400 });
+      }
+      return decision.tenant;
     }
-    return found;
+
+    throw Object.assign(
+      new Error('Verified storefront slug or custom domain host is required.'),
+      { statusCode: 400 }
+    );
   }
 
   function resolveCustomerActor(req: Request, tenantId: string): { customerId: string; isGuest: boolean } {
@@ -90,7 +141,66 @@ export function registerCommerceRoutes(
     return { customerId: guestId || '', isGuest: true };
   }
 
-  // ==================== 1. PUBLIC STORE DISCOVERY (usekoji.rawdigital.tech) ====================
+  async function isAuthorizedTenantStaff(req: Request, tenantId: string): Promise<boolean> {
+    const caller = await resolveStaffCaller(req).catch(() => null);
+    if (!caller) return false;
+    if (isPlatformOp(caller)) return true;
+    const memberships =
+      Array.isArray(caller.memberships) && caller.memberships.length > 0
+        ? caller.memberships.filter((m) => m.status === 'active')
+        : caller.tenantId
+          ? [{ tenantId: caller.tenantId, role: caller.role, status: 'active' }]
+          : [];
+    return memberships.some((m) => m.tenantId === tenantId);
+  }
+
+  /**
+   * IDOR Guard for Cart endpoints: requires matching `X-Cart-Token` / `?cartToken=`,
+   * OR matching authenticated owning `customerId`, OR verified tenant staff.
+   */
+  async function assertCartAccess(req: Request, cart: CartRecord, tenantId: string): Promise<void> {
+    const suppliedToken = String(req.headers['x-cart-token'] || req.query.cartToken || '').trim();
+    if (suppliedToken && timingSafeEqualsStr(suppliedToken, cart.sessionToken)) {
+      return;
+    }
+    const customer = resolveCustomerActor(req, tenantId);
+    if (!customer.isGuest && cart.customerId && customer.customerId === cart.customerId) {
+      return;
+    }
+    if (await isAuthorizedTenantStaff(req, tenantId)) {
+      return;
+    }
+    throw Object.assign(new Error('Cart access denied: valid X-Cart-Token or owner session required.'), {
+      statusCode: 403,
+    });
+  }
+
+  /**
+   * IDOR Guard for Order Tracking / Reorder / Sandbox Payment:
+   * requires matching `X-Tracking-Token` / `?trackingToken=`, OR owning logged-in `customerId`, OR tenant staff.
+   */
+  async function assertOrderAccess(
+    req: Request,
+    order: CommerceOrderTrackingRecord,
+    tenantId: string
+  ): Promise<void> {
+    const suppliedToken = String(req.headers['x-tracking-token'] || req.query.trackingToken || '').trim();
+    if (suppliedToken && order.trackingToken && timingSafeEqualsStr(suppliedToken, order.trackingToken)) {
+      return;
+    }
+    const customer = resolveCustomerActor(req, tenantId);
+    if (!customer.isGuest && order.customerId && customer.customerId === order.customerId) {
+      return;
+    }
+    if (await isAuthorizedTenantStaff(req, tenantId)) {
+      return;
+    }
+    throw Object.assign(new Error('Order tracking access denied: valid X-Tracking-Token or owner session required.'), {
+      statusCode: 403,
+    });
+  }
+
+  // ==================== 1. PUBLIC STORE DISCOVERY & SUPERADMIN GOVERNANCE ====================
   app.get('/api/public/discovery', async (req, res) => {
     try {
       const stores = await store.listPublicDiscoveryStores(platformStore, {
@@ -108,7 +218,6 @@ export function registerCommerceRoutes(
     }
   });
 
-  // Superadmin discovery control (featured / listed toggles)
   app.put('/api/platform/discovery/:tenantId', async (req, res) => {
     if (!verifyCsrf(req)) { res.status(403).json({ error: 'Invalid CSRF token.' }); return; }
     const caller = await resolveStaffCaller(req);
@@ -137,11 +246,49 @@ export function registerCommerceRoutes(
     } catch (err) { sendErr(res, err); }
   });
 
+  // Superadmin backend-enforced commerce entitlements per tenant
+  app.get('/api/platform/commerce-entitlements/:tenantId', async (req, res) => {
+    const caller = await resolveStaffCaller(req);
+    if (!isPlatformOp(caller)) {
+      res.status(403).json({ error: 'Platform Owner/Admin privilege required.' });
+      return;
+    }
+    try {
+      const tenant = await platformStore.getTenantById(String(req.params.tenantId));
+      if (!tenant) { res.status(404).json({ error: 'Tenant not found.' }); return; }
+      res.json({ entitlements: await store.getCommerceEntitlements(tenant.id) });
+    } catch (err) { sendErr(res, err); }
+  });
+
+  app.put('/api/platform/commerce-entitlements/:tenantId', async (req, res) => {
+    if (!verifyCsrf(req)) { res.status(403).json({ error: 'Invalid CSRF token.' }); return; }
+    const caller = await resolveStaffCaller(req);
+    if (!isPlatformOp(caller)) {
+      res.status(403).json({ error: 'Platform Owner/Admin privilege required.' });
+      return;
+    }
+    try {
+      const tenant = await platformStore.getTenantById(String(req.params.tenantId));
+      if (!tenant) { res.status(404).json({ error: 'Tenant not found.' }); return; }
+      const keys = ['storefront', 'discovery', 'guestCheckout', 'delivery', 'pickup', 'scheduledOrder', 'liveChat', 'loyalty'] as const;
+      const patch: Partial<Record<(typeof keys)[number], boolean>> = {};
+      for (const k of keys) {
+        if (typeof req.body?.[k] === 'boolean') patch[k] = req.body[k];
+      }
+      const entitlements = await store.updateCommerceEntitlements(tenant.id, patch, caller!.email);
+      res.json({ entitlements });
+    } catch (err) { sendErr(res, err); }
+  });
+
   // ==================== 2. PUBLIC TENANT STOREFRONT & CATALOG ====================
   app.get('/api/public/storefront/:slug', async (req, res) => {
     try {
-      const tenant = await resolvePublicTenantBySlugOrHeader(req);
+      const tenant = await resolvePublicTenantBySlugOrHost(req);
       const state = await store.loadTenantState(tenant.id);
+      if (!state.entitlements.storefront) {
+        res.status(403).json({ error: 'Storefront entitlement is disabled for this tenant.', code: 'ENTITLEMENT_DISABLED' });
+        return;
+      }
       if (!state.published) {
         res.status(404).json({ error: 'This storefront has not been published yet.', code: 'STOREFRONT_UNPUBLISHED' });
         return;
@@ -156,6 +303,14 @@ export function registerCommerceRoutes(
       res.json({
         tenant: { id: tenant.id, slug: tenant.slug, name: tenant.name },
         storefront: state.published,
+        entitlements: {
+          guestCheckout: state.entitlements.guestCheckout,
+          delivery: state.entitlements.delivery,
+          pickup: state.entitlements.pickup,
+          scheduledOrder: state.entitlements.scheduledOrder,
+          liveChat: state.entitlements.liveChat,
+          loyalty: state.entitlements.loyalty,
+        },
         isOpenNow: isStoreOpenNow(state.published.openingHours),
         catalog: catalog.map((p) => ({
           ...p,
@@ -175,32 +330,38 @@ export function registerCommerceRoutes(
     } catch (err) { sendErr(res, err); }
   });
 
-  // ==================== 3. CART ENGINE (1 CART = 1 TENANT, SERVER-SIDE PRICING) ====================
+  // ==================== 3. CART ENGINE (1 CART = 1 TENANT + IDOR GUARD) ====================
   app.post('/api/commerce/carts', async (req, res) => {
     try {
-      const tenant = await resolvePublicTenantBySlugOrHeader(req);
+      const tenant = await resolvePublicTenantBySlugOrHost(req);
       const state = await store.loadTenantState(tenant.id);
+      if (!state.entitlements.storefront) {
+        res.status(403).json({ error: 'Storefront entitlement is disabled for this tenant.' });
+        return;
+      }
       if (!state.published) {
         res.status(403).json({ error: 'Storefront is not published.' });
         return;
       }
       const customer = resolveCustomerActor(req, tenant.id);
-      const mode = req.body?.fulfillmentMode || 'takeaway';
+      const mode = (req.body?.fulfillmentMode || 'takeaway') as FulfillmentMode;
+      assertFulfillmentEntitlement(mode, state.entitlements);
       const cart = store.createNewCart(tenant.id, customer.isGuest ? null : customer.customerId, mode);
       store.recomputeCart(cart, state, state.published);
       state.carts.unshift(cart);
       state.carts = state.carts.slice(0, 500);
       await store.saveTenantState(tenant.id, state);
-      res.status(201).json({ cart });
+      res.status(201).json({ cart, cartToken: cart.sessionToken });
     } catch (err) { sendErr(res, err); }
   });
 
   app.get('/api/commerce/carts/:cartId', async (req, res) => {
     try {
-      const tenant = await resolvePublicTenantBySlugOrHeader(req);
+      const tenant = await resolvePublicTenantBySlugOrHost(req);
       const state = await store.loadTenantState(tenant.id);
       const cart = state.carts.find((c) => c.id === req.params.cartId && c.tenantId === tenant.id);
       if (!cart) { res.status(404).json({ error: 'Cart not found for this tenant.' }); return; }
+      await assertCartAccess(req, cart, tenant.id);
       if (state.published) {
         store.recomputeCart(cart, state, state.published);
         await store.saveTenantState(tenant.id, state);
@@ -211,7 +372,7 @@ export function registerCommerceRoutes(
 
   app.post('/api/commerce/carts/:cartId/items', async (req, res) => {
     try {
-      const tenant = await resolvePublicTenantBySlugOrHeader(req);
+      const tenant = await resolvePublicTenantBySlugOrHost(req);
       const state = await store.loadTenantState(tenant.id);
       if (!state.published) { res.status(403).json({ error: 'Storefront is not published.' }); return; }
       const cart = state.carts.find((c) => c.id === req.params.cartId && c.tenantId === tenant.id);
@@ -219,6 +380,7 @@ export function registerCommerceRoutes(
         res.status(404).json({ error: 'Active cart not found for this tenant.' });
         return;
       }
+      await assertCartAccess(req, cart, tenant.id);
 
       const parsed = AddCartItemSchema.parse(req.body);
       const catalog = await store.readTenantCatalog(tenant.id);
@@ -232,7 +394,6 @@ export function registerCommerceRoutes(
         return;
       }
 
-      // AUTHORITATIVE SERVER-SIDE PRICE & OPTIONS (never trusts client price!)
       const { modifierDeltaIdr, selectedOptions } = store.buildCartOptionsSnapshot(
         product,
         parsed.selectedChoiceIds
@@ -274,11 +435,12 @@ export function registerCommerceRoutes(
 
   app.patch('/api/commerce/carts/:cartId/items/:itemId', async (req, res) => {
     try {
-      const tenant = await resolvePublicTenantBySlugOrHeader(req);
+      const tenant = await resolvePublicTenantBySlugOrHost(req);
       const state = await store.loadTenantState(tenant.id);
       if (!state.published) { res.status(403).json({ error: 'Storefront is not published.' }); return; }
       const cart = state.carts.find((c) => c.id === req.params.cartId && c.tenantId === tenant.id);
       if (!cart || cart.status !== 'active') { res.status(404).json({ error: 'Active cart not found.' }); return; }
+      await assertCartAccess(req, cart, tenant.id);
 
       const parsed = UpdateCartItemSchema.parse(req.body);
       if (parsed.quantity <= 0) {
@@ -298,11 +460,13 @@ export function registerCommerceRoutes(
 
   app.delete('/api/commerce/carts/:cartId/items/:itemId', async (req, res) => {
     try {
-      const tenant = await resolvePublicTenantBySlugOrHeader(req);
+      const tenant = await resolvePublicTenantBySlugOrHost(req);
       const state = await store.loadTenantState(tenant.id);
       if (!state.published) { res.status(403).json({ error: 'Storefront is not published.' }); return; }
       const cart = state.carts.find((c) => c.id === req.params.cartId && c.tenantId === tenant.id);
       if (!cart || cart.status !== 'active') { res.status(404).json({ error: 'Active cart not found.' }); return; }
+      await assertCartAccess(req, cart, tenant.id);
+
       cart.items = cart.items.filter((i) => i.id !== req.params.itemId);
       store.recomputeCart(cart, state, state.published);
       await store.saveTenantState(tenant.id, state);
@@ -312,11 +476,13 @@ export function registerCommerceRoutes(
 
   app.post('/api/commerce/carts/:cartId/voucher', async (req, res) => {
     try {
-      const tenant = await resolvePublicTenantBySlugOrHeader(req);
+      const tenant = await resolvePublicTenantBySlugOrHost(req);
       const state = await store.loadTenantState(tenant.id);
       if (!state.published) { res.status(403).json({ error: 'Storefront is not published.' }); return; }
       const cart = state.carts.find((c) => c.id === req.params.cartId && c.tenantId === tenant.id);
       if (!cart || cart.status !== 'active') { res.status(404).json({ error: 'Active cart not found.' }); return; }
+      await assertCartAccess(req, cart, tenant.id);
+
       const code = String(req.body?.code || '').trim().toUpperCase();
       cart.voucherCode = code || null;
       store.recomputeCart(cart, state, state.published);
@@ -331,13 +497,15 @@ export function registerCommerceRoutes(
 
   app.patch('/api/commerce/carts/:cartId/fulfillment', async (req, res) => {
     try {
-      const tenant = await resolvePublicTenantBySlugOrHeader(req);
+      const tenant = await resolvePublicTenantBySlugOrHost(req);
       const state = await store.loadTenantState(tenant.id);
       if (!state.published) { res.status(403).json({ error: 'Storefront is not published.' }); return; }
       const cart = state.carts.find((c) => c.id === req.params.cartId && c.tenantId === tenant.id);
       if (!cart || cart.status !== 'active') { res.status(404).json({ error: 'Active cart not found.' }); return; }
+      await assertCartAccess(req, cart, tenant.id);
 
       const parsed = UpdateCartFulfillmentSchema.parse(req.body);
+      assertFulfillmentEntitlement(parsed.fulfillmentMode, state.entitlements);
       if (!state.published.commerceSettings.enabledModes.includes(parsed.fulfillmentMode)) {
         res.status(403).json({ error: `Fulfillment mode "${parsed.fulfillmentMode}" is disabled for this store.` });
         return;
@@ -354,189 +522,222 @@ export function registerCommerceRoutes(
     } catch (err) { sendErr(res, err); }
   });
 
-  // ==================== 4. CHECKOUT ENGINE (FULL SERVER-SIDE VALIDATION) ====================
+  // ==================== 4. CHECKOUT ENGINE (ATOMIC VOUCHER LOCK + ENTITLEMENT ENFORCEMENT) ====================
   app.post('/api/commerce/carts/:cartId/checkout', async (req, res) => {
     try {
-      const tenant = await resolvePublicTenantBySlugOrHeader(req);
-      const state = await store.loadTenantState(tenant.id);
-      const sf = state.published;
-      if (!sf) {
-        res.status(403).json({ error: 'Storefront is unpublished and cannot accept orders.' });
-        return;
-      }
-      const cart = state.carts.find((c) => c.id === req.params.cartId && c.tenantId === tenant.id);
-      if (!cart) { res.status(404).json({ error: 'Cart not found for this tenant.' }); return; }
-
+      const tenant = await resolvePublicTenantBySlugOrHost(req);
       const parsed = CheckoutCartSchema.parse(req.body);
-      const idempKey = parsed.idempotencyKey || `chk-${cart.id}`;
 
-      // Idempotency: return existing payment/order if cart was already converted
-      if (cart.status === 'converted' && cart.convertedOrderId) {
-        const existingOrd = state.orders.find((o) => o.orderId === cart.convertedOrderId);
-        const existingPay = state.payments.find((p) => p.orderId === cart.convertedOrderId);
-        res.status(200).json({ order: existingOrd, payment: existingPay, duplicate: true });
-        return;
-      }
-
-      if (cart.items.length === 0) {
-        res.status(400).json({ error: 'Cannot checkout an empty cart.' });
-        return;
-      }
-
-      const customer = resolveCustomerActor(req, tenant.id);
-      if (customer.isGuest && !sf.commerceSettings.guestCheckoutEnabled) {
-        res.status(401).json({ error: 'Please sign in — guest checkout is disabled by this store.' });
-        return;
-      }
-
-      const isScheduled = cart.fulfillmentMode === 'scheduled' || cart.fulfillmentMode === 'preorder';
-      if (!isScheduled && !isStoreOpenNow(sf.openingHours)) {
-        res.status(409).json({ error: 'This outlet is currently closed. Please place a scheduled order instead.' });
-        return;
-      }
-
-      if (!sf.commerceSettings.enabledPaymentMethods.includes(parsed.paymentProvider)) {
-        res.status(403).json({ error: `Payment method "${parsed.paymentProvider}" is not enabled.` });
-        return;
-      }
-
-      if (parsed.paymentProvider === 'gateway_live' && !process.env.PAYMENT_API_KEY) {
-        res.status(503).json({ error: 'Live payment gateway credentials are not configured on this server.' });
-        return;
-      }
-
-      // Re-verify catalog availability & live authoritative prices right before locking snapshot
-      const catalog = await store.readTenantCatalog(tenant.id);
-      for (const item of cart.items) {
-        const prod = store.findProductById(catalog, item.productId);
-        if (!prod || !store.isProductScheduledAvailable(prod)) {
-          res.status(409).json({ error: `"${item.productNameSnapshot}" is no longer available.` });
-          return;
+      const result = await store.withTenantLock(tenant.id, async () => {
+        const state = await store.loadTenantState(tenant.id);
+        const sf = state.published;
+        if (!state.entitlements.storefront) {
+          throw Object.assign(new Error('Storefront entitlement is disabled for this tenant.'), { statusCode: 403 });
         }
-        item.unitPriceIdr = prod.priceIdr;
-        item.lineTotalIdr = (prod.priceIdr + item.modifierDeltaIdr) * item.quantity;
-      }
-
-      store.recomputeCart(cart, state, sf);
-
-      if (cart.pricing.subtotalIdr < sf.commerceSettings.minOrderIdr) {
-        res.status(400).json({
-          error: `Minimum order is Rp ${sf.commerceSettings.minOrderIdr.toLocaleString('id-ID')}.`,
-        });
-        return;
-      }
-
-      let deliveryZoneName: string | undefined;
-      let etaMinutes = 20;
-      if (cart.fulfillmentMode === 'delivery') {
-        if (!parsed.deliveryAddress.trim()) {
-          res.status(400).json({ error: 'Delivery address is required for delivery orders.' });
-          return;
+        if (!sf) {
+          throw Object.assign(new Error('Storefront is unpublished and cannot accept orders.'), { statusCode: 403 });
         }
-        const zone = state.deliveryZones.find((z) => z.id === cart.deliveryZoneId && z.isActive);
-        if (zone) {
-          if (cart.pricing.subtotalIdr < zone.minOrderIdr) {
-            res.status(400).json({
-              error: `Minimum order for zone "${zone.name}" is Rp ${zone.minOrderIdr.toLocaleString('id-ID')}.`,
-            });
-            return;
+        const cart = state.carts.find((c) => c.id === req.params.cartId && c.tenantId === tenant.id);
+        if (!cart) throw Object.assign(new Error('Cart not found for this tenant.'), { statusCode: 404 });
+        await assertCartAccess(req, cart, tenant.id);
+
+        const idempKey = parsed.idempotencyKey || `chk-${cart.id}`;
+
+        // Idempotency: return existing payment/order if cart was already converted
+        if (cart.status === 'converted' && cart.convertedOrderId) {
+          const existingOrd = state.orders.find((o) => o.orderId === cart.convertedOrderId);
+          const existingPay = state.payments.find((p) => p.orderId === cart.convertedOrderId);
+          return { status: 200, body: { order: existingOrd, payment: existingPay, trackingToken: existingOrd?.trackingToken, duplicate: true } };
+        }
+
+        if (cart.items.length === 0) {
+          throw Object.assign(new Error('Cannot checkout an empty cart.'), { statusCode: 400 });
+        }
+
+        const customer = resolveCustomerActor(req, tenant.id);
+        if (customer.isGuest && (!sf.commerceSettings.guestCheckoutEnabled || !state.entitlements.guestCheckout)) {
+          throw Object.assign(new Error('Please sign in — guest checkout is disabled by store or platform entitlement.'), { statusCode: 401 });
+        }
+
+        assertFulfillmentEntitlement(cart.fulfillmentMode, state.entitlements);
+
+        const isScheduled = cart.fulfillmentMode === 'scheduled' || cart.fulfillmentMode === 'preorder';
+        if (!isScheduled && !isStoreOpenNow(sf.openingHours)) {
+          throw Object.assign(new Error('This outlet is currently closed. Please place a scheduled order instead.'), { statusCode: 409 });
+        }
+
+        if (!sf.commerceSettings.enabledPaymentMethods.includes(parsed.paymentProvider)) {
+          throw Object.assign(new Error(`Payment method "${parsed.paymentProvider}" is not enabled.`), { statusCode: 403 });
+        }
+
+        if (parsed.paymentProvider === 'gateway_live' && !process.env.PAYMENT_API_KEY) {
+          throw Object.assign(new Error('Live payment gateway credentials are not configured on this server.'), { statusCode: 503 });
+        }
+
+        // Re-verify catalog availability & authoritative live prices
+        const catalog = await store.readTenantCatalog(tenant.id);
+        for (const item of cart.items) {
+          const prod = store.findProductById(catalog, item.productId);
+          if (!prod || !store.isProductScheduledAvailable(prod)) {
+            throw Object.assign(new Error(`"${item.productNameSnapshot}" is no longer available.`), { statusCode: 409 });
           }
-          deliveryZoneName = zone.name;
-          etaMinutes = zone.etaMinutes;
+          item.unitPriceIdr = prod.priceIdr;
+          item.lineTotalIdr = (prod.priceIdr + item.modifierDeltaIdr) * item.quantity;
         }
-      }
 
-      // Increment voucher usage if valid
-      if (cart.voucherCode && !cart.pricing.voucherError && cart.pricing.discountIdr > 0) {
-        const v = state.vouchers.find((x) => x.code.toUpperCase() === cart.voucherCode!.toUpperCase());
-        if (v) v.usageCount += 1;
-      }
+        // Atomic voucher re-evaluation inside serialized per-tenant lock (eliminates concurrency race!)
+        store.recomputeCart(cart, state, sf);
+        if (cart.voucherCode && cart.pricing.voucherError) {
+          throw Object.assign(new Error(`Voucher invalid at checkout: ${cart.pricing.voucherError}`), { statusCode: 409 });
+        }
 
-      const nowIso = new Date().toISOString();
-      const orderId = `ord-${crypto.randomBytes(6).toString('hex')}`;
-      const orderNumber = store.generateOrderNumber(tenant.slug);
-      const paymentId = `pay-${crypto.randomBytes(6).toString('hex')}`;
-      const isSandbox = parsed.paymentProvider !== 'gateway_live';
+        if (cart.pricing.subtotalIdr < sf.commerceSettings.minOrderIdr) {
+          throw Object.assign(
+            new Error(`Minimum order is Rp ${sf.commerceSettings.minOrderIdr.toLocaleString('id-ID')}.`),
+            { statusCode: 400 }
+          );
+        }
 
-      const payment: PaymentAttemptRecord = {
-        id: paymentId,
-        tenantId: tenant.id,
-        orderId,
-        orderRef: orderNumber,
-        cartId: cart.id,
-        provider: parsed.paymentProvider,
-        method: parsed.paymentProvider,
-        status: 'Pending',
-        amountIdr: cart.pricing.grandTotalIdr,
-        refundedAmountIdr: 0,
-        currency: cart.pricing.currency,
-        idempotencyKey: idempKey,
-        externalRef: null,
-        isSandbox,
-        expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
-        paidAt: null,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      };
+        let deliveryZoneName: string | undefined;
+        let etaMinutes = 20;
+        if (cart.fulfillmentMode === 'delivery') {
+          if (!parsed.deliveryAddress.trim()) {
+            throw Object.assign(new Error('Delivery address is required for delivery orders.'), { statusCode: 400 });
+          }
+          const zone = state.deliveryZones.find((z) => z.id === cart.deliveryZoneId && z.isActive);
+          if (zone) {
+            if (cart.pricing.subtotalIdr < zone.minOrderIdr) {
+              throw Object.assign(
+                new Error(`Minimum order for zone "${zone.name}" is Rp ${zone.minOrderIdr.toLocaleString('id-ID')}.`),
+                { statusCode: 400 }
+              );
+            }
+            deliveryZoneName = zone.name;
+            etaMinutes = zone.etaMinutes;
+          }
+        }
 
-      const tracking: CommerceOrderTrackingRecord = {
-        orderId,
-        orderNumber,
-        tenantId: tenant.id,
-        tenantSlug: tenant.slug,
-        fulfillmentMode: cart.fulfillmentMode,
-        fulfillmentStatus: 'Pending',
-        paymentId,
-        paymentStatus: 'Pending',
-        paymentProvider: parsed.paymentProvider,
-        isSandboxPayment: isSandbox,
-        customerId: customer.isGuest ? null : customer.customerId,
-        customerName: parsed.customerName.trim(),
-        customerPhone: parsed.customerPhone.trim(),
-        deliveryAddress: parsed.deliveryAddress.trim(),
-        deliveryZoneName,
-        etaMinutes,
-        tableCode: cart.tableCode || undefined,
-        scheduledAt: cart.scheduledAt,
-        notes: (parsed.notes || cart.notes || '').trim(),
-        items: cart.items.map((i) => ({ ...i })), // Immutable snapshot!
-        pricing: { ...cart.pricing },
-        timeline: [{ status: 'Pending', actor: parsed.customerName.trim(), note: 'Order submitted via storefront checkout', ts: nowIso }],
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      };
+        const nowIso = new Date().toISOString();
+        const orderId = `ord-${crypto.randomBytes(6).toString('hex')}`;
+        const orderNumber = store.generateOrderNumber(tenant.slug);
+        const trackingToken = crypto.randomBytes(16).toString('hex');
+        const paymentId = `pay-${crypto.randomBytes(6).toString('hex')}`;
+        const isSandbox = parsed.paymentProvider !== 'gateway_live';
 
-      cart.status = 'converted';
-      cart.convertedOrderId = orderId;
-      cart.updatedAt = nowIso;
+        // Atomic voucher usage increment + `voucherRedemptions` ledger write inside tenant lock
+        if (cart.voucherCode && !cart.pricing.voucherError && cart.pricing.discountIdr > 0) {
+          const v = state.vouchers.find((x) => x.code.toUpperCase() === cart.voucherCode!.toUpperCase());
+          if (!v || !v.isActive || (v.usageLimit !== null && v.usageCount >= v.usageLimit)) {
+            throw Object.assign(new Error('Voucher quota exhausted during concurrent checkout.'), { statusCode: 409 });
+          }
+          v.usageCount += 1;
+          state.voucherRedemptions.unshift({
+            id: `vred-${crypto.randomBytes(5).toString('hex')}`,
+            tenantId: tenant.id,
+            voucherId: v.id,
+            code: v.code,
+            orderId,
+            customerId: customer.isGuest ? null : customer.customerId,
+            discountIdr: cart.pricing.discountIdr,
+            redeemedAt: nowIso,
+          });
+        }
 
-      state.payments.unshift(payment);
-      state.orders.unshift(tracking);
-      state.paymentEvents.unshift({
-        id: `pe-${crypto.randomBytes(5).toString('hex')}`,
-        tenantId: tenant.id,
-        paymentId,
-        eventKey: `init-${paymentId}`,
-        eventType: 'payment.initialized',
-        previousStatus: null,
-        nextStatus: 'Pending',
-        actor: 'checkout',
-        note: `Method=${parsed.paymentProvider} sandbox=${isSandbox}`,
-        createdAt: nowIso,
+        const payment: PaymentAttemptRecord = {
+          id: paymentId,
+          tenantId: tenant.id,
+          orderId,
+          orderRef: orderNumber,
+          cartId: cart.id,
+          provider: parsed.paymentProvider,
+          method: parsed.paymentProvider,
+          status: 'Pending',
+          amountIdr: cart.pricing.grandTotalIdr,
+          refundedAmountIdr: 0,
+          currency: cart.pricing.currency,
+          idempotencyKey: idempKey,
+          externalRef: null,
+          isSandbox,
+          expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+          paidAt: null,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+
+        const tracking: CommerceOrderTrackingRecord = {
+          orderId,
+          orderNumber,
+          trackingToken,
+          tenantId: tenant.id,
+          tenantSlug: tenant.slug,
+          fulfillmentMode: cart.fulfillmentMode,
+          fulfillmentStatus: 'Pending',
+          paymentId,
+          paymentStatus: 'Pending',
+          paymentProvider: parsed.paymentProvider,
+          isSandboxPayment: isSandbox,
+          customerId: customer.isGuest ? null : customer.customerId,
+          customerName: parsed.customerName.trim(),
+          customerPhone: parsed.customerPhone.trim(),
+          deliveryAddress: parsed.deliveryAddress.trim(),
+          deliveryZoneName,
+          etaMinutes,
+          tableCode: cart.tableCode || undefined,
+          scheduledAt: cart.scheduledAt,
+          notes: (parsed.notes || cart.notes || '').trim(),
+          items: cart.items.map((i) => ({ ...i })),
+          pricing: { ...cart.pricing },
+          timeline: [{ status: 'Pending', actor: parsed.customerName.trim(), note: 'Order submitted via storefront checkout', ts: nowIso }],
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+
+        cart.status = 'converted';
+        cart.convertedOrderId = orderId;
+        cart.updatedAt = nowIso;
+
+        state.payments.unshift(payment);
+        state.orders.unshift(tracking);
+        state.paymentEvents.unshift({
+          id: `pe-${crypto.randomBytes(5).toString('hex')}`,
+          tenantId: tenant.id,
+          paymentId,
+          eventKey: `init-${paymentId}`,
+          eventType: 'payment.initialized',
+          previousStatus: null,
+          nextStatus: 'Pending',
+          actor: 'checkout',
+          note: `Method=${parsed.paymentProvider} sandbox=${isSandbox}`,
+          createdAt: nowIso,
+        });
+
+        await store.saveTenantState(tenant.id, state);
+        await store.syncOrderToPosOps(tenant.id, tracking, 'waiting_payment');
+        broadcastLiveEvent('orders:updated', { orderId, orderNumber, action: 'commerce_created' }, { tenantId: tenant.id });
+
+        return { status: 201, body: { order: tracking, payment, trackingToken } };
       });
 
-      await store.saveTenantState(tenant.id, state);
-      await store.syncOrderToPosOps(tenant.id, tracking, 'waiting_payment');
-      broadcastLiveEvent('orders:updated', { orderId, orderNumber, action: 'commerce_created' }, { tenantId: tenant.id });
-
-      res.status(201).json({ order: tracking, payment });
+      res.status(result.status).json(result.body);
     } catch (err) { sendErr(res, err); }
   });
 
-  // ==================== 5. PAYMENT ABSTRACTION, SANDBOX, WEBHOOK & REFUND ====================
+  // ==================== 5. PAYMENT ABSTRACTION, HARD-LOCKED SANDBOX, WEBHOOK & REFUND ====================
   app.post('/api/commerce/payments/:paymentId/sandbox-action', async (req, res) => {
+    // HARD-LOCK: Never allow sandbox payment simulation in production or live payment mode!
+    if (
+      process.env.NODE_ENV === 'production' ||
+      String(process.env.PAYMENT_PROVIDER_MODE || '').trim().toLowerCase() === 'live'
+    ) {
+      res.status(403).json({
+        error: 'Sandbox payment simulator is permanently disabled in production / live payment mode.',
+        code: 'SANDBOX_LOCKED',
+      });
+      return;
+    }
+
     try {
-      const tenant = await resolvePublicTenantBySlugOrHeader(req);
+      const tenant = await resolvePublicTenantBySlugOrHost(req);
       const state = await store.loadTenantState(tenant.id);
       const payment = state.payments.find((p) => p.id === req.params.paymentId && p.tenantId === tenant.id);
       if (!payment) { res.status(404).json({ error: 'Payment not found for this tenant.' }); return; }
@@ -544,6 +745,11 @@ export function registerCommerceRoutes(
         res.status(403).json({ error: 'Sandbox actions are blocked for live gateway payments.' });
         return;
       }
+      const ord = state.orders.find((o) => o.orderId === payment.orderId);
+      if (ord) {
+        await assertOrderAccess(req, ord, tenant.id);
+      }
+
       const action = String(req.body?.action || '').toLowerCase();
       const map: Record<string, 'Paid' | 'Failed' | 'Expired' | 'Cancelled'> = {
         confirm: 'Paid',
@@ -566,7 +772,6 @@ export function registerCommerceRoutes(
       );
       await store.saveTenantState(tenant.id, state);
 
-      const ord = state.orders.find((o) => o.orderId === payment.orderId);
       if (ord) {
         const opsStatus = next === 'Paid' ? 'paid' : next === 'Cancelled' ? 'unpaid' : 'waiting_payment';
         await store.syncOrderToPosOps(tenant.id, ord, opsStatus);
@@ -576,14 +781,30 @@ export function registerCommerceRoutes(
     } catch (err) { sendErr(res, err); }
   });
 
-  // Fail-closed HMAC-SHA256 webhook with strict amount validation & idempotency
+  // Fail-closed HMAC-SHA256 webhook with timestamp/replay guard, strict amount check & idempotency
   app.post('/api/commerce/payments/webhook', async (req, res) => {
-    const signature = String(req.headers['x-koji-payment-signature'] || '');
+    const signature = String(req.headers['x-koji-payment-signature'] || '').trim();
     const rawBody = JSON.stringify(req.body || {});
-    if (!verifyPaymentWebhookSignature(rawBody, signature)) {
-      res.status(401).json({ error: 'Invalid or unconfigured payment webhook signature.' });
+    if (!signature || !verifyPaymentWebhookSignature(rawBody, signature)) {
+      res.status(401).json({ error: 'Missing, invalid, or unconfigured payment webhook signature.' });
       return;
     }
+
+    // Timestamp & replay window check (±300 seconds)
+    const rawTs = req.headers['x-koji-payment-timestamp'] ?? req.body?.timestamp;
+    const tsSec = Number(rawTs);
+    if (!Number.isFinite(tsSec) || tsSec <= 0) {
+      res.status(401).json({ error: 'Missing or invalid webhook timestamp (x-koji-payment-timestamp).' });
+      return;
+    }
+    // Support both Unix seconds and Unix milliseconds cleanly
+    const normalizedSec = tsSec > 10_000_000_000 ? Math.floor(tsSec / 1000) : Math.floor(tsSec);
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (Math.abs(nowSec - normalizedSec) > WEBHOOK_REPLAY_WINDOW_SEC) {
+      res.status(401).json({ error: 'Stale or replayed webhook timestamp outside allowed ±300s window.' });
+      return;
+    }
+
     try {
       const tenantId = String(req.body?.tenantId || '').trim();
       const paymentId = String(req.body?.paymentId || '').trim();
@@ -599,7 +820,6 @@ export function registerCommerceRoutes(
       const payment = state.payments.find((p) => p.id === paymentId && p.tenantId === tenantId);
       if (!payment) { res.status(404).json({ error: 'Payment not found.' }); return; }
 
-      // Strict server-side amount verification!
       if (Number.isFinite(amountIdr) && Math.round(amountIdr) !== payment.amountIdr) {
         res.status(400).json({ error: 'Webhook amount mismatch against authoritative order total.' });
         return;
@@ -662,16 +882,17 @@ export function registerCommerceRoutes(
     } catch (err) { sendErr(res, err); }
   });
 
-  // ==================== 6. ORDER TRACKING, FULFILLMENT & REORDER ====================
+  // ==================== 6. ORDER TRACKING (IDOR-GUARDED), FULFILLMENT & REORDER ====================
   app.get('/api/commerce/orders/:orderRef', async (req, res) => {
     try {
-      const tenant = await resolvePublicTenantBySlugOrHeader(req);
+      const tenant = await resolvePublicTenantBySlugOrHost(req);
       const state = await store.loadTenantState(tenant.id);
       const ref = String(req.params.orderRef || '').trim();
       const order = state.orders.find(
         (o) => (o.orderId === ref || o.orderNumber.toUpperCase() === ref.toUpperCase()) && o.tenantId === tenant.id
       );
       if (!order) { res.status(404).json({ error: 'Order not found for this tenant.' }); return; }
+      await assertOrderAccess(req, order, tenant.id);
       const payment = state.payments.find((p) => p.id === order.paymentId) || null;
       const events = state.paymentEvents.filter((e) => e.paymentId === order.paymentId);
       res.json({ order, payment, paymentEvents: events });
@@ -702,12 +923,13 @@ export function registerCommerceRoutes(
 
   app.post('/api/commerce/orders/:orderRef/reorder', async (req, res) => {
     try {
-      const tenant = await resolvePublicTenantBySlugOrHeader(req);
+      const tenant = await resolvePublicTenantBySlugOrHost(req);
       const state = await store.loadTenantState(tenant.id);
       if (!state.published) { res.status(403).json({ error: 'Storefront unpublished.' }); return; }
       const ref = String(req.params.orderRef || '').trim();
       const prev = state.orders.find((o) => o.orderId === ref || o.orderNumber.toUpperCase() === ref.toUpperCase());
       if (!prev) { res.status(404).json({ error: 'Previous order not found.' }); return; }
+      await assertOrderAccess(req, prev, tenant.id);
 
       const catalog = await store.readTenantCatalog(tenant.id);
       const customer = resolveCustomerActor(req, tenant.id);
@@ -727,14 +949,14 @@ export function registerCommerceRoutes(
       store.recomputeCart(cart, state, state.published);
       state.carts.unshift(cart);
       await store.saveTenantState(tenant.id, state);
-      res.status(201).json({ cart });
+      res.status(201).json({ cart, cartToken: cart.sessionToken });
     } catch (err) { sendErr(res, err); }
   });
 
-  // ==================== 7. CUSTOMER ACCOUNT (ADDRESSES, FAVORITES, ORDERS) ====================
+  // ==================== 7. CUSTOMER ACCOUNT (ADDRESSES, FAVORITES, ORDERS + LOYALTY ENTITLEMENT) ====================
   app.get('/api/commerce/account/profile', async (req, res) => {
     try {
-      const tenant = await resolvePublicTenantBySlugOrHeader(req);
+      const tenant = await resolvePublicTenantBySlugOrHost(req);
       const customer = resolveCustomerActor(req, tenant.id);
       if (!customer.customerId) {
         res.status(401).json({ error: 'Sign in or provide session identifier.' });
@@ -744,6 +966,7 @@ export function registerCommerceRoutes(
       res.json({
         customerId: customer.customerId,
         isGuest: customer.isGuest,
+        loyaltyEnabled: state.entitlements.loyalty,
         addresses: state.addresses.filter((a) => a.customerId === customer.customerId),
         favorites: state.favorites[customer.customerId] || [],
         orders: state.orders.filter((o) => o.customerId === customer.customerId),
@@ -753,7 +976,7 @@ export function registerCommerceRoutes(
 
   app.post('/api/commerce/account/addresses', async (req, res) => {
     try {
-      const tenant = await resolvePublicTenantBySlugOrHeader(req);
+      const tenant = await resolvePublicTenantBySlugOrHost(req);
       const customer = resolveCustomerActor(req, tenant.id);
       if (!customer.customerId) { res.status(401).json({ error: 'Authentication required.' }); return; }
       const state = await store.loadTenantState(tenant.id);
@@ -786,7 +1009,7 @@ export function registerCommerceRoutes(
 
   app.delete('/api/commerce/account/addresses/:id', async (req, res) => {
     try {
-      const tenant = await resolvePublicTenantBySlugOrHeader(req);
+      const tenant = await resolvePublicTenantBySlugOrHost(req);
       const customer = resolveCustomerActor(req, tenant.id);
       if (!customer.customerId) { res.status(401).json({ error: 'Authentication required.' }); return; }
       const state = await store.loadTenantState(tenant.id);
@@ -800,7 +1023,7 @@ export function registerCommerceRoutes(
 
   app.post('/api/commerce/account/favorites/toggle', async (req, res) => {
     try {
-      const tenant = await resolvePublicTenantBySlugOrHeader(req);
+      const tenant = await resolvePublicTenantBySlugOrHost(req);
       const customer = resolveCustomerActor(req, tenant.id);
       if (!customer.customerId) { res.status(401).json({ error: 'Authentication required.' }); return; }
       const productId = String(req.body?.productId || '').trim();
@@ -833,8 +1056,10 @@ export function registerCommerceRoutes(
         slug: ctx.tenantSlug,
         draft,
         published: state.published,
+        entitlements: state.entitlements,
         versions: state.versions,
         vouchers: state.vouchers,
+        voucherRedemptions: state.voucherRedemptions.slice(0, 50),
         deliveryZones: state.deliveryZones,
         orders: state.orders.slice(0, 50),
       });

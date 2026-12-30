@@ -315,9 +315,34 @@ export interface PaymentAttemptRecord {
   updatedAt: string;
 }
 
+export interface TenantCommerceEntitlements {
+  storefront: boolean;
+  discovery: boolean;
+  guestCheckout: boolean;
+  delivery: boolean;
+  pickup: boolean;
+  scheduledOrder: boolean;
+  liveChat: boolean;
+  loyalty: boolean;
+  updatedBy: string;
+  updatedAt: string;
+}
+
+export interface VoucherRedemptionRecord {
+  id: string;
+  tenantId: string;
+  voucherId: string;
+  code: string;
+  orderId: string;
+  customerId: string | null;
+  discountIdr: number;
+  redeemedAt: string;
+}
+
 export interface CommerceOrderTrackingRecord {
   orderId: string;
   orderNumber: string;
+  trackingToken: string;
   tenantId: string;
   tenantSlug: string;
   fulfillmentMode: FulfillmentMode;

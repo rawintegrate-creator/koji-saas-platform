@@ -23,6 +23,7 @@ export default defineConfig({
       NODE_ENV: 'production',
       PORT: '3109',
       STAFF_SESSION_SECRET: 'koji-playwright-e2e-ephemeral-session-secret-32chars',
+      PAYMENT_WEBHOOK_SECRET: 'koji-playwright-e2e-ephemeral-webhook-secret-32chars',
       OWNER_PORTAL_PASSWORD: 'KojiPlaywrightE2E2026!',
     },
   },
