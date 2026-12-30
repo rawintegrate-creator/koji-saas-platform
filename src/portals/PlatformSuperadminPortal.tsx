@@ -27,14 +27,21 @@ import { SpotlightCard } from '../components/ui/adopted/SpotlightCard';
 import { CountUpNumber } from '../components/ui/adopted/CountUpNumber';
 import { KojiPageTransition } from '../design-system/motion';
 import {
+  advanceBillingDunning,
+  fetchBillingOverview,
   fetchFeatureFlags,
   fetchSupportTickets,
   fetchTenantQuota,
+  generateBillingInvoice,
+  reconcileBillingInvoice,
   updateSupportTicket,
   updateTenantQuota,
+  upsertBillingSubscription,
   upsertFeatureFlag,
+  type BillingInvoiceRecord,
   type PlatformFeatureFlag,
   type PlatformSupportTicket,
+  type SubscriptionRecord,
   type TenantQuotaRecord,
 } from '../services/ecosystemService';
 import { usePortalSession } from '../context/PortalSessionContext';
@@ -61,7 +68,7 @@ import {
   type TenantEntitlementDto,
 } from '../services/platformService';
 
-type SuperadminSection = 'command' | 'tenants' | 'entitlements' | 'leads' | 'ops' | 'audit';
+type SuperadminSection = 'command' | 'tenants' | 'entitlements' | 'billing' | 'leads' | 'ops' | 'audit';
 
 const LEAD_STATUS_OPTIONS: LeadStatusDto[] = [
   'new',
@@ -88,6 +95,13 @@ export default function PlatformSuperadminPortal() {
   const [flags, setFlags] = useState<PlatformFeatureFlag[]>([]);
   const [quota, setQuota] = useState<TenantQuotaRecord | null>(null);
   const [infraProviders, setInfraProviders] = useState<InfraProviderDto[]>([]);
+  const [subscriptions, setSubscriptions] = useState<SubscriptionRecord[]>([]);
+  const [invoices, setInvoices] = useState<BillingInvoiceRecord[]>([]);
+  const [billingSummary, setBillingSummary] = useState<{ activeSubscriptions: number; pastDueOrGrace: number; openInvoices: number; collectedIdr: number; outstandingIdr: number } | null>(null);
+  const [invPeriod, setInvPeriod] = useState(() => new Date().toISOString().slice(0, 7));
+  const [invSubtotal, setInvSubtotal] = useState(2500000);
+  const [subPlan, setSubPlan] = useState<SubscriptionRecord['planCode']>('enterprise');
+  const [subStatus, setSubStatus] = useState<SubscriptionRecord['status']>('active');
   const [flagKey, setFlagKey] = useState('');
   const [flagRollout, setFlagRollout] = useState(50);
   const [provEmail, setProvEmail] = useState('');
@@ -120,7 +134,7 @@ export default function PlatformSuperadminPortal() {
     if (!canAccess) return;
     setBusy(true);
     try {
-      const [h, c, tRes, lRes, aRes, tktRes, flgRes, infRes] = await Promise.all([
+      const [h, c, tRes, lRes, aRes, tktRes, flgRes, infRes, billRes] = await Promise.all([
         fetchPlatformHealth(),
         fetchFeatureCatalog(),
         fetchTenants(),
@@ -129,6 +143,7 @@ export default function PlatformSuperadminPortal() {
         fetchSupportTickets(),
         fetchFeatureFlags(),
         fetchInfraStatus().catch(() => ({ providers: [] })),
+        fetchBillingOverview().catch(() => ({ subscriptions: [], invoices: [], summary: { activeSubscriptions: 0, pastDueOrGrace: 0, openInvoices: 0, collectedIdr: 0, outstandingIdr: 0 } })),
       ]);
       setHealth(h);
       setCatalog(c.features);
@@ -138,6 +153,9 @@ export default function PlatformSuperadminPortal() {
       setTickets(tktRes.tickets);
       setFlags(flgRes.flags);
       setInfraProviders(infRes.providers);
+      setSubscriptions(billRes.subscriptions);
+      setInvoices(billRes.invoices);
+      setBillingSummary(billRes.summary);
 
       const targetTenant = selectedTenantId || tRes.tenants[0]?.id || '';
       if (targetTenant) {
@@ -337,6 +355,7 @@ export default function PlatformSuperadminPortal() {
     { id: 'command', label: 'Command Center', icon: <Activity className="w-4 h-4" /> },
     { id: 'tenants', label: 'Tenant 360', icon: <Building2 className="w-4 h-4" />, badge: tenants.length },
     { id: 'entitlements', label: 'Catalog & Entitlements', icon: <KeyRound className="w-4 h-4" />, badge: catalog.length },
+    { id: 'billing', label: 'Billing & Dunning', icon: <Layers className="w-4 h-4" />, badge: billingSummary?.openInvoices || 0 },
     { id: 'leads', label: 'Lead Inbox', icon: <Inbox className="w-4 h-4" />, badge: leads.filter((l) => l.status === 'new').length },
     { id: 'ops', label: 'Flags, Quotas & Support', icon: <LifeBuoy className="w-4 h-4" />, badge: tickets.filter((t) => t.status === 'open').length },
     { id: 'audit', label: 'Audit Center', icon: <FileClock className="w-4 h-4" />, badge: audit.length },
@@ -981,6 +1000,171 @@ export default function PlatformSuperadminPortal() {
                     Provision Tenant Account
                   </button>
                 </form>
+              </div>
+            </div>
+          )}
+
+          {/* BILLING, INVOICING & DUNNING LEDGER */}
+          {section === 'billing' && (
+            <div className="space-y-5">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <SpotlightCard className="p-4">
+                  <p className="text-[11px] font-bold uppercase text-[#64676D]">Active Subscriptions</p>
+                  <p className="text-2xl font-extrabold tabular-nums mt-1">{billingSummary?.activeSubscriptions ?? 0}</p>
+                </SpotlightCard>
+                <SpotlightCard className="p-4">
+                  <p className="text-[11px] font-bold uppercase text-[#64676D]">Past Due / Grace</p>
+                  <p className="text-2xl font-extrabold tabular-nums mt-1 text-[#A96500]">{billingSummary?.pastDueOrGrace ?? 0}</p>
+                </SpotlightCard>
+                <SpotlightCard className="p-4">
+                  <p className="text-[11px] font-bold uppercase text-[#64676D]">Collected Ledger</p>
+                  <p className="text-xl font-extrabold tabular-nums mt-1 text-[#16834A]">Rp {(billingSummary?.collectedIdr ?? 0).toLocaleString('id-ID')}</p>
+                </SpotlightCard>
+                <SpotlightCard className="p-4">
+                  <p className="text-[11px] font-bold uppercase text-[#64676D]">Outstanding Invoices</p>
+                  <p className="text-xl font-extrabold tabular-nums mt-1 text-[#E85B19]">Rp {(billingSummary?.outstandingIdr ?? 0).toLocaleString('id-ID')}</p>
+                </SpotlightCard>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <div className="lg:col-span-5 bg-white border border-[#DFE3DB] rounded-2xl p-5 space-y-4">
+                  <h2 className="text-sm font-bold">Subscription Lifecycle ({selectedTenantId || 'Select Tenant'})</h2>
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (!selectedTenantId) return;
+                      await upsertBillingSubscription({
+                        tenantId: selectedTenantId,
+                        planCode: subPlan,
+                        status: subStatus,
+                        billingCycle: 'monthly',
+                        outletCount: selectedTenant?.outlets || 1,
+                        baseAmountIdr: invSubtotal,
+                      });
+                      setFeedback({ tone: 'success', msg: `Updated subscription for ${selectedTenantId} (${subPlan} / ${subStatus}).` });
+                      await loadAll();
+                    }}
+                    className="grid grid-cols-2 gap-2.5 text-xs"
+                  >
+                    <select value={subPlan} onChange={(e) => setSubPlan(e.target.value as SubscriptionRecord['planCode'])} className="h-9 px-2.5 rounded-xl border border-[#DFE3DB]">
+                      <option value="starter">STARTER</option>
+                      <option value="growth">GROWTH</option>
+                      <option value="scale">SCALE</option>
+                      <option value="enterprise">ENTERPRISE</option>
+                    </select>
+                    <select value={subStatus} onChange={(e) => setSubStatus(e.target.value as SubscriptionRecord['status'])} className="h-9 px-2.5 rounded-xl border border-[#DFE3DB]">
+                      <option value="trial">Trial</option>
+                      <option value="active">Active</option>
+                      <option value="past_due">Past Due</option>
+                      <option value="grace_period">Grace Period</option>
+                      <option value="suspended">Suspended</option>
+                    </select>
+                    <button type="submit" disabled={!selectedTenantId} className="col-span-2 h-9 rounded-xl bg-[#181B1D] text-white font-semibold cursor-pointer disabled:opacity-50">
+                      Save Subscription Contract
+                    </button>
+                  </form>
+
+                  <div className="pt-4 border-t border-[#EDF0F4] space-y-2.5">
+                    <h3 className="text-xs font-bold uppercase text-[#64676D]">Generate Idempotent Period Invoice</h3>
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!selectedTenantId) return;
+                        const r = await generateBillingInvoice({
+                          tenantId: selectedTenantId,
+                          periodLabel: invPeriod,
+                          subtotalIdr: invSubtotal,
+                          taxRatePct: 11,
+                        });
+                        setFeedback({
+                          tone: 'success',
+                          msg: r.duplicate
+                            ? `Idempotent check: invoice ${r.invoice.id} already exists for ${invPeriod}.`
+                            : `Issued invoice ${r.invoice.id} (Total Rp ${r.invoice.totalIdr.toLocaleString('id-ID')}).`,
+                        });
+                        await loadAll();
+                      }}
+                      className="grid grid-cols-2 gap-2.5 text-xs"
+                    >
+                      <input value={invPeriod} onChange={(e) => setInvPeriod(e.target.value)} placeholder="YYYY-MM" className="h-9 px-3 rounded-xl border border-[#DFE3DB]" required />
+                      <input type="number" min={0} value={invSubtotal} onChange={(e) => setInvSubtotal(Number(e.target.value))} placeholder="Contract Subtotal IDR" className="h-9 px-3 rounded-xl border border-[#DFE3DB] tabular-nums" required />
+                      <button type="submit" disabled={!selectedTenantId} className="col-span-2 h-9 rounded-xl bg-[#E85B19] hover:bg-[#CE480F] text-white font-semibold cursor-pointer disabled:opacity-50">
+                        Issue Invoice (+11% VAT)
+                      </button>
+                    </form>
+                  </div>
+
+                  <div className="pt-3 border-t border-[#EDF0F4] space-y-1.5 text-xs">
+                    {subscriptions.map((sub) => (
+                      <div key={sub.id} className="p-2.5 rounded-xl bg-[#F7F6F2] border border-[#DFE3DB] flex items-center justify-between">
+                        <div>
+                          <p className="font-bold">{sub.tenantId} · {sub.planCode.toUpperCase()}</p>
+                          <p className="text-[11px] text-[#64676D]">{sub.outletCount} outlets · {sub.billingCycle}</p>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full bg-white border border-[#DFE3DB] text-[10px] font-bold uppercase">{sub.status}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="lg:col-span-7 bg-white border border-[#DFE3DB] rounded-2xl p-5 space-y-3">
+                  <h2 className="text-sm font-bold">Invoice &amp; Dunning Ledger ({invoices.length})</h2>
+                  <p className="text-[11px] text-[#64676D]">
+                    Automated payment collection requires configured gateway webhooks (<code>POST /api/platform/billing/webhook</code>); manual audited settlement logs the bank/provider reference.
+                  </p>
+                  <div className="space-y-2.5 max-h-[520px] overflow-y-auto">
+                    {invoices.map((inv) => (
+                      <div key={inv.id} className="p-3.5 rounded-xl bg-[#F7F6F2] border border-[#DFE3DB] text-xs space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-mono font-bold text-[#181B1D]">{inv.id} · {inv.tenantId} ({inv.periodLabel})</span>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                            inv.status === 'paid' ? 'bg-[#ECFDF3] text-[#16834A]' :
+                            inv.status === 'overdue' ? 'bg-red-50 text-red-700' : 'bg-[#FFF1E8] text-[#CE480F]'
+                          }`}>{inv.status} · Dunning {inv.dunningStage}/3</span>
+                        </div>
+                        <div className="flex flex-wrap justify-between text-[11px] text-[#52585D] tabular-nums">
+                          <span>Total: <strong>Rp {inv.totalIdr.toLocaleString('id-ID')}</strong> (incl. tax Rp {inv.taxIdr.toLocaleString('id-ID')})</span>
+                          <span>Due: {inv.dueDate}</span>
+                        </div>
+                        {inv.paymentProviderRef && (
+                          <p className="text-[11px] font-mono text-[#16834A]">Settled via {inv.paymentChannel} · Ref: {inv.paymentProviderRef}</p>
+                        )}
+                        {inv.status !== 'paid' && inv.status !== 'void' && (
+                          <div className="flex flex-wrap gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await reconcileBillingInvoice(inv.id, {
+                                  paymentChannel: 'bank_transfer_verified',
+                                  paymentProviderRef: `TRF-${Date.now().toString(36).toUpperCase()}`,
+                                });
+                                setFeedback({ tone: 'success', msg: `Reconciled invoice ${inv.id} as PAID.` });
+                                await loadAll();
+                              }}
+                              className="px-3 h-8 rounded-lg bg-[#16834A] text-white text-[11px] font-semibold cursor-pointer"
+                            >
+                              Reconcile Verified Payment
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const r = await advanceBillingDunning(inv.id, `Manual dunning escalation stage ${inv.dunningStage + 1}`);
+                                setFeedback({ tone: 'success', msg: `Invoice ${inv.id} moved to Dunning Stage ${r.invoice.dunningStage}/3.` });
+                                await loadAll();
+                              }}
+                              className="px-3 h-8 rounded-lg border border-red-200 bg-red-50 text-red-700 text-[11px] font-semibold cursor-pointer"
+                            >
+                              Advance Dunning Stage
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                    {invoices.length === 0 && (
+                      <p className="text-xs text-[#64676D] py-10 text-center">No invoices generated yet. Select a tenant and issue a period invoice on the left.</p>
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
           )}

@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { getPgPool, runPlatformMigrations } from '../db/postgresPool';
+import { readAuthoritativeStore, writeAuthoritativeStore } from '../db/pgDocumentStore';
 import { FEATURE_BY_KEY, KOJI_FEATURE_CATALOG } from './featureCatalog';
 import { hasEntitlement, type TenantEntitlement } from './tenantContext';
 import { recordAuditEvent, listAuditEvents, type AuditEventRecord } from './auditLog';
@@ -227,8 +228,8 @@ export class PlatformStore {
     await this.ensureMigrationChecked();
     if (this.state) return this.state;
     try {
-      const raw = await fs.readFile(this.filePath, 'utf8');
-      const parsed = JSON.parse(raw) as Partial<PlatformState>;
+      const parsed = await readAuthoritativeStore<Partial<PlatformState> | null>(this.filePath, null);
+      if (!parsed) throw new Error('empty');
       this.state = {
         ...DEFAULT_STATE(),
         ...parsed,
@@ -252,10 +253,7 @@ export class PlatformStore {
     });
     await prev;
     try {
-      await fs.mkdir(path.dirname(this.filePath), { recursive: true });
-      const tmp = `${this.filePath}.${crypto.randomBytes(6).toString('hex')}.tmp`;
-      await fs.writeFile(tmp, JSON.stringify(next, null, 2), 'utf8');
-      await fs.rename(tmp, this.filePath);
+      await writeAuthoritativeStore(this.filePath, next);
     } finally {
       release();
     }

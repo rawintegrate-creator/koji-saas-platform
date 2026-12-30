@@ -47,7 +47,18 @@ function resolvePortalRoute(pathname: string): PortalRoute {
   if (p === '/rnd' || p.startsWith('/rnd/')) return 'rnd';
   if (p === '/staff' || p.startsWith('/staff/')) return 'staff';
   if (p === '/builders' || p.startsWith('/builders/')) return 'builders';
-  if (p === '/enterprise' || p.startsWith('/enterprise/')) return 'enterprise';
+  if (
+    p === '/enterprise' ||
+    p.startsWith('/enterprise/') ||
+    p === '/investor' ||
+    p.startsWith('/investor/') ||
+    p === '/franchise' ||
+    p.startsWith('/franchise/') ||
+    p === '/bi' ||
+    p.startsWith('/bi/')
+  ) {
+    return 'enterprise';
+  }
   if (p === '/kiosk' || p.startsWith('/kiosk/')) return 'kiosk';
   if (p === '/display' || p.startsWith('/display/')) return 'display';
   if (

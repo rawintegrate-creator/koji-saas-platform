@@ -174,81 +174,72 @@ export function StaffPortalAuthGate({
     setClaimConfirmPassword('');
   };
 
-  const resolvedHero = heroPhoto || IMAGES.gardenOutdoor;
-
   return (
-    <div className="min-h-[100dvh] w-full overflow-x-hidden bg-[#181B1D] text-[#F7F6F2] flex flex-col justify-center p-3 sm:p-6 lg:p-10">
-      <div className="w-full max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 rounded-2xl overflow-hidden border border-white/12 shadow-2xl bg-[#F7F6F2] text-[#181B1D]">
-        {/* Left / Top Brand & Team Spirit Hero */}
-        <div className="lg:col-span-5 relative bg-[#0F1E15] text-[#F7F6F2] p-6 sm:p-8 flex flex-col justify-between gap-6 overflow-hidden">
-          <img
-            src={resolvedHero}
-            alt="Suasana KOJI SPACE"
-            referrerPolicy="no-referrer"
-            className="absolute inset-0 w-full h-full object-cover opacity-35"
-          />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#0F1E15]/85 via-[#181B1D]/80 to-[#0B1710]/95" />
+    <div className="min-h-[100dvh] w-full overflow-x-hidden bg-[#F7F6F2] text-[#181B1D] flex flex-col justify-center p-3 sm:p-6 lg:p-10 font-sans">
+      <div className="w-full max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 rounded-3xl overflow-hidden border border-[#DFE3DB] shadow-xl bg-white text-[#181B1D]">
+        {/* Left / Top Brand Hero — Unified KOJI Clean Orange Enterprise Identity */}
+        <div className="lg:col-span-5 relative bg-[#181B1D] text-[#FAFAF7] p-6 sm:p-8 flex flex-col justify-between gap-6 overflow-hidden">
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(232,91,25,0.22),transparent_58%)] pointer-events-none" />
 
           <div className="relative z-10 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <KojiLogoMark
-                  className="w-10 h-10 shrink-0"
-                  colors={['#F7F6F2', '#E85B19', '#F7F6F2', '#FFB27A']}
-                />
+                <div className="w-10 h-10 rounded-xl bg-[#E85B19] text-white font-black text-lg flex items-center justify-center shrink-0 shadow-sm">
+                  K
+                </div>
                 <div className="min-w-0">
-                  <div className="koji-cond text-xl sm:text-2xl leading-none tracking-wide uppercase">
-                    KOJI SPACE PORTAL
+                  <div className="text-lg font-extrabold leading-none tracking-tight text-white">
+                    KOJI Back Office
                   </div>
-                  <div className="text-[11px] font-mono text-[#FFB27A] mt-1">
-                    Ruang Kerja Tim · Kasir · Back Office
+                  <div className="text-[11px] font-mono text-[#F2763A] mt-1">
+                    Operations · POS · KDS · Enterprise Portal
                   </div>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={onBackToStorefront}
-                className="lg:hidden text-xs font-semibold px-3 py-2 rounded-full bg-white/12 hover:bg-white/20 text-[#F7F6F2] border border-white/20 cursor-pointer inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap"
+                className="lg:hidden text-xs font-semibold px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-[#FAFAF7] border border-white/15 cursor-pointer inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap"
               >
                 <Store className="w-3.5 h-3.5" />
-                Lihat Toko
+                Storefront
               </button>
             </div>
 
             <div className="space-y-2.5 pt-1">
-              <p className="text-xs font-semibold uppercase tracking-widest text-[#FFB27A] m-0">
-                Brew Better Together
-              </p>
+              <span className="inline-flex px-2.5 py-0.5 rounded-full bg-[#E85B19]/20 text-[#F2763A] text-[10px] font-bold uppercase tracking-widest">
+                F&amp;B &amp; Hospitality Operating System
+              </span>
               <h1 className="font-display font-extrabold text-2xl sm:text-3xl leading-tight text-white m-0">
-                Satu Ritme, Satu Ruang, Satu Rasa.
+                One Platform. Every Operation.
               </h1>
-              <p className="text-xs sm:text-sm text-[#F7F6F2]/80 leading-relaxed m-0">
-                Masuk untuk mulai shift hari ini, kelola pesanan meja &amp; POS, atau ajukan akses anggota tim baru untuk disetujui Owner.
+              <p className="text-xs sm:text-sm text-[#FAFAF7]/75 leading-relaxed m-0">
+                Sign in with your verified staff account to access POS, KDS, Shift Attendance, Inventory, Finance, R&amp;D, and Multi-Outlet Controls.
               </p>
             </div>
           </div>
 
-          <div className="relative z-10 space-y-4 pt-4 border-t border-white/12">
-            <div className="space-y-2.5 text-xs text-[#F7F6F2]/85">
+          <div className="relative z-10 space-y-4 pt-4 border-t border-white/10">
+            <div className="space-y-2.5 text-xs text-[#FAFAF7]/85">
               <div className="flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-[#FFB27A] shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-4 h-4 text-[#E85B19] shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-semibold text-white">Barista, Kasir &amp; Runner</span>
-                  <span className="text-[#F7F6F2]/65"> · Absensi GPS, POS Kasir &amp; KDS Order</span>
+                  <span className="font-semibold text-white">Barista, Cashier &amp; Kitchen</span>
+                  <span className="text-[#FAFAF7]/65"> · GPS Attendance, POS Checkout &amp; Live KDS</span>
                 </div>
               </div>
               <div className="flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-[#FFB27A] shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-4 h-4 text-[#E85B19] shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-semibold text-white">Manager &amp; Owner</span>
-                  <span className="text-[#F7F6F2]/65"> · Laporan Shift, Menu Live, Approval Tim &amp; CMS</span>
+                  <span className="font-semibold text-white">Manager &amp; Tenant Owner</span>
+                  <span className="text-[#FAFAF7]/65"> · Shift Reconciliation, Inventory, ERP &amp; Approvals</span>
                 </div>
               </div>
               <div className="flex items-start gap-2.5">
-                <Clock className="w-4 h-4 text-[#FFB27A] shrink-0 mt-0.5" />
+                <Clock className="w-4 h-4 text-[#E85B19] shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-semibold text-white">Sesi Aman &amp; Persisten</span>
-                  <span className="text-[#F7F6F2]/65"> · Tetap login saat halaman di-refresh</span>
+                  <span className="font-semibold text-white">Server-Verified Sessions</span>
+                  <span className="text-[#FAFAF7]/65"> · HMAC HttpOnly cookies with instant revocation</span>
                 </div>
               </div>
             </div>
@@ -256,16 +247,16 @@ export function StaffPortalAuthGate({
             <button
               type="button"
               onClick={onBackToStorefront}
-              className="hidden lg:inline-flex items-center gap-2 text-xs font-semibold px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-[#F7F6F2] border border-white/15 cursor-pointer transition-colors"
+              className="hidden lg:inline-flex items-center gap-2 text-xs font-semibold px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-[#FAFAF7] border border-white/15 cursor-pointer transition-colors"
             >
               <Store className="w-3.5 h-3.5" />
-              Kembali ke Storefront
+              Back to Storefront
             </button>
           </div>
         </div>
 
         {/* Right Auth & Team Request Workspace */}
-        <div className="lg:col-span-7 p-5 sm:p-8 lg:p-10 space-y-5 bg-[#F7F6F2]">
+        <div className="lg:col-span-7 p-5 sm:p-8 lg:p-10 space-y-5 bg-white">
           {!opsUser && (
             <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#181B1D]/8 rounded-xl">
               <button

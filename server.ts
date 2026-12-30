@@ -17,6 +17,7 @@ import {
 } from './server/liveHub';
 import {
   createGroupOrderStore,
+  readJsonSafe,
   registerOpsStoreRoutes,
   writeJsonAtomic,
   type ServerGroupOrder,
@@ -30,6 +31,7 @@ import { createNotificationStore } from './server/notificationsStore';
 import { createStaffAuthModule } from './server/staffAuth';
 import { registerPlatformRoutes } from './server/platform/platformRoutes';
 import { registerEcosystemRoutes } from './server/platform/ecosystemRoutes';
+import { registerEnterpriseDomainRoutes } from './server/platform/enterpriseDomainsRoutes';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -50,13 +52,8 @@ const groupOrderStore = createGroupOrderStore(__dirname);
 let groupOrders = new Map<string, ServerGroupOrder>();
 
 async function readSiteConfig(): Promise<Record<string, unknown> | null> {
-  try {
-    const raw = await fs.readFile(SITE_CONFIG_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
-  } catch {
-    return null;
-  }
+  const parsed = await readJsonSafe<Record<string, unknown> | null>(SITE_CONFIG_FILE, null);
+  return parsed && typeof parsed === 'object' ? parsed : null;
 }
 
 async function writeSiteConfig(config: Record<string, unknown>): Promise<void> {
@@ -229,6 +226,13 @@ async function startServer() {
     staffAuth.provisionTenantUser
   );
   registerEcosystemRoutes(
+    app,
+    __dirname,
+    platformStore,
+    staffAuth.resolveAuthenticatedCaller,
+    staffAuth.verifyCsrfForCookieMutation
+  );
+  registerEnterpriseDomainRoutes(
     app,
     __dirname,
     platformStore,

@@ -175,46 +175,40 @@ import {
   computeOrderCogs,
   confirmOrderAndDeductWarehouse,
 } from '../../utils/warehouseInventory';
-import { AttendanceTab } from './AttendanceTab';
-import { ChecklistJobdeskTab } from './ChecklistJobdeskTab';
-import {
-  DisciplineScoreTab,
-  PayrollTab,
-  ShiftScheduleTab,
-} from './HrSuiteTabs';
-import { WarningLettersTab } from './WarningLettersTab';
-import { EmployeeProfilesPanel } from './EmployeeProfilesPanel';
-import {
-  CentralWarehouseTab,
-  DailyStockCheckTab,
-  ManagementAuditTab,
-  PurchaseOrderTab,
-  SuppliersTab,
-} from './StockProcurementTabs';
-import {
-  AutomationTab,
-  CashbookTab,
-  ReportsTab,
-} from './FinanceAutomationTabs';
+const AttendanceTab = React.lazy(() => import('./AttendanceTab').then((m) => ({ default: m.AttendanceTab })));
+const ChecklistJobdeskTab = React.lazy(() => import('./ChecklistJobdeskTab').then((m) => ({ default: m.ChecklistJobdeskTab })));
+const DisciplineScoreTab = React.lazy(() => import('./HrSuiteTabs').then((m) => ({ default: m.DisciplineScoreTab })));
+const PayrollTab = React.lazy(() => import('./HrSuiteTabs').then((m) => ({ default: m.PayrollTab })));
+const ShiftScheduleTab = React.lazy(() => import('./HrSuiteTabs').then((m) => ({ default: m.ShiftScheduleTab })));
+const WarningLettersTab = React.lazy(() => import('./WarningLettersTab').then((m) => ({ default: m.WarningLettersTab })));
+const EmployeeProfilesPanel = React.lazy(() => import('./EmployeeProfilesPanel').then((m) => ({ default: m.EmployeeProfilesPanel })));
+const CentralWarehouseTab = React.lazy(() => import('./StockProcurementTabs').then((m) => ({ default: m.CentralWarehouseTab })));
+const DailyStockCheckTab = React.lazy(() => import('./StockProcurementTabs').then((m) => ({ default: m.DailyStockCheckTab })));
+const ManagementAuditTab = React.lazy(() => import('./StockProcurementTabs').then((m) => ({ default: m.ManagementAuditTab })));
+const PurchaseOrderTab = React.lazy(() => import('./StockProcurementTabs').then((m) => ({ default: m.PurchaseOrderTab })));
+const SuppliersTab = React.lazy(() => import('./StockProcurementTabs').then((m) => ({ default: m.SuppliersTab })));
+const AutomationTab = React.lazy(() => import('./FinanceAutomationTabs').then((m) => ({ default: m.AutomationTab })));
+const CashbookTab = React.lazy(() => import('./FinanceAutomationTabs').then((m) => ({ default: m.CashbookTab })));
+const ReportsTab = React.lazy(() => import('./FinanceAutomationTabs').then((m) => ({ default: m.ReportsTab })));
 import { erpApi, type ClientErpState } from '../../services/erpService';
-import { GrowthFlywheelTab } from './GrowthFlywheelTab';
+const GrowthFlywheelTab = React.lazy(() => import('./GrowthFlywheelTab').then((m) => ({ default: m.GrowthFlywheelTab })));
 import { KdsDrawerTab, KdsOrderDrawer } from './KdsOrderDrawer';
-import { KdsOrdersBoard } from './KdsOrdersBoard';
-import { KnowledgeBaseTab } from './KnowledgeBaseTab';
-import { PlatformControlTab } from './PlatformControlTab';
-import { KojiRndStudioTab } from './KojiRndStudioTab';
-import { DynamicBuildersTab } from './DynamicBuildersTab';
+const KdsOrdersBoard = React.lazy(() => import('./KdsOrdersBoard').then((m) => ({ default: m.KdsOrdersBoard })));
+const KnowledgeBaseTab = React.lazy(() => import('./KnowledgeBaseTab').then((m) => ({ default: m.KnowledgeBaseTab })));
+const PlatformControlTab = React.lazy(() => import('./PlatformControlTab').then((m) => ({ default: m.PlatformControlTab })));
+const KojiRndStudioTab = React.lazy(() => import('./KojiRndStudioTab').then((m) => ({ default: m.KojiRndStudioTab })));
+const DynamicBuildersTab = React.lazy(() => import('./DynamicBuildersTab').then((m) => ({ default: m.DynamicBuildersTab })));
 import { KojiLogoMark } from '../shared/KojiBrand';
-import { NotificationSettingsPanel } from './NotificationSettingsPanel';
-import { PosConsole } from './PosConsole';
+const NotificationSettingsPanel = React.lazy(() => import('./NotificationSettingsPanel').then((m) => ({ default: m.NotificationSettingsPanel })));
+const PosConsole = React.lazy(() => import('./PosConsole').then((m) => ({ default: m.PosConsole })));
 import { QrCodeBox } from './QrCodeBox';
 import { QrTablePrintModal } from './QrTablePrintModal';
-import { ShiftRegisterPanel } from './ShiftRegisterPanel';
-import { ShiftReportPanel } from './ShiftReportPanel';
-import { StaffManagementTab } from './StaffManagementTab';
+const ShiftRegisterPanel = React.lazy(() => import('./ShiftRegisterPanel').then((m) => ({ default: m.ShiftRegisterPanel })));
+const ShiftReportPanel = React.lazy(() => import('./ShiftReportPanel').then((m) => ({ default: m.ShiftReportPanel })));
+const StaffManagementTab = React.lazy(() => import('./StaffManagementTab').then((m) => ({ default: m.StaffManagementTab })));
 import { OnboardingDemoCard } from './OnboardingDemoCard';
 import { StoreReadinessModal, type ReadinessCheckItem } from './StoreReadinessModal';
-import { WarehouseRecipeTab } from './WarehouseRecipeTab';
+const WarehouseRecipeTab = React.lazy(() => import('./WarehouseRecipeTab').then((m) => ({ default: m.WarehouseRecipeTab })));
 import {
   exportServerBackup,
   fetchBackofficeState,
@@ -4611,6 +4605,14 @@ export function BackOffice({
         )}
 
         <div className={`p-4 sm:p-5 space-y-4 flex-1 min-h-0 overflow-y-auto overflow-x-hidden ${focusMode ? 'pt-14' : ''}`}>
+          <React.Suspense
+            fallback={
+              <div className="py-16 flex items-center justify-center gap-2 text-xs font-medium text-[#64676D]">
+                <Loader2 className="w-4 h-4 animate-spin text-[#E85B19]" />
+                <span>Loading workspace module...</span>
+              </div>
+            }
+          >
           {/* Merged parent sub-tab bars (minimal scroll, keeps URL/state compatibility) */}
           {(tab === 'floor' || tab === 'service') &&
             renderSubTabs([
@@ -8508,6 +8510,7 @@ export function BackOffice({
               )}
             </div>
           )}
+          </React.Suspense>
         </div>
       </main>
 

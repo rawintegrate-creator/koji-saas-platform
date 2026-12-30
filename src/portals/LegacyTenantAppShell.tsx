@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Lock, X } from 'lucide-react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
+import { Loader2, Lock, X } from 'lucide-react';
 import { KojiProvider, useKoji } from '../context/KojiContext';
 import {
   DesktopHeader,
@@ -7,37 +7,43 @@ import {
   SlideDrawer,
   ToastOverlay,
 } from '../components/layout/Navigation';
-import { LandingView } from '../components/public/LandingView';
-import { AuthView } from '../components/public/AuthView';
-import { MemberOnboardingModal } from '../components/public/MemberOnboardingModal';
-import { HomeView } from '../components/app/HomeView';
-import { CatalogView } from '../components/app/CatalogView';
-import { BundleView } from '../components/app/BundleView';
-import {
-  DineInView,
-  OrderModeSelectionView,
-  ShippingView,
-  TakeawayView,
-} from '../components/app/OrderModeViews';
-import {
-  CartView,
-  CheckoutView,
-  QrisPaymentView,
-} from '../components/app/CartCheckoutView';
-import { OrderDetailView, TrackOrdersView } from '../components/app/TrackOrdersView';
-import { MyKojiView } from '../components/app/MyKojiView';
-import { LoyaltyView } from '../components/app/LoyaltyView';
-import {
-  ChatSupportView,
-  MemberGuideView,
-  SettingsView,
-  WifiView,
-} from '../components/app/SupportGuideWifiSettings';
-import { BackOfficeView } from '../components/app/BackOfficeView';
 import { OfflineIndicator } from '../components/shared/PWAInstallPrompt';
 import { QrScannerModal } from '../components/shared/QrScannerModal';
 import { LandingKnowledgeWidget } from '../components/shared/LandingKnowledgeWidget';
-import { KojiFrontLanding } from '../components/public/KojiFrontLanding';
+
+// Modular lazy-loaded domain views so /app never bundles 3D storefront / Customer PWA assets
+const BackOfficeView = lazy(() => import('../components/app/BackOfficeView').then((m) => ({ default: m.BackOfficeView })));
+const KojiFrontLanding = lazy(() => import('../components/public/KojiFrontLanding').then((m) => ({ default: m.KojiFrontLanding })));
+const LandingView = lazy(() => import('../components/public/LandingView').then((m) => ({ default: m.LandingView })));
+const AuthView = lazy(() => import('../components/public/AuthView').then((m) => ({ default: m.AuthView })));
+const MemberOnboardingModal = lazy(() => import('../components/public/MemberOnboardingModal').then((m) => ({ default: m.MemberOnboardingModal })));
+const HomeView = lazy(() => import('../components/app/HomeView').then((m) => ({ default: m.HomeView })));
+const CatalogView = lazy(() => import('../components/app/CatalogView').then((m) => ({ default: m.CatalogView })));
+const BundleView = lazy(() => import('../components/app/BundleView').then((m) => ({ default: m.BundleView })));
+const DineInView = lazy(() => import('../components/app/OrderModeViews').then((m) => ({ default: m.DineInView })));
+const OrderModeSelectionView = lazy(() => import('../components/app/OrderModeViews').then((m) => ({ default: m.OrderModeSelectionView })));
+const ShippingView = lazy(() => import('../components/app/OrderModeViews').then((m) => ({ default: m.ShippingView })));
+const TakeawayView = lazy(() => import('../components/app/OrderModeViews').then((m) => ({ default: m.TakeawayView })));
+const CartView = lazy(() => import('../components/app/CartCheckoutView').then((m) => ({ default: m.CartView })));
+const CheckoutView = lazy(() => import('../components/app/CartCheckoutView').then((m) => ({ default: m.CheckoutView })));
+const QrisPaymentView = lazy(() => import('../components/app/CartCheckoutView').then((m) => ({ default: m.QrisPaymentView })));
+const OrderDetailView = lazy(() => import('../components/app/TrackOrdersView').then((m) => ({ default: m.OrderDetailView })));
+const TrackOrdersView = lazy(() => import('../components/app/TrackOrdersView').then((m) => ({ default: m.TrackOrdersView })));
+const MyKojiView = lazy(() => import('../components/app/MyKojiView').then((m) => ({ default: m.MyKojiView })));
+const LoyaltyView = lazy(() => import('../components/app/LoyaltyView').then((m) => ({ default: m.LoyaltyView })));
+const ChatSupportView = lazy(() => import('../components/app/SupportGuideWifiSettings').then((m) => ({ default: m.ChatSupportView })));
+const MemberGuideView = lazy(() => import('../components/app/SupportGuideWifiSettings').then((m) => ({ default: m.MemberGuideView })));
+const SettingsView = lazy(() => import('../components/app/SupportGuideWifiSettings').then((m) => ({ default: m.SettingsView })));
+const WifiView = lazy(() => import('../components/app/SupportGuideWifiSettings').then((m) => ({ default: m.WifiView })));
+
+function ShellFallback({ label = 'Loading experience...' }: { label?: string }) {
+  return (
+    <div className="min-h-[60vh] flex items-center justify-center gap-2 text-xs font-medium text-[#64676D]">
+      <Loader2 className="w-4 h-4 animate-spin text-[#E85B19]" />
+      <span>{label}</span>
+    </div>
+  );
+}
 
 function GuestGateModal() {
   const { guestGateFeature, closeGuestGate, openOnboarding, logout } = useKoji();
@@ -46,33 +52,33 @@ function GuestGateModal() {
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div
-        className="fixed inset-0 bg-koji-forest-deep/55 backdrop-blur-xs"
+        className="fixed inset-0 bg-[#181B1D]/55 backdrop-blur-xs"
         onClick={closeGuestGate}
       />
-      <div className="relative z-10 w-full max-w-md glassmorphism bg-koji-canvas/95 rounded-t-[28px] sm:rounded-[28px] p-6 shadow-2xl space-y-4">
+      <div className="relative z-10 w-full max-w-md bg-white border border-[#E3E5E8] rounded-t-[24px] sm:rounded-2xl p-6 shadow-2xl space-y-4">
         <div className="flex items-start justify-between gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-koji-green text-white flex items-center justify-center shrink-0">
+          <div className="w-11 h-11 rounded-xl bg-[#FFF1E8] text-[#E85B19] flex items-center justify-center shrink-0">
             <Lock className="w-5 h-5" />
           </div>
           <button
             type="button"
             onClick={closeGuestGate}
             aria-label="Close"
-            className="w-10 h-10 rounded-full bg-koji-card border border-koji-border flex items-center justify-center text-koji-ink"
+            className="w-9 h-9 rounded-xl bg-[#F7F6F2] border border-[#E3E5E8] flex items-center justify-center text-[#181B1D] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <div className="space-y-1.5">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-koji-cta">
-            Bonus +10 Poin Koji
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#E85B19]">
+            Member Access Required
           </p>
-          <h2 className="font-display font-extrabold text-xl text-koji-green">
-            Gabung My Koji untuk Membuka {guestGateFeature}
+          <h2 className="font-display font-extrabold text-xl text-[#181B1D]">
+            Sign in to unlock {guestGateFeature}
           </h2>
-          <p className="text-xs sm:text-sm text-koji-ink/75 leading-relaxed">
-            Securely access your membership using your Google Account to earn points, place orders, and claim vouchers.
+          <p className="text-xs sm:text-sm text-[#64676D] leading-relaxed">
+            Access your membership securely to earn loyalty points, place orders, and claim vouchers.
           </p>
         </div>
 
@@ -80,22 +86,22 @@ function GuestGateModal() {
           <button
             type="button"
             onClick={() => openOnboarding()}
-            className="w-full min-h-[48px] px-5 rounded-full bg-koji-cta hover:bg-koji-cta-hover text-white font-display font-bold text-sm transition-colors"
+            className="w-full min-h-[44px] px-5 rounded-xl bg-[#E85B19] hover:bg-[#CE480F] text-white font-bold text-sm transition-colors cursor-pointer"
           >
-            CONTINUE WITH GOOGLE
+            Continue with Google
           </button>
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => logout()}
-              className="min-h-[44px] px-4 rounded-full bg-koji-card border border-koji-border-strong text-koji-green font-semibold text-xs sm:text-sm"
+              className="min-h-[42px] px-4 rounded-xl bg-[#F7F6F2] border border-[#E3E5E8] text-[#181B1D] font-semibold text-xs sm:text-sm cursor-pointer"
             >
               Sign In
             </button>
             <button
               type="button"
               onClick={closeGuestGate}
-              className="min-h-[44px] px-4 rounded-full text-koji-ink/70 hover:text-koji-ink font-semibold text-xs sm:text-sm"
+              className="min-h-[42px] px-4 rounded-xl text-[#64676D] hover:text-[#181B1D] font-semibold text-xs sm:text-sm cursor-pointer"
             >
               Continue as Guest
             </button>
@@ -110,14 +116,42 @@ function LegacyKojiRouter({ forceBackOffice }: { forceBackOffice: boolean }) {
   const { route, customer, siteConfig, navigate } = useKoji();
   const isGuestRestricted = customer.isGuest || !customer.isAuthenticated;
   const [showFrontLanding, setShowFrontLanding] = useState(true);
-  const [lang, setLang] = useState<'ID' | 'EN'>('ID');
+  const [lang, setLang] = useState<'ID' | 'EN'>('EN');
   const toggleLang = () => setLang((prev) => (prev === 'ID' ? 'EN' : 'ID'));
+  const [storefrontBrand, setStorefrontBrand] = useState<{
+    brandName?: string;
+    tagline?: string;
+    primaryColor?: string;
+  }>({});
+
+  useEffect(() => {
+    if (forceBackOffice) return;
+    let active = true;
+    fetch('/api/enterprise/storefront-config?tenantId=tenant-koji-space')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data?.config) return;
+        setStorefrontBrand({
+          brandName: data.config.brandName,
+          tagline: data.config.tagline,
+          primaryColor: data.config.primaryColor,
+        });
+      })
+      .catch(() => {
+        // Fallback safely to siteConfig defaults
+      });
+    return () => {
+      active = false;
+    };
+  }, [forceBackOffice]);
 
   if (forceBackOffice || route === 'back_office') {
     return (
       <div className="min-h-[100dvh] w-full max-w-full overflow-x-clip bg-[#F7F6F2] text-[#181B1D] flex flex-col">
         <main className="flex-1 w-full">
-          <BackOfficeView />
+          <Suspense fallback={<ShellFallback label="Loading Tenant Back Office..." />}>
+            <BackOfficeView />
+          </Suspense>
         </main>
         <ToastOverlay />
       </div>
@@ -138,6 +172,9 @@ function LegacyKojiRouter({ forceBackOffice }: { forceBackOffice: boolean }) {
               navigate('auth');
             }}
             customLogoUrl={siteConfig.branding.customLogoUrl}
+            brandName={storefrontBrand.brandName || siteConfig.storeInfo.name || 'KOJI Storefront'}
+            tagline={storefrontBrand.tagline || siteConfig.storeInfo.address}
+            primaryColor={storefrontBrand.primaryColor || '#E85B19'}
           />
         );
       }
@@ -207,15 +244,21 @@ function LegacyKojiRouter({ forceBackOffice }: { forceBackOffice: boolean }) {
   };
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-koji-canvas text-koji-ink flex flex-col">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#F7F6F2] text-[#181B1D] flex flex-col">
       {!showingFrontEntry && <OfflineIndicator />}
       {!showingFrontEntry && <DesktopHeader />}
-      <main className="flex-1 w-full max-w-full overflow-x-clip">{renderView()}</main>
+      <main className="flex-1 w-full max-w-full overflow-x-clip">
+        <Suspense fallback={<ShellFallback label="Loading Storefront..." />}>
+          {renderView()}
+        </Suspense>
+      </main>
       {!showingFrontEntry && <MobileBottomNav />}
       <SlideDrawer />
       <QrScannerModal />
       <GuestGateModal />
-      <MemberOnboardingModal />
+      <Suspense fallback={null}>
+        <MemberOnboardingModal />
+      </Suspense>
       {route !== 'chat' && (
         <LandingKnowledgeWidget
           csPhone={siteConfig.storeInfo.phone}

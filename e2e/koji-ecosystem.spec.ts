@@ -77,10 +77,30 @@ test.describe('KOJI SaaS Platform — Complete 6-Experience Browser E2E & Visual
     await expect(page.getByText(/Playwright Bistro QA/i).first()).toBeVisible();
     await page.screenshot({ path: path.join(EVIDENCE_DIR, '02-product1-superadmin-tenants-desktop-1440.png') });
 
+    // Check Catalog & Entitlements (35-module grid)
+    await page.getByRole('button', { name: /Catalog & Entitlements/i }).first().click();
+    await expect(page.getByRole('button', { name: /Apply & Audit/i })).toBeVisible();
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, '02-product1-superadmin-entitlements-desktop-1440.png') });
+
+    // Check Billing & Dunning (issue invoice via UI)
+    await page.getByRole('button', { name: /Billing & Dunning/i }).first().click();
+    await expect(page.getByText(/Active Subscriptions/i).first()).toBeVisible();
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, '02-product1-superadmin-billing-desktop-1440.png') });
+
+    // Check Lead Inbox
+    await page.getByRole('button', { name: /Lead Inbox/i }).first().click();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, '02-product1-superadmin-leads-desktop-1440.png') });
+
     // Check Platform Ops (Flags, Quotas, Tickets, Infra Readiness, Tenant User Provisioning)
     await page.getByRole('button', { name: /Flags, Quotas & Support/i }).first().click();
     await expect(page.getByText(/Infrastructure & Provider Readiness/i)).toBeVisible();
     await page.screenshot({ path: path.join(EVIDENCE_DIR, '02-product1-superadmin-ops-desktop-1440.png') });
+
+    // Check Audit Center
+    await page.getByRole('button', { name: /Audit Center/i }).first().click();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, '02-product1-superadmin-audit-desktop-1440.png') });
 
     expect(errors).toEqual([]);
   });
@@ -89,7 +109,12 @@ test.describe('KOJI SaaS Platform — Complete 6-Experience Browser E2E & Visual
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
 
+    // Capture unauthenticated StaffPortalAuthGate redesign first before signing in
     await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/app', { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, '03-product2-backoffice-authgate-desktop-1440.png') });
+
     await signInPlatformOwner(page);
 
     // Tenant Back Office (/app) — uses live SSE so wait on domcontentloaded + visible shell
@@ -98,8 +123,20 @@ test.describe('KOJI SaaS Platform — Complete 6-Experience Browser E2E & Visual
     await page.waitForTimeout(500);
     await page.screenshot({ path: path.join(EVIDENCE_DIR, '03-product2-backoffice-desktop-1440.png') });
 
+    // Laptop 1024px viewport check
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, '03-product2-backoffice-laptop-1024.png') });
+
+    // Tablet 768px viewport check + verify topbar title is NOT truncated
     await page.setViewportSize({ width: 768, height: 1024 });
     await page.waitForTimeout(300);
+    const titleNotClipped = await page.evaluate(() => {
+      const el = document.querySelector('.cc-topbar-title');
+      if (!el) return true;
+      return el.scrollWidth <= el.clientWidth + 2;
+    });
+    expect(titleNotClipped, 'Tablet 768px Back Office topbar title must not truncate').toBe(true);
     await page.screenshot({ path: path.join(EVIDENCE_DIR, '03-product2-backoffice-tablet-768.png') });
 
     // Dynamic Builders (/builders) — React Flow + dnd-kit Kanban + FullCalendar + Photo Reports
@@ -121,10 +158,22 @@ test.describe('KOJI SaaS Platform — Complete 6-Experience Browser E2E & Visual
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(EVIDENCE_DIR, '04-product2-builders-roster-desktop-1440.png') });
 
-    // Enterprise Operations (/enterprise) — Tables + Push Dual Display
+    await page.getByRole('tab', { name: /Photo Reports/i }).click();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, '04-product2-builders-photos-desktop-1440.png') });
+
+    // Enterprise Operations (/enterprise) — All 7 enterprise tabs
     await page.goto('/enterprise', { waitUntil: 'networkidle' });
     await expect(page.getByText(/Enterprise Operations/i).first()).toBeVisible();
     await page.screenshot({ path: path.join(EVIDENCE_DIR, '05-product2-enterprise-tables-desktop-1440.png') });
+
+    await page.getByRole('tab', { name: /Delivery/i }).click();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, '05-product2-enterprise-dispatch-desktop-1440.png') });
+
+    await page.getByRole('tab', { name: /Digital Screens/i }).click();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, '05-product2-enterprise-screens-desktop-1440.png') });
 
     await page.getByRole('tab', { name: /Storefront/i }).click();
     await page.waitForTimeout(250);
@@ -134,6 +183,21 @@ test.describe('KOJI SaaS Platform — Complete 6-Experience Browser E2E & Visual
       await expect(page.getByText(/Dual-Screen Customer Display/i).first()).toBeVisible();
     }
     await page.screenshot({ path: path.join(EVIDENCE_DIR, '05-product2-enterprise-storefront-desktop-1440.png') });
+
+    await page.getByRole('tab', { name: /HQ Multi-Outlet BI/i }).click();
+    await page.waitForTimeout(350);
+    await expect(page.getByText(/Gross Revenue/i).first()).toBeVisible();
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, '05-product2-enterprise-hqbi-desktop-1440.png') });
+
+    await page.getByRole('tab', { name: /Franchise Royalty/i }).click();
+    await page.waitForTimeout(300);
+    await expect(page.getByText(/Franchise/i).first()).toBeVisible();
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, '05-product2-enterprise-franchise-desktop-1440.png') });
+
+    await page.getByRole('tab', { name: /Investor Portal/i }).click();
+    await page.waitForTimeout(300);
+    await expect(page.getByText(/PII-Safe/i).first()).toBeVisible();
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, '05-product2-enterprise-investor-desktop-1440.png') });
 
     expect(errors).toEqual([]);
   });
@@ -150,13 +214,25 @@ test.describe('KOJI SaaS Platform — Complete 6-Experience Browser E2E & Visual
     await assertNoHorizontalOverflow(page, 'R&D Studio Desktop');
     await page.screenshot({ path: path.join(EVIDENCE_DIR, '06-product6-rnd-portfolio-desktop-1440.png') });
 
+    await page.getByRole('tab', { name: /Ingredient Database/i }).first().click();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, '06-product6-rnd-ingredients-desktop-1440.png') });
+
     await page.getByRole('tab', { name: /Formula Builder/i }).first().click();
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(EVIDENCE_DIR, '06-product6-rnd-formula-desktop-1440.png') });
 
+    await page.getByRole('tab', { name: /Diff/i }).first().click();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, '06-product6-rnd-diff-desktop-1440.png') });
+
     await page.getByRole('tab', { name: /Trials & Sensory/i }).first().click();
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(EVIDENCE_DIR, '06-product6-rnd-trials-desktop-1440.png') });
+
+    await page.getByRole('tab', { name: /Approvals/i }).first().click();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, '06-product6-rnd-approvals-desktop-1440.png') });
 
     expect(errors).toEqual([]);
   });

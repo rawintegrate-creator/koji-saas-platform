@@ -2,26 +2,16 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { Express, Request, Response } from 'express';
+import { readAuthoritativeStore, writeAuthoritativeStore } from './db/pgDocumentStore';
 import { broadcastLiveEvent } from './liveHub';
 import type { ResolvedStaffCaller } from './staffAuth';
 
 export async function readJsonSafe<T>(filePath: string, fallback: T): Promise<T> {
-  try {
-    const raw = await fs.readFile(filePath, 'utf8');
-    const parsed = JSON.parse(raw) as T;
-    return parsed ?? fallback;
-  } catch {
-    return fallback;
-  }
+  return readAuthoritativeStore<T>(filePath, fallback);
 }
 
 export async function writeJsonAtomic(filePath: string, data: unknown): Promise<void> {
-  const dir = path.dirname(filePath);
-  await fs.mkdir(dir, { recursive: true });
-  const tmpPath = `${filePath}.${crypto.randomBytes(6).toString('hex')}.tmp`;
-  const payload = JSON.stringify(data, null, 2);
-  await fs.writeFile(tmpPath, payload, 'utf8');
-  await fs.rename(tmpPath, filePath);
+  await writeAuthoritativeStore(filePath, data);
 }
 
 export type ServerOrderStatus = 'pending' | 'preparing' | 'ready' | 'completed' | 'cancelled';

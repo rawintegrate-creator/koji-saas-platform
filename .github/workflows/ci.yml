@@ -51,8 +51,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --legacy-peer-deps
-      - name: Run migrations 001–004 & verify idempotent re-run
+      - name: Run migrations 001–005, live RLS SELECT/INSERT/UPDATE/DELETE isolation tests & idempotent import
         run: |
+          npx tsx server/db/postgresRls.test.ts
           npx tsx server/db/migrateJsonToPostgres.ts
           npx tsx server/db/migrateJsonToPostgres.ts
 

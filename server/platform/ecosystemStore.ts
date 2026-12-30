@@ -1,6 +1,5 @@
-import crypto from 'node:crypto';
-import fs from 'node:fs/promises';
 import path from 'node:path';
+import { readAuthoritativeStore, writeAuthoritativeStore } from '../db/pgDocumentStore';
 import { recordAuditEvent } from './auditLog';
 
 export interface RndIngredient {
@@ -486,10 +485,10 @@ export class EcosystemStore {
 
   private async load(): Promise<EcosystemState> {
     if (this.state) return this.state;
-    try {
-      const raw = await fs.readFile(this.filePath, 'utf8');
-      this.state = { ...defaultState(), ...(JSON.parse(raw) as Partial<EcosystemState>) };
-    } catch {
+    const parsed = await readAuthoritativeStore<Partial<EcosystemState> | null>(this.filePath, null);
+    if (parsed) {
+      this.state = { ...defaultState(), ...parsed };
+    } else {
       this.state = defaultState();
       await this.save(this.state);
     }
@@ -505,10 +504,7 @@ export class EcosystemStore {
     });
     await prev;
     try {
-      await fs.mkdir(path.dirname(this.filePath), { recursive: true });
-      const tmp = `${this.filePath}.${crypto.randomBytes(6).toString('hex')}.tmp`;
-      await fs.writeFile(tmp, JSON.stringify(next, null, 2), 'utf8');
-      await fs.rename(tmp, this.filePath);
+      await writeAuthoritativeStore(this.filePath, next);
     } finally {
       release();
     }

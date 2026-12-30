@@ -144,7 +144,11 @@
 
 @media (max-width: 1024px) {
   .cc-root { font-size: 13px; }
-  .cc-root .cc-topbar { padding-inline: 14px; }
+  .cc-root .cc-topbar { padding-inline: 14px; gap: 8px; }
+  .cc-root .cc-topbar-left { min-width: 0; flex-shrink: 0; }
+  .cc-root .cc-topbar-title { white-space: nowrap; flex-shrink: 0; overflow: visible; text-overflow: clip; font-size: 15px; }
+  .cc-root .cc-topbar-subtext { display: none; }
+  .cc-root .cc-search-trigger-text, .cc-root .cc-search-kbd { display: none; }
   .cc-root :is(.cc-panel, .cc-kpi) { min-width: 0; }
 }
 @media (max-width: 768px) {

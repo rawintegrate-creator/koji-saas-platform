@@ -20,8 +20,24 @@ import type {
   TenantQuotaRecord,
   TenantStorefrontConfig,
 } from '../../server/platform/ecosystemStore';
+import type {
+  BillingInvoiceRecord,
+  FranchiseAgreementRecord,
+  HqBiSnapshot,
+  InvestorDocumentRecord,
+  InvestorUpdateRecord,
+  RoyaltyStatementRecord,
+  SubscriptionRecord,
+} from '../../server/platform/enterpriseDomainsStore';
 
 export type {
+  BillingInvoiceRecord,
+  FranchiseAgreementRecord,
+  HqBiSnapshot,
+  InvestorDocumentRecord,
+  InvestorUpdateRecord,
+  RoyaltyStatementRecord,
+  SubscriptionRecord,
   CustomerDisplayState,
   DeliveryDispatchRecord,
   DigitalScreenRecord,
@@ -143,3 +159,56 @@ export const fetchCustomerDisplay = (tenantId?: string) =>
   req<{ display: CustomerDisplayState }>('/api/enterprise/customer-display', undefined, tenantId);
 export const syncCustomerDisplay = (payload: { terminalId: string; items: { name: string; qty: number; priceIdr: number }[]; status: CustomerDisplayState['status'] }, tenantId?: string) =>
   req<{ display: CustomerDisplayState }>('/api/enterprise/customer-display', { method: 'PUT', body: JSON.stringify(payload) }, tenantId);
+
+// Platform Billing, Invoicing & Dunning APIs
+export const fetchBillingOverview = (tenantId?: string) =>
+  req<{
+    subscriptions: SubscriptionRecord[];
+    invoices: BillingInvoiceRecord[];
+    summary: { activeSubscriptions: number; pastDueOrGrace: number; openInvoices: number; collectedIdr: number; outstandingIdr: number };
+  }>(tenantId ? `/api/platform/billing/overview?tenantId=${encodeURIComponent(tenantId)}` : '/api/platform/billing/overview');
+export const upsertBillingSubscription = (payload: Record<string, unknown>) =>
+  req<{ subscription: SubscriptionRecord }>('/api/platform/billing/subscriptions', { method: 'POST', body: JSON.stringify(payload) });
+export const generateBillingInvoice = (payload: Record<string, unknown>) =>
+  req<{ invoice: BillingInvoiceRecord; duplicate: boolean }>('/api/platform/billing/invoices/generate', { method: 'POST', body: JSON.stringify(payload) });
+export const reconcileBillingInvoice = (invoiceId: string, payload: { paymentChannel: string; paymentProviderRef: string }) =>
+  req<{ invoice: BillingInvoiceRecord }>(`/api/platform/billing/invoices/${encodeURIComponent(invoiceId)}/reconcile`, { method: 'POST', body: JSON.stringify(payload) });
+export const advanceBillingDunning = (invoiceId: string, note: string) =>
+  req<{ invoice: BillingInvoiceRecord; subscriptionStatus: string | null }>(`/api/platform/billing/invoices/${encodeURIComponent(invoiceId)}/dunning`, { method: 'POST', body: JSON.stringify({ note }) });
+
+// HQ Multi-Outlet BI, Franchise Royalty & Investor Portal APIs
+export const fetchHqBi = (tenantId?: string, rangeDays = 30, branchId?: string) =>
+  req<{ bi: HqBiSnapshot }>(
+    `/api/enterprise/hq-bi?rangeDays=${rangeDays}${branchId ? `&branchId=${encodeURIComponent(branchId)}` : ''}`,
+    undefined,
+    tenantId
+  );
+export const fetchFranchiseOverview = (tenantId?: string) =>
+  req<{
+    agreements: FranchiseAgreementRecord[];
+    statements: RoyaltyStatementRecord[];
+    summary: { activeOutlets: number; avgComplianceScore: number; outstandingRoyaltyIdr: number; collectedRoyaltyIdr: number };
+  }>('/api/enterprise/franchise', undefined, tenantId);
+export const createFranchiseAgreement = (payload: Record<string, unknown>, tenantId?: string) =>
+  req<{ agreement: FranchiseAgreementRecord }>('/api/enterprise/franchise/agreements', { method: 'POST', body: JSON.stringify(payload) }, tenantId);
+export const calculateRoyaltyStatement = (payload: Record<string, unknown>, tenantId?: string) =>
+  req<{ statement: RoyaltyStatementRecord; duplicate: boolean }>('/api/enterprise/franchise/statements/calculate', { method: 'POST', body: JSON.stringify(payload) }, tenantId);
+export const updateRoyaltyStatus = (id: string, status: RoyaltyStatementRecord['status'], tenantId?: string) =>
+  req<{ statement: RoyaltyStatementRecord }>(`/api/enterprise/franchise/statements/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }, tenantId);
+export const fetchInvestorOverview = (tenantId?: string) =>
+  req<{
+    overview: {
+      tenant: { id: string; name: string; plan: string; status: string; outlets: number } | null;
+      piiSafeGuarantee: boolean;
+      financialSummary: { periodDays: number; grossRevenueIdr: number; paidOrderCount: number; averageOrderValueIdr: number; totalExpensesIdr: number; netOperatingSurplusIdr: number };
+      branchPerformance: { branchId: string; revenueIdr: number; orderCount: number; aovIdr: number }[];
+      dailyTrend: { date: string; revenueIdr: number; orders: number }[];
+      activeModuleCount: number;
+      documents: (InvestorDocumentRecord & { expired: boolean })[];
+      updates: InvestorUpdateRecord[];
+    };
+  }>('/api/enterprise/investor/overview', undefined, tenantId);
+export const publishInvestorDocument = (payload: Record<string, unknown>, tenantId?: string) =>
+  req<{ document: InvestorDocumentRecord }>('/api/enterprise/investor/documents', { method: 'POST', body: JSON.stringify(payload) }, tenantId);
+export const publishInvestorUpdate = (payload: { headline: string; highlights: string[] }, tenantId?: string) =>
+  req<{ update: InvestorUpdateRecord }>('/api/enterprise/investor/updates', { method: 'POST', body: JSON.stringify(payload) }, tenantId);

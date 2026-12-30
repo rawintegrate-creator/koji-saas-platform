@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { Express, Request, Response } from 'express';
+import { readAuthoritativeStore, writeAuthoritativeStore } from './db/pgDocumentStore';
 import { broadcastLiveEvent, disconnectLiveClientsForActor } from './liveHub';
 
 export type PortalStaffRole = 'owner' | 'manager' | 'admin' | 'warehouse' | 'barista' | 'kasir' | 'runner';
@@ -354,9 +355,9 @@ export function createStaffAuthModule(rootDir: string) {
   }
   async function readRevoked(): Promise<Record<string, number>> {
     try {
-      const m = JSON.parse(await fs.readFile(REVOKED_FILE, 'utf8')) as Record<string, number>;
+      const m = await readAuthoritativeStore<Record<string, number>>(REVOKED_FILE, {});
       const n = Date.now();
-      return Object.fromEntries(Object.entries(m).filter(([, e]) => Number(e) > n));
+      return Object.fromEntries(Object.entries(m || {}).filter(([, e]) => Number(e) > n));
     } catch {
       return {};
     }
@@ -365,10 +366,7 @@ export function createStaffAuthModule(rootDir: string) {
     const h = crypto.createHash('sha256').update(t).digest('hex');
     const m = await readRevoked();
     m[h] = exp;
-    await fs.mkdir(path.dirname(REVOKED_FILE), { recursive: true });
-    const tmp = `${REVOKED_FILE}.${crypto.randomBytes(6).toString('hex')}.tmp`;
-    await fs.writeFile(tmp, JSON.stringify(m), 'utf8');
-    await fs.rename(tmp, REVOKED_FILE);
+    await writeAuthoritativeStore(REVOKED_FILE, m);
   }
   async function isRevoked(t: string): Promise<boolean> {
     const h = crypto.createHash('sha256').update(t).digest('hex');
@@ -390,21 +388,12 @@ export function createStaffAuthModule(rootDir: string) {
   }
 
   async function readAccounts(): Promise<StaffAccountRecord[]> {
-    try {
-      const raw = await fs.readFile(STAFF_FILE, 'utf8');
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? (parsed as StaffAccountRecord[]) : [];
-    } catch {
-      return [];
-    }
+    const parsed = await readAuthoritativeStore<StaffAccountRecord[]>(STAFF_FILE, []);
+    return Array.isArray(parsed) ? parsed : [];
   }
 
   async function writeAccounts(accounts: StaffAccountRecord[]): Promise<void> {
-    const dir = path.dirname(STAFF_FILE);
-    await fs.mkdir(dir, { recursive: true });
-    const tmp = `${STAFF_FILE}.${crypto.randomBytes(6).toString('hex')}.tmp`;
-    await fs.writeFile(tmp, JSON.stringify(accounts, null, 2), 'utf8');
-    await fs.rename(tmp, STAFF_FILE);
+    await writeAuthoritativeStore(STAFF_FILE, accounts);
   }
 
   function verifyCsrfForCookieMutation(req: Request): boolean {
@@ -414,10 +403,14 @@ export function createStaffAuthModule(rootDir: string) {
     if (!cookies[STAFF_COOKIE_NAME]) return true;
     const requestedWith = String(req.headers['x-requested-with'] || '').trim();
     if (requestedWith) return true;
+    // Strict SEC-06 defense-in-depth: cookie-authenticated mutations without X-Requested-With
+    // MUST present a verified same-origin Origin or Referer header (reject bare missing headers).
     const origin = String(req.headers.origin || '').trim();
-    if (!origin) return true;
+    const referer = String(req.headers.referer || '').trim();
+    const sourceUrl = origin || referer;
+    if (!sourceUrl) return false;
     try {
-      const originHost = new URL(origin).host.toLowerCase();
+      const originHost = new URL(sourceUrl).host.toLowerCase();
       const fwdHost = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim().toLowerCase();
       const host = String(req.headers.host || '').trim().toLowerCase();
       return originHost === fwdHost || originHost === host;

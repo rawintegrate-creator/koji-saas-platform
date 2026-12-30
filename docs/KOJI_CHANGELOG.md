@@ -45,3 +45,16 @@ All notable verified changes on `feat/koji-platform-foundation` (branched from `
 
 ## [2026-12-29] — Initial Platform & Brand Foundation (`ee60e0f` → `231629e`)
 - Added `001_multi_tenant_foundation.sql`, `postgresPool.ts`, 35-module `featureCatalog.ts`, `tenantContext.ts` + 8 unit tests, `PlatformControlTab`, `KojiRndStudioTab`, `DynamicBuildersTab`, `KojiDataGrid` (`@tanstack/react-table@8`), Clean Orange `#E85B19` visual tokens, and 9 `docs/brand/` specifications.
+
+---
+
+## 2026-12-30 — Final Completion Cycle: 4 Enterprise Domains, Authoritative PostgreSQL Adapter, Bundle Splitting, Security Hardening & 35-Screenshot Visual Verification
+- **New Enterprise Domains Implemented End-to-End (`server/platform/enterpriseDomainsStore.ts`, `enterpriseDomainsRoutes.ts`, `PlatformSuperadminPortal.tsx`, `EnterpriseOperationsWorkspace.tsx`):**
+  - Subscription Billing, Invoicing (+11% VAT, idempotent period key), 3-Stage Dunning Escalation, and fail-closed HMAC-SHA256 payment webhook (`/api/platform/billing/*`).
+  - HQ Multi-Outlet BI (`/api/enterprise/hq-bi`) computing real revenue, AOV, expenses, branch split, top products, and CSV export from persisted stores.
+  - Franchise Royalty Portal (`/api/enterprise/franchise/*`) with deterministic versioned royalty calculation and idempotent period protection.
+  - Strictly PII-Safe Investor Portal (`/api/enterprise/investor/*`) with expiring share-token document repository and audited access.
+- **Database & Tenant Isolation:** Added Migration `005_billing_franchise_investor_and_state.sql`, authoritative `server/db/pgDocumentStore.ts` wired into all 12 runtime stores, and non-superuser RLS isolation test `server/db/postgresRls.test.ts` integrated into `.github/workflows/ci.yml`.
+- **Security (`SEC-06`):** Hardened `verifyCsrfForCookieMutation` in `server/staffAuth.ts` to reject cookie mutations missing `X-Requested-With`, `Origin`, and `Referer`.
+- **Bundle Modularization & UI/UX Fixes:** Lazy-split 18 Back Office tabs and Customer PWA / 3D storefront views, cutting `LegacyTenantAppShell` chunk size by **73.3%** (`2,630 kB` -> `701.50 kB`). Fixed `768px` tablet Back Office topbar title truncation (`"Dashboard"`), redesigned `StaffPortalAuthGate.tsx`, `BackOfficeView.tsx` CMS, and `GuestGateModal` to KOJI Clean Orange, and wired `KojiFrontLanding.tsx` to dynamic tenant branding.
+- **Verification:** `npm run lint` (0 errors), `npm test` (5/5 suites passed), `npm run build` (`5.05s`), and `npx playwright test` (6/6 specs passed, 35 PNG screenshots inspected in `docs/evidence/ui-ux/`). Authored all 8 final governance reports in `docs/KOJI_FINAL_*.md`.
