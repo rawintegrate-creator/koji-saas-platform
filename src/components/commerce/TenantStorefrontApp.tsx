@@ -79,6 +79,14 @@ interface StorefrontPayload {
 }
 
 const idr = (v: number) => `Rp ${Math.round(v || 0).toLocaleString('id-ID')}`;
+const WEEKDAY_ORDER = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+const PAYMENT_LABELS: Record<PaymentProvider, string> = {
+  qris: 'QRIS',
+  cash: 'Cash',
+  manual_transfer: 'Manual Transfer',
+  gateway_sandbox: 'Gateway Sandbox',
+  gateway_live: 'Online Payment',
+};
 
 export default function TenantStorefrontApp({
   slug,
@@ -757,12 +765,15 @@ export default function TenantStorefrontApp({
                     </p>
                   </div>
                   <div className="grid grid-cols-2 gap-2 text-xs">
-                    {Object.entries(sf.openingHours.days || {}).map(([day, h]) => (
-                      <div key={day} className="flex justify-between border-b border-[#F0F1F3] pb-1">
-                        <span className="uppercase font-bold text-[#858992]">{day}</span>
-                        <span className="tabular-nums font-semibold">{h.closed ? 'Closed' : `${h.open}–${h.close}`}</span>
-                      </div>
-                    ))}
+                    {WEEKDAY_ORDER.filter((d) => sf.openingHours.days?.[d]).map((day) => {
+                      const h = sf.openingHours.days[day];
+                      return (
+                        <div key={day} className="flex justify-between border-b border-[#F0F1F3] pb-1">
+                          <span className="uppercase font-bold text-[#858992]">{day}</span>
+                          <span className="tabular-nums font-semibold">{h.closed ? 'Closed' : `${h.open}–${h.close}`}</span>
+                        </div>
+                      );
+                    })}
                   </div>
                 </section>
               );
@@ -829,11 +840,11 @@ export default function TenantStorefrontApp({
                     key={pm}
                     type="button"
                     onClick={() => setPaymentProvider(pm)}
-                    className={`h-11 rounded-xl border text-xs font-bold capitalize cursor-pointer ${
+                    className={`h-11 rounded-xl border text-xs font-bold cursor-pointer ${
                       paymentProvider === pm ? 'border-[#181B1D] bg-[#181B1D] text-white' : 'border-[#E3E5E8] bg-white'
                     }`}
                   >
-                    {pm.replace('_', ' ')}
+                    {PAYMENT_LABELS[pm] || pm.replace('_', ' ')}
                   </button>
                 ))}
               </div>

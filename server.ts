@@ -192,7 +192,7 @@ async function startServer() {
 
   // Production-grade sliding-window rate limits on public & auth mutation endpoints
   app.use('/api/staff-auth/login', createRateLimiter({ bucket: 'auth-login', windowMs: 60_000, maxRequests: 40 }));
-  app.use('/api/platform/leads', createRateLimiter({ bucket: 'public-leads', windowMs: 60_000, maxRequests: 30 }));
+  app.post('/api/platform/leads', createRateLimiter({ bucket: 'public-leads', windowMs: 60_000, maxRequests: 30 }));
   app.use('/api/commerce/carts', createRateLimiter({ bucket: 'commerce-carts', windowMs: 60_000, maxRequests: 180 }));
   app.use('/api/chat', createRateLimiter({ bucket: 'live-chat', windowMs: 60_000, maxRequests: 120 }));
 

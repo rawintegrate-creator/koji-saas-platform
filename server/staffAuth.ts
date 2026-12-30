@@ -586,7 +586,7 @@ export function createStaffAuthModule(rootDir: string) {
 
     if (!isBootstrapOwnerEmail(email)) {
       res.status(403).json({
-        error: 'Hanya email Owner resmi KOJI SPACE yang dapat melakukan aktivasi password Owner.',
+        error: 'Only the authorized platform owner email may initialize owner credentials.',
       });
       return;
     }

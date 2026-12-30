@@ -241,7 +241,33 @@ export class PlatformStore {
       this.state = DEFAULT_STATE();
       await this.save(this.state);
     }
+    for (const t of this.state.tenants) {
+      await this.syncTenantToPg(t);
+    }
     return this.state;
+  }
+
+  private async syncTenantToPg(tenant: PlatformTenant): Promise<void> {
+    const pool = getPgPool();
+    if (!pool) return;
+    try {
+      await pool.query(
+        `INSERT INTO tenants (slug, name, status, default_locale)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (slug) DO UPDATE
+           SET name = EXCLUDED.name,
+               status = EXCLUDED.status,
+               default_locale = EXCLUDED.default_locale`,
+        [
+          tenant.slug.toLowerCase().trim(),
+          tenant.name.trim(),
+          tenant.status,
+          tenant.defaultLocale || 'EN',
+        ]
+      );
+    } catch {
+      // Non-fatal in unit tests without migrations
+    }
   }
 
   private async save(next: PlatformState): Promise<void> {
@@ -307,6 +333,7 @@ export class PlatformStore {
       })
     );
     await this.save(s);
+    await this.syncTenantToPg(tenant);
     return tenant;
   }
 
@@ -741,6 +768,7 @@ export class PlatformStore {
       })
     );
     await this.save(s);
+    await this.syncTenantToPg(tenant);
     return tenant;
   }
 

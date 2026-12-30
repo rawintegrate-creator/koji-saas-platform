@@ -114,6 +114,10 @@ export function RequestDemoSection({ appliedScope, onOpenLegal }: RequestDemoSec
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (step < 3) {
+      goNext();
+      return;
+    }
     setValidationError(null);
     if (!privacyConsent) {
       setValidationError('Please confirm your privacy consent before submitting.');

@@ -8,6 +8,33 @@
   transition: background-color 200ms ease, color 200ms ease;
 }
 
+/* Normalize native <select> vertical text centering across portals & storefront */
+select {
+  line-height: 1.25;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* Semantic success & warning surfaces in dark mode */
+html.koji-dark .koji-portal-shell .bg-emerald-50,
+html.koji-dark .koji-portal-shell .bg-\[\#ECFDF3\] {
+  background-color: rgba(22, 131, 74, 0.18) !important;
+  border-color: rgba(75, 199, 132, 0.35) !important;
+  color: #6EE7B7 !important;
+}
+
+html.koji-dark .koji-portal-shell .bg-amber-50 {
+  background-color: rgba(217, 119, 6, 0.18) !important;
+  border-color: rgba(245, 158, 11, 0.35) !important;
+  color: #FCD34D !important;
+}
+
+html.koji-dark .koji-portal-shell .text-emerald-700,
+html.koji-dark .koji-portal-shell .text-emerald-900,
+html.koji-dark .koji-portal-shell .text-\[\#16834A\] {
+  color: #6EE7B7 !important;
+}
+
 html.koji-dark .koji-portal-shell {
   background-color: #101214 !important;
   color: #FAFAF7 !important;

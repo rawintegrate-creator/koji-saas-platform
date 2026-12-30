@@ -359,7 +359,7 @@ export function MarketingHeader({
                   }}
                   aria-expanded={isActive}
                   aria-haspopup="true"
-                  className={`inline-flex items-center gap-1 px-3 py-2 rounded-xl text-[13px] font-medium transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     isActive
                       ? 'bg-[var(--km-brand-soft)] text-[var(--km-brand)]'
                       : 'text-[var(--km-ink-secondary)] hover:text-[var(--km-ink)] hover:bg-[var(--km-surface-subtle)]'
@@ -379,7 +379,7 @@ export function MarketingHeader({
               type="button"
               onClick={() => scrollToSection('#pricing')}
               onMouseEnter={() => setOpenMenu(null)}
-              className="px-3 py-2 rounded-xl text-[13px] font-medium text-[var(--km-ink-secondary)] hover:text-[var(--km-ink)] hover:bg-[var(--km-surface-subtle)] transition-colors cursor-pointer"
+              className="px-2.5 py-2 rounded-xl text-[13px] font-medium whitespace-nowrap shrink-0 text-[var(--km-ink-secondary)] hover:text-[var(--km-ink)] hover:bg-[var(--km-surface-subtle)] transition-colors cursor-pointer"
             >
               Pricing
             </button>
@@ -387,7 +387,7 @@ export function MarketingHeader({
             <a
               href="/discover"
               onMouseEnter={() => setOpenMenu(null)}
-              className="px-3 py-2 rounded-xl text-[13px] font-medium text-[var(--km-ink-secondary)] hover:text-[var(--km-ink)] hover:bg-[var(--km-surface-subtle)] transition-colors"
+              className="px-2.5 py-2 rounded-xl text-[13px] font-medium whitespace-nowrap shrink-0 text-[var(--km-ink-secondary)] hover:text-[var(--km-ink)] hover:bg-[var(--km-surface-subtle)] transition-colors"
             >
               Explore Stores
             </a>
@@ -411,7 +411,7 @@ export function MarketingHeader({
               }}
               aria-expanded={openMenu === 'resources'}
               aria-haspopup="true"
-              className={`inline-flex items-center gap-1 px-3 py-2 rounded-xl text-[13px] font-medium transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 openMenu === 'resources'
                   ? 'bg-[var(--km-brand-soft)] text-[var(--km-brand)]'
                   : 'text-[var(--km-ink-secondary)] hover:text-[var(--km-ink)] hover:bg-[var(--km-surface-subtle)]'

@@ -95,9 +95,10 @@
 }
 
 .km-glass-panel {
-  background: var(--km-glass-bg-scrolled);
-  backdrop-filter: saturate(180%) blur(22px);
-  -webkit-backdrop-filter: saturate(180%) blur(22px);
+  background: var(--km-surface);
+  background: color-mix(in srgb, var(--km-surface) 97%, transparent);
+  backdrop-filter: saturate(180%) blur(24px);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
   border: 1px solid var(--km-border);
   box-shadow: var(--km-glass-shadow);
 }

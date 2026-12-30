@@ -298,7 +298,7 @@ export default function KioskDisplayPortal({ mode }: { mode: 'kiosk' | 'display'
                       </div>
                     </div>
                   ))}
-                  {cart.length === 0 && <p className="text-xs text-[#64676D] py-8 text-center">Tap items on the left to build your order.</p>}
+                  {cart.length === 0 && <p className="text-xs text-[#64676D] py-8 text-center">Tap menu items to build your order.</p>}
                 </div>
               )}
 
