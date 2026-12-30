@@ -93,8 +93,15 @@ test.describe('KOJI Public Commerce & Multi-Tenant Storefront E2E', () => {
     });
     expect(setupRes.tid).toBeTruthy();
 
-    // 3. Verify Superadmin Commerce Entitlements UI toggles + Storefront Builder + Live Tenant Menu UI
+    // 3. Verify Superadmin Dark Mode toggle + Commerce Entitlements UI toggles + Storefront Builder + Live Tenant Menu UI
     await page.goto('/platform', { waitUntil: 'networkidle' });
+    const themeBtn = page.getByTestId('koji-theme-toggle');
+    await expect(themeBtn).toBeVisible();
+    await themeBtn.click();
+    await expect(page.locator('html')).toHaveClass(/koji-dark/);
+    await themeBtn.click();
+    await expect(page.locator('html')).not.toHaveClass(/koji-dark/);
+
     await page.getByRole('button', { name: /Tenant 360/i }).first().click();
     await expect(page.getByText(/Backend-Enforced Commerce Entitlements/i)).toBeVisible();
 
@@ -165,10 +172,11 @@ test.describe('KOJI Public Commerce & Multi-Tenant Storefront E2E', () => {
       },
       data: whPayload,
     });
+    // Verify Realtime SSE connects and auto-pushes `Payment: Paid` WITHOUT clicking Refresh Status!
+    await expect(guestPage.getByTestId('order-sse-status')).toContainText(/Live Updates/i, { timeout: 10_000 });
     expect(whRes.status()).toBe(200);
 
-    await guestPage.getByRole('button', { name: /Refresh Status/i }).click();
-    await expect(guestPage.getByText(/Payment: Paid/i).first()).toBeVisible();
+    await expect(guestPage.getByText(/Payment: Paid/i).first()).toBeVisible({ timeout: 10_000 });
 
     // Send live chat message as pure unauthenticated guest (no staff cookie, no X-Koji-Tenant-Id)
     await guestPage.getByRole('button', { name: /Chat with Store/i }).click();
@@ -176,9 +184,10 @@ test.describe('KOJI Public Commerce & Multi-Tenant Storefront E2E', () => {
     await guestPage.locator('form button[type="submit"]').click();
     await expect(guestPage.getByText(/Please slice the bread!/i)).toBeVisible();
 
-    // Verify Agent Live Chat Inbox tab loads cleanly in /enterprise
+    // Verify Agent Live Chat Inbox tab connects live SSE in /enterprise
     await page.getByRole('tab', { name: /Live Chat Inbox/i }).click();
     await expect(page.getByText(/Live Chat Inbox/i).first()).toBeVisible();
+    await expect(page.getByTestId('inbox-sse-status')).toContainText(/Live/i, { timeout: 10_000 });
 
     const overflowCheck = await guestPage.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
     expect(overflowCheck.sw).toBeLessThanOrEqual(overflowCheck.cw + 2);

@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, Clock, MapPin, Search, Sparkles, Store } from 'lucide-react';
 import { KojiSaasWordmark } from '../shared/KojiBrand';
+import { KojiThemeSwitch } from '../ui/KojiThemeSwitch';
+import { useMarketingTheme } from '../marketing/MarketingThemeContext';
 
 interface DiscoveryStore {
   tenantId: string;
@@ -19,6 +21,7 @@ interface DiscoveryStore {
 }
 
 export default function PublicDiscoveryPage({ onNavigate }: { onNavigate?: (path: string) => void }) {
+  const { isDark } = useMarketingTheme();
   const [stores, setStores] = useState<DiscoveryStore[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [cities, setCities] = useState<string[]>([]);
@@ -69,7 +72,7 @@ export default function PublicDiscoveryPage({ onNavigate }: { onNavigate?: (path
   }, [q, category, city, openNow]);
 
   return (
-    <div className="min-h-screen bg-[#F7F6F2] text-[#181B1D] font-sans">
+    <div className="koji-portal-shell min-h-screen bg-[#F7F6F2] text-[#181B1D] font-sans">
       <header className="sticky top-0 z-20 bg-white/90 backdrop-blur-md border-b border-[#E3E5E8] px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <button
@@ -78,13 +81,14 @@ export default function PublicDiscoveryPage({ onNavigate }: { onNavigate?: (path
             className="inline-flex items-center gap-2 cursor-pointer"
             aria-label="KOJI Home"
           >
-            <KojiSaasWordmark dark={false} heightPx={20} />
+            <KojiSaasWordmark dark={isDark} heightPx={20} />
           </button>
           <span className="hidden sm:inline-flex px-2.5 py-0.5 rounded-full bg-[#FFF1E8] text-[#CE480F] text-[10px] font-bold uppercase tracking-wider">
             Store Discovery
           </span>
         </div>
         <div className="flex items-center gap-2">
+          <KojiThemeSwitch />
           <button
             type="button"
             onClick={() => go('/')}

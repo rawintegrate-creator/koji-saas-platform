@@ -22,6 +22,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { KojiSaasWordmark } from '../components/shared/KojiBrand';
+import { KojiThemeSwitch } from '../components/ui/KojiThemeSwitch';
 import { KojiDataGrid } from '../components/ui/KojiDataGrid';
 import { SpotlightCard } from '../components/ui/adopted/SpotlightCard';
 import { CountUpNumber } from '../components/ui/adopted/CountUpNumber';
@@ -373,7 +374,7 @@ export default function PlatformSuperadminPortal() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#F7F6F2] text-[#181B1D] flex flex-col lg:flex-row font-sans">
+    <div className="koji-portal-shell min-h-screen bg-[#F7F6F2] text-[#181B1D] flex flex-col lg:flex-row font-sans">
       {/* Standalone Superadmin Sidebar (Completely separated from Tenant BackOffice) */}
       <aside className="lg:w-64 shrink-0 bg-[#181B1D] text-white flex flex-col justify-between p-4">
         <div className="space-y-6">
@@ -442,15 +443,18 @@ export default function PlatformSuperadminPortal() {
               Operator: {context.actor?.email} · Storage: <strong>{health?.storageMode || 'loading'}</strong>
             </p>
           </div>
-          <button
-            type="button"
-            onClick={loadAll}
-            disabled={busy}
-            className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-xl border border-[#DFE3DB] bg-white hover:bg-[#F5F6F8] text-xs font-semibold cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} />
-            <span>Sync Platform State</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <KojiThemeSwitch />
+            <button
+              type="button"
+              onClick={loadAll}
+              disabled={busy}
+              className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-xl border border-[#DFE3DB] bg-white hover:bg-[#F5F6F8] text-xs font-semibold cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} />
+              <span>Sync Platform State</span>
+            </button>
+          </div>
         </header>
 
         <main className="p-5 sm:p-7 space-y-6 max-w-7xl w-full mx-auto">

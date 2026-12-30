@@ -401,7 +401,29 @@ async function run() {
     });
     assert.equal(earlyFb.status, 409, 'Feedback before Ready/Completed must return 409');
 
-    // Progress order to Completed -> triggers idempotent Loyalty Points credit!
+    // Order Tracking SSE stream IDOR guard & realtime push verification
+    const sseNoTok = await fetch(`${baseUrl}/api/commerce/orders/${order.orderNumber}/stream?slug=alpha-bakery`);
+    assert.equal(sseNoTok.status, 403, 'Order SSE stream without trackingToken must return 403');
+
+    const sseCtrl = new AbortController();
+    const sseOk = await fetch(
+      `${baseUrl}/api/commerce/orders/${order.orderNumber}/stream?slug=alpha-bakery&trackingToken=${encodeURIComponent(trackingToken)}`,
+      { signal: sseCtrl.signal }
+    );
+    assert.equal(sseOk.status, 200, 'Order SSE stream with valid trackingToken must connect 200');
+    assert.ok((sseOk.headers.get('content-type') || '').includes('text/event-stream'));
+
+    const sseReader = sseOk.body!.getReader();
+    const decoder = new TextDecoder();
+    let sseBuf = '';
+    const readChunk = async () => {
+      const { value } = await sseReader.read();
+      if (value) sseBuf += decoder.decode(value, { stream: true });
+    };
+    await readChunk(); // connected frame
+    assert.ok(sseBuf.includes('event: connected'), 'Order SSE stream must emit connected frame');
+
+    // Progress order to Completed -> triggers idempotent Loyalty Points credit AND pushes live SSE frame!
     let completedRes: any = null;
     for (const next of ['Accepted', 'Preparing', 'Ready', 'Out for Delivery', 'Completed']) {
       completedRes = await reqJson(baseUrl, 'PATCH', `/api/commerce/orders/${order.orderId}/fulfillment`, {
@@ -409,6 +431,9 @@ async function run() {
       });
       assert.equal(completedRes.status, 200);
     }
+    await readChunk();
+    assert.ok(sseBuf.includes('event: orders:updated'), 'Order SSE stream must push live orders:updated event');
+    sseCtrl.abort();
     assert.ok(completedRes.json.loyaltyAwarded?.pointsDelta >= 1, 'Completing order must auto-credit loyalty points');
 
     // Feedback IDOR guard: missing token -> 403; valid token -> 201; duplicate -> 200

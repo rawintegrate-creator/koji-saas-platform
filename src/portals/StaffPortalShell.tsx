@@ -15,6 +15,8 @@ import {
   Store,
 } from 'lucide-react';
 import { KojiSaasWordmark } from '../components/shared/KojiBrand';
+import { KojiThemeSwitch } from '../components/ui/KojiThemeSwitch';
+import { useMarketingTheme } from '../components/marketing/MarketingThemeContext';
 import {
   KojiTabsContent,
   KojiTabsList,
@@ -35,6 +37,7 @@ const DEFAULT_MOBILE_TASKS = [
 export default function StaffPortalShell() {
   const qc = useQueryClient();
   const { context, activeTenantId, loading, signOut, navigatePortal } = usePortalSession();
+  const { isDark } = useMarketingTheme();
   const [activeTab, setActiveTab] = useState('today');
   const [photoSummary, setPhotoSummary] = useState('');
   const [photoCategory, setPhotoCategory] = useState<'opening_inspection' | 'closing_inspection' | 'hygiene_audit' | 'maintenance'>('opening_inspection');
@@ -135,15 +138,16 @@ export default function StaffPortalShell() {
   const completedCount = checklistItems.filter((i) => i.checked).length;
 
   return (
-    <div className="min-h-screen bg-[#F7F6F2] text-[#181B1D] font-sans pb-14">
+    <div className="koji-portal-shell min-h-screen bg-[#F7F6F2] text-[#181B1D] font-sans pb-14">
       <header className="sticky top-0 z-20 px-4 sm:px-6 py-3.5 bg-white/90 backdrop-blur-md border-b border-[#DFE3DB] flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <KojiSaasWordmark dark={false} heightPx={19} />
+          <KojiSaasWordmark dark={isDark} heightPx={19} />
           <span className="px-2 py-0.5 rounded-full bg-[#FFF1E8] text-[#CE480F] text-[10px] font-bold uppercase">
             Staff Mobile
           </span>
         </div>
         <div className="flex items-center gap-2">
+          <KojiThemeSwitch className="w-10 h-10" />
           <button type="button" onClick={() => navigatePortal('/auth')} className="w-10 h-10 rounded-xl border border-[#DFE3DB] flex items-center justify-center cursor-pointer" aria-label="Switch workspace">
             <ArrowLeft className="w-4 h-4" />
           </button>

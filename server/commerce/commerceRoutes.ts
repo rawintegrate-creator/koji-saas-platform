@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import type { Express, Request, Response } from 'express';
 import { z } from 'zod';
 import { verifyPaymentWebhookSignature } from '../infra/providers';
-import { broadcastLiveEvent } from '../liveHub';
+import { attachOrderTrackingClient, broadcastLiveEvent } from '../liveHub';
 import { resolveMemberTokenFromRequest } from '../memberStore';
 import { recordAuditEvent } from '../platform/auditLog';
 import type { EcosystemStore } from '../platform/ecosystemStore';
@@ -882,7 +882,25 @@ export function registerCommerceRoutes(
     } catch (err) { sendErr(res, err); }
   });
 
-  // ==================== 6. ORDER TRACKING (IDOR-GUARDED), FULFILLMENT & REORDER ====================
+  // ==================== 6. ORDER TRACKING (IDOR-GUARDED), REALTIME SSE, FULFILLMENT & REORDER ====================
+  app.get('/api/commerce/orders/:orderRef/stream', async (req, res) => {
+    try {
+      const tenant = await resolvePublicTenantBySlugOrHost(req);
+      const state = await store.loadTenantState(tenant.id);
+      const ref = String(req.params.orderRef || '').trim();
+      const order = state.orders.find(
+        (o) => (o.orderId === ref || o.orderNumber.toUpperCase() === ref.toUpperCase()) && o.tenantId === tenant.id
+      );
+      if (!order) { res.status(404).json({ error: 'Order not found for this tenant.' }); return; }
+      await assertOrderAccess(req, order, tenant.id);
+      attachOrderTrackingClient(req, res, {
+        tenantId: tenant.id,
+        orderId: order.orderId,
+        orderNumber: order.orderNumber,
+      });
+    } catch (err) { sendErr(res, err); }
+  });
+
   app.get('/api/commerce/orders/:orderRef', async (req, res) => {
     try {
       const tenant = await resolvePublicTenantBySlugOrHost(req);

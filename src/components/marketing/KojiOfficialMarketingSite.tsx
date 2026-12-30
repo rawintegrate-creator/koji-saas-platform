@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import '../../styles/koji-marketing.css';
 import { KojiSaasWordmark } from '../shared/KojiBrand';
-import { MarketingThemeProvider, useMarketingTheme } from './MarketingThemeContext';
+import { useMarketingTheme } from './MarketingThemeContext';
 import { MarketingHeader } from './MarketingHeader';
 import { MarketingHero } from './MarketingHero';
 import { DeviceShowcaseSection } from './DeviceShowcaseSection';
@@ -1227,9 +1227,5 @@ function MarketingSiteContent({ onEnterBackOffice }: KojiOfficialMarketingSitePr
 }
 
 export function KojiOfficialMarketingSite(props: KojiOfficialMarketingSiteProps) {
-  return (
-    <MarketingThemeProvider>
-      <MarketingSiteContent {...props} />
-    </MarketingThemeProvider>
-  );
+  return <MarketingSiteContent {...props} />;
 }

@@ -5,6 +5,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { KojiOfficialMarketingSite } from './components/marketing/KojiOfficialMarketingSite';
+import { MarketingThemeProvider } from './components/marketing/MarketingThemeContext';
 import { ErrorBoundary } from './components/backoffice/ErrorBoundary';
 import { PortalSessionProvider } from './context/PortalSessionContext';
 import { KojiQueryProvider } from './context/QueryProvider';
@@ -195,9 +196,10 @@ export default function App() {
   }
 
   return (
-    <KojiMotionRoot>
-      <KojiQueryProvider>
-        <ErrorBoundary>
+    <MarketingThemeProvider>
+      <KojiMotionRoot>
+        <KojiQueryProvider>
+          <ErrorBoundary>
           {effectivePortal === 'marketing' ? (
             <KojiOfficialMarketingSite onEnterBackOffice={() => navigatePortal('/auth')} />
           ) : effectivePortal === 'discover' ? (
@@ -236,8 +238,9 @@ export default function App() {
               </Suspense>
             </PortalSessionProvider>
           )}
-        </ErrorBoundary>
-      </KojiQueryProvider>
-    </KojiMotionRoot>
+          </ErrorBoundary>
+        </KojiQueryProvider>
+      </KojiMotionRoot>
+    </MarketingThemeProvider>
   );
 }

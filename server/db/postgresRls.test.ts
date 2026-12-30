@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getPgPool, runPlatformMigrations, withTenantTransaction } from './postgresPool';
@@ -21,11 +22,19 @@ async function run() {
   }
 
   try {
-    // 1. Run ordered migrations 001..005 twice to prove idempotency
+    // 1. Run ordered migrations 001..009 twice to prove idempotency
     const first = await runPlatformMigrations(ROOT_DIR);
     assert.equal(first.applied, true, `First migration run failed: ${first.error}`);
     const second = await runPlatformMigrations(ROOT_DIR);
     assert.equal(second.applied, true, `Second idempotent migration run failed: ${second.error}`);
+
+    const migRows = await pool.query<{ filename: string }>(
+      `SELECT filename FROM schema_migrations ORDER BY filename ASC`
+    );
+    assert.ok(
+      migRows.rows.length >= 9,
+      `Expected at least 9 migrations (001..009), found ${migRows.rows.length}`
+    );
 
     // 2. Provision two isolated tenants in PostgreSQL
     const tA = (
@@ -136,11 +145,80 @@ async function run() {
     });
     assert.ok(countA >= 1, 'Tenant A product must persist in PostgreSQL');
 
-    // Verify migrations 001..006 enforced FORCE ROW LEVEL SECURITY on app_store_documents
-    const forceRls = await pool.query<{ relforcerowsecurity: boolean }>(
-      `SELECT relforcerowsecurity FROM pg_class WHERE relname = 'app_store_documents' LIMIT 1`
+    // Verify migrations 001..009 enforced FORCE ROW LEVEL SECURITY on core + commerce tables
+    const rlsTables = [
+      'app_store_documents',
+      'commerce_carts',
+      'commerce_payments',
+      'commerce_vouchers',
+      'commerce_voucher_redemptions',
+      'tenant_commerce_entitlements',
+      'commerce_loyalty_ledger',
+      'commerce_order_feedback',
+    ];
+    for (const tbl of rlsTables) {
+      const rlsRow: { rows: Array<{ relforcerowsecurity: boolean }> } = await pool.query(
+        `SELECT relforcerowsecurity FROM pg_class WHERE relname = $1 LIMIT 1`,
+        [tbl]
+      );
+      assert.equal(
+        rlsRow.rows[0]?.relforcerowsecurity,
+        true,
+        `${tbl} must have FORCE ROW LEVEL SECURITY enabled`
+      );
+    }
+
+    // 7. Non-superuser cross-tenant isolation on commerce_loyalty_ledger (migration 009)
+    const c3 = await pool.connect();
+    try {
+      await c3.query('BEGIN');
+      await c3.query('SET LOCAL ROLE koji_rls_tester');
+      await c3.query("SELECT set_config('app.current_tenant_id', $1, true)", [tA]);
+      await c3.query(
+        `INSERT INTO commerce_loyalty_ledger (tenant_id, customer_id, points_delta, balance_after, reason)
+         VALUES ($1, 'cust-alpha-1', 100, 100, 'rls-smoke-award')`,
+        [tA]
+      );
+      await c3.query("SELECT set_config('app.current_tenant_id', $1, true)", [tB]);
+      const crossLoyalty = await c3.query(
+        `SELECT * FROM commerce_loyalty_ledger WHERE customer_id = 'cust-alpha-1'`
+      );
+      assert.equal(crossLoyalty.rows.length, 0, 'FORCE RLS must block cross-tenant commerce_loyalty_ledger SELECT');
+      await c3.query('COMMIT');
+    } finally {
+      await c3.query('RESET app.current_tenant_id').catch(() => undefined);
+      c3.release();
+    }
+
+    // 8. Verify rollback scripts 009 -> 008 -> 007 and clean forward re-apply of 007..009
+    const rollbacksDir = path.resolve(ROOT_DIR, 'server', 'db', 'rollbacks');
+    const migrationsDir = path.resolve(ROOT_DIR, 'server', 'db', 'migrations');
+    for (const rb of [
+      '009_rollback_loyalty_and_feedback.sql',
+      '008_rollback_commerce_hardening.sql',
+      '007_rollback_public_commerce.sql',
+    ]) {
+      const rbSql = await fs.readFile(path.join(rollbacksDir, rb), 'utf8');
+      await pool.query(rbSql);
+    }
+    const afterRb = await pool.query<{ exists: boolean }>(
+      `SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'commerce_loyalty_ledger') AS exists`
     );
-    assert.equal(forceRls.rows[0]?.relforcerowsecurity, true, 'app_store_documents must have FORCE ROW LEVEL SECURITY enabled');
+    assert.equal(afterRb.rows[0].exists, false, 'Rollback 009 must drop commerce_loyalty_ledger');
+
+    for (const fwd of [
+      '007_public_commerce_and_storefront.sql',
+      '008_commerce_hardening_and_redemptions.sql',
+      '009_loyalty_ledger_and_feedback.sql',
+    ]) {
+      const fwdSql = await fs.readFile(path.join(migrationsDir, fwd), 'utf8');
+      await pool.query(fwdSql);
+      await pool.query('INSERT INTO schema_migrations (filename) VALUES ($1) ON CONFLICT DO NOTHING', [fwd]);
+    }
+    const afterFwd = await pool.query<{ exists: boolean }>(
+      `SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'commerce_loyalty_ledger') AS exists`
+    );
+    assert.equal(afterFwd.rows[0].exists, true, 'Forward re-apply of 007..009 must recreate commerce_loyalty_ledger');
 
     await writeAuthoritativeStore('pg-rls-smoke.json', { ok: true, checkedAt: 12345 });
     const roundTrip = await readAuthoritativeStore<{ ok: boolean; checkedAt: number }>('pg-rls-smoke.json', {
@@ -150,7 +228,7 @@ async function run() {
     assert.equal(roundTrip.ok, true);
     assert.equal(roundTrip.checkedAt, 12345);
 
-    console.log('ALL_POSTGRESQL_MIGRATIONS_FORCE_RLS_AND_POOL_ISOLATION_TESTS_PASSED (6/6)');
+    console.log('ALL_POSTGRESQL_MIGRATIONS_001_TO_009_ROLLBACKS_FORCE_RLS_AND_POOL_ISOLATION_TESTS_PASSED (8/8)');
   } finally {
     await pool.end();
   }

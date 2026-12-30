@@ -16,6 +16,8 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { KojiSaasWordmark } from '../components/shared/KojiBrand';
+import { KojiThemeSwitch } from '../components/ui/KojiThemeSwitch';
+import { useMarketingTheme } from '../components/marketing/MarketingThemeContext';
 import { usePortalSession } from '../context/PortalSessionContext';
 import {
   claimOwnerPortalPassword,
@@ -29,6 +31,7 @@ type AuthTab = 'login' | 'register' | 'claim';
 export default function AuthPortal() {
   const { context, loading, activeTenantId, setActiveTenantId, refresh, signOut, navigatePortal } =
     usePortalSession();
+  const { isDark } = useMarketingTheme();
   const [tab, setTab] = useState<AuthTab>('login');
   const [hasUnclaimedOwner, setHasUnclaimedOwner] = useState(false);
 
@@ -105,23 +108,26 @@ export default function AuthPortal() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F6F2] text-[#181B1D] flex flex-col font-sans">
+    <div className="koji-portal-shell min-h-screen bg-[#F7F6F2] text-[#181B1D] flex flex-col font-sans">
       <header className="px-6 py-4 border-b border-[#DFE3DB] bg-white/85 backdrop-blur-md flex items-center justify-between">
         <button
           type="button"
           onClick={() => navigatePortal('/')}
           className="inline-flex items-center gap-3 cursor-pointer"
         >
-          <KojiSaasWordmark dark={false} heightPx={22} />
+          <KojiSaasWordmark dark={isDark} heightPx={22} />
         </button>
-        <button
-          type="button"
-          onClick={() => navigatePortal('/')}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#52585D] hover:text-[#E85B19] cursor-pointer"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to KOJI Website</span>
-        </button>
+        <div className="flex items-center gap-2.5">
+          <KojiThemeSwitch />
+          <button
+            type="button"
+            onClick={() => navigatePortal('/')}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#52585D] hover:text-[#E85B19] cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to KOJI Website</span>
+          </button>
+        </div>
       </header>
 
       <main className="flex-1 flex items-center justify-center p-4 sm:p-8">

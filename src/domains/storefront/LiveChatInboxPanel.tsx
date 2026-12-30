@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { MessageCircle, RefreshCw, Send } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MessageCircle, Radio, RefreshCw, Send } from 'lucide-react';
 
 interface InboxThread {
   orderId: string;
@@ -20,15 +20,24 @@ export function LiveChatInboxPanel({ tenantId }: { tenantId: string }) {
   const [reply, setReply] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [sseLive, setSseLive] = useState(false);
+  const activeOrderIdRef = useRef<string | null>(null);
 
-  const headers = {
-    'Content-Type': 'application/json',
-    'X-Requested-With': 'XMLHttpRequest',
-    'X-Koji-Tenant-Id': tenantId,
-  };
+  useEffect(() => {
+    activeOrderIdRef.current = activeOrderId;
+  }, [activeOrderId]);
 
-  const loadInbox = useCallback(async () => {
-    setLoading(true);
+  const headers = useMemo(
+    () => ({
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      'X-Koji-Tenant-Id': tenantId,
+    }),
+    [tenantId]
+  );
+
+  const loadInbox = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const res = await fetch(`/api/chat/inbox?tenantId=${encodeURIComponent(tenantId)}`, { headers });
@@ -38,12 +47,12 @@ export function LiveChatInboxPanel({ tenantId }: { tenantId: string }) {
     } catch (err) {
       setError((err as Error).message);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  }, [tenantId]);
+  }, [tenantId, headers]);
 
   const loadThread = useCallback(
-    async (orderId: string) => {
+    async (orderId: string, markRead = true) => {
       setActiveOrderId(orderId);
       const res = await fetch(
         `/api/chat/${encodeURIComponent(orderId)}/messages?tenantId=${encodeURIComponent(tenantId)}`,
@@ -52,20 +61,54 @@ export function LiveChatInboxPanel({ tenantId }: { tenantId: string }) {
       if (res.ok) {
         const body = await res.json();
         setMessages(Array.isArray(body.messages) ? body.messages : []);
-        await fetch(`/api/chat/${encodeURIComponent(orderId)}/read?tenantId=${encodeURIComponent(tenantId)}`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({ readerRole: 'staff' }),
-        }).catch(() => undefined);
-        void loadInbox();
+        if (markRead) {
+          await fetch(`/api/chat/${encodeURIComponent(orderId)}/read?tenantId=${encodeURIComponent(tenantId)}`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ readerRole: 'staff' }),
+          }).catch(() => undefined);
+          void loadInbox(true);
+        }
       }
     },
-    [tenantId, loadInbox]
+    [tenantId, headers, loadInbox]
   );
 
   useEffect(() => {
     void loadInbox();
   }, [loadInbox]);
+
+  // Realtime SSE auto-push for staff chat inbox (zero manual polling)
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof EventSource === 'undefined' || !tenantId) return;
+    const es = new EventSource(`/api/live/events?tenantId=${encodeURIComponent(tenantId)}`);
+
+    const onConnected = () => setSseLive(true);
+    const onError = () => setSseLive(false);
+
+    const handleChatEvent = (ev: MessageEvent) => {
+      void loadInbox(true);
+      try {
+        const payload = JSON.parse(ev.data || '{}') as { orderId?: string };
+        if (payload.orderId && payload.orderId === activeOrderIdRef.current) {
+          void loadThread(payload.orderId, false);
+        }
+      } catch {
+        // ignore parse errors
+      }
+    };
+
+    es.addEventListener('connected', onConnected);
+    es.addEventListener('chat:message', handleChatEvent as EventListener);
+    es.addEventListener('chat:read', handleChatEvent as EventListener);
+    es.addEventListener('orders:updated', () => void loadInbox(true));
+    es.onerror = onError;
+
+    return () => {
+      es.close();
+      setSseLive(false);
+    };
+  }, [tenantId, loadInbox, loadThread]);
 
   const handleReply = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -90,10 +133,21 @@ export function LiveChatInboxPanel({ tenantId }: { tenantId: string }) {
   return (
     <div className="bg-white border border-[#E3E5E8] rounded-2xl overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-[420px]">
       <div className="md:col-span-4 border-b md:border-b-0 md:border-r border-[#E3E5E8] flex flex-col">
-        <div className="p-4 border-b border-[#E3E5E8] flex items-center justify-between">
-          <h3 className="text-sm font-extrabold flex items-center gap-1.5">
-            <MessageCircle className="w-4 h-4 text-[#E85B19]" /> Live Chat Inbox ({threads.length})
-          </h3>
+        <div className="p-4 border-b border-[#E3E5E8] flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <h3 className="text-sm font-extrabold flex items-center gap-1.5 truncate">
+              <MessageCircle className="w-4 h-4 text-[#E85B19] shrink-0" /> Live Chat Inbox ({threads.length})
+            </h3>
+            <span
+              data-testid="inbox-sse-status"
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                sseLive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'
+              }`}
+            >
+              <Radio className="w-2.5 h-2.5" />
+              {sseLive ? 'Live' : 'Sync'}
+            </span>
+          </div>
           <button
             type="button"
             onClick={() => void loadInbox()}

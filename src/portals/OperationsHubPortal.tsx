@@ -1,12 +1,15 @@
 import React from 'react';
 import { ArrowLeft, Loader2, LogOut, ShieldAlert } from 'lucide-react';
 import { KojiSaasWordmark } from '../components/shared/KojiBrand';
+import { KojiThemeSwitch } from '../components/ui/KojiThemeSwitch';
+import { useMarketingTheme } from '../components/marketing/MarketingThemeContext';
 import { usePortalSession } from '../context/PortalSessionContext';
 import { DynamicBuildersWorkspace } from '../domains/builders/DynamicBuildersWorkspace';
 import { EnterpriseOperationsWorkspace } from '../domains/enterprise/EnterpriseOperationsWorkspace';
 
 export default function OperationsHubPortal({ mode }: { mode: 'builders' | 'enterprise' }) {
   const { context, activeTenantId, loading, signOut, navigatePortal } = usePortalSession();
+  const { isDark } = useMarketingTheme();
 
   if (loading) {
     return (
@@ -32,15 +35,16 @@ export default function OperationsHubPortal({ mode }: { mode: 'builders' | 'ente
   }
 
   return (
-    <div className="min-h-screen bg-[#F7F6F2] text-[#181B1D] font-sans">
+    <div className="koji-portal-shell min-h-screen bg-[#F7F6F2] text-[#181B1D] font-sans">
       <header className="sticky top-0 z-20 px-6 py-3.5 bg-white/85 backdrop-blur-md border-b border-[#DFE3DB] flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <KojiSaasWordmark dark={false} heightPx={20} />
+          <KojiSaasWordmark dark={isDark} heightPx={20} />
           <span className="px-2.5 py-0.5 rounded-full bg-[#FFF1E8] text-[#CE480F] text-[10px] font-bold uppercase">
             {mode === 'builders' ? 'Dynamic Builders' : 'Enterprise Ops'} · {context.activeTenant?.name}
           </span>
         </div>
         <div className="flex items-center gap-2">
+          <KojiThemeSwitch />
           <button type="button" onClick={() => navigatePortal('/app')} className="px-3 h-9 rounded-xl border border-[#DFE3DB] text-xs font-semibold cursor-pointer">
             Core Back Office
           </button>

@@ -8,6 +8,7 @@ import {
   MessageCircle,
   Minus,
   Plus,
+  Radio,
   Search,
   Send,
   ShoppingBag,
@@ -135,6 +136,8 @@ export default function TenantStorefrontApp({
   const [chatMessages, setChatMessages] = useState<any[]>([]);
   const [chatInput, setChatInput] = useState('');
   const [chatOpen, setChatOpen] = useState(false);
+  const [orderSseLive, setOrderSseLive] = useState(false);
+  const [unreadChatCount, setUnreadChatCount] = useState(0);
 
   // Customer Account state
   const [favorites, setFavorites] = useState<string[]>([]);
@@ -278,6 +281,41 @@ export default function TenantStorefrontApp({
     },
     [tenantHeaders]
   );
+
+  // Realtime per-order SSE subscription (order status + live chat auto-push)
+  useEffect(() => {
+    if (
+      typeof window === 'undefined' ||
+      typeof EventSource === 'undefined' ||
+      !activeOrder?.orderNumber ||
+      !trackingToken
+    ) {
+      setOrderSseLive(false);
+      return;
+    }
+    const streamUrl = `/api/commerce/orders/${encodeURIComponent(activeOrder.orderNumber)}/stream?slug=${encodeURIComponent(slug)}&trackingToken=${encodeURIComponent(trackingToken)}`;
+    const es = new EventSource(streamUrl);
+
+    es.addEventListener('connected', () => setOrderSseLive(true));
+    es.addEventListener('orders:updated', () => {
+      void refreshOrder(activeOrder.orderNumber);
+    });
+    es.addEventListener('chat:message', () => {
+      void loadChat(activeOrder);
+      if (!chatOpen) {
+        setUnreadChatCount((c) => c + 1);
+      }
+    });
+    es.addEventListener('chat:read', () => {
+      void loadChat(activeOrder);
+    });
+    es.onerror = () => setOrderSseLive(false);
+
+    return () => {
+      es.close();
+      setOrderSseLive(false);
+    };
+  }, [activeOrder?.orderId, activeOrder?.orderNumber, trackingToken, slug, refreshOrder, loadChat, chatOpen]);
 
   const handleAddToCart = async (product: Product, choiceIds: string[] = [], qty = 1, note = '') => {
     try {
@@ -831,9 +869,20 @@ export default function TenantStorefrontApp({
             <button type="button" onClick={() => setView('store')} className="inline-flex items-center gap-1.5 text-xs font-bold text-[#64676D] cursor-pointer">
               <ArrowLeft className="w-4 h-4" /> Back to Store
             </button>
-            <button type="button" onClick={() => void refreshOrder(activeOrder.orderNumber)} className="text-xs font-bold underline cursor-pointer">
-              Refresh Status
-            </button>
+            <div className="flex items-center gap-2">
+              <span
+                data-testid="order-sse-status"
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                  orderSseLive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'
+                }`}
+              >
+                <Radio className="w-3 h-3" />
+                {orderSseLive ? 'Live Updates' : 'Connecting...'}
+              </span>
+              <button type="button" onClick={() => void refreshOrder(activeOrder.orderNumber)} className="text-xs font-bold underline cursor-pointer">
+                Refresh Status
+              </button>
+            </div>
           </div>
           <div className="bg-white border border-[#E3E5E8] rounded-3xl p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -943,10 +992,19 @@ export default function TenantStorefrontApp({
 
             <button
               type="button"
-              onClick={() => { setChatOpen(true); void loadChat(activeOrder); }}
+              onClick={() => {
+                setChatOpen(true);
+                setUnreadChatCount(0);
+                void loadChat(activeOrder);
+              }}
               className="inline-flex items-center gap-2 px-4 h-10 rounded-xl bg-[#181B1D] text-white text-xs font-bold cursor-pointer"
             >
               <MessageCircle className="w-4 h-4" /> Chat with Store
+              {unreadChatCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-[#E85B19] text-white text-[10px] font-extrabold">
+                  {unreadChatCount}
+                </span>
+              )}
             </button>
           </div>
         </main>

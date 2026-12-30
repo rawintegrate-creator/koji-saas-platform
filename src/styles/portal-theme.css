@@ -1,0 +1,108 @@
+/* ==========================================================================
+   KOJI Operational Portals — Unified Light & Dark Mode Token Layer
+   Implements KOJI Master Blueprint Gate B (§28) across:
+   /platform, /enterprise, /builders, /rnd, /staff, /auth, /discover
+   ========================================================================== */
+
+.koji-portal-shell {
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+html.koji-dark .koji-portal-shell {
+  background-color: #101214 !important;
+  color: #FAFAF7 !important;
+}
+
+/* Sticky glass headers inside dark portals */
+html.koji-dark .koji-portal-shell header {
+  background-color: rgba(24, 27, 29, 0.9) !important;
+  border-color: #2C3135 !important;
+  color: #FAFAF7 !important;
+}
+
+/* Solid content cards & containers */
+html.koji-dark .koji-portal-shell .bg-white,
+html.koji-dark .koji-portal-shell .bg-white\/85,
+html.koji-dark .koji-portal-shell .bg-white\/90,
+html.koji-dark .koji-portal-shell .bg-white\/80 {
+  background-color: #181B1D !important;
+  color: #FAFAF7;
+}
+
+/* Subtle warm/ivory recessed surfaces */
+html.koji-dark .koji-portal-shell .bg-\[\#F7F6F2\],
+html.koji-dark .koji-portal-shell .bg-\[\#F5F6F8\],
+html.koji-dark .koji-portal-shell .bg-\[\#F0F1F3\],
+html.koji-dark .koji-portal-shell .bg-\[\#ECEDE9\] {
+  background-color: #1F2326 !important;
+}
+
+/* Brand soft accent in dark mode */
+html.koji-dark .koji-portal-shell .bg-\[\#FFF1E8\],
+html.koji-dark .koji-portal-shell .bg-\[\#FFF1E8\]\/60 {
+  background-color: rgba(232, 91, 25, 0.16) !important;
+  color: #F2763A !important;
+}
+
+/* Borders */
+html.koji-dark .koji-portal-shell .border-\[\#DFE3DB\],
+html.koji-dark .koji-portal-shell .border-\[\#E3E5E8\],
+html.koji-dark .koji-portal-shell .border-\[\#F0F1F3\],
+html.koji-dark .koji-portal-shell .border-\[\#C9CECA\],
+html.koji-dark .koji-portal-shell .divide-\[\#F0F1F3\] > :not([hidden]) ~ :not([hidden]) {
+  border-color: #2C3135 !important;
+}
+
+/* Primary & secondary ink */
+html.koji-dark .koji-portal-shell .text-\[\#181B1D\],
+html.koji-dark .koji-portal-shell .text-\[\#17181B\],
+html.koji-dark .koji-portal-shell .text-\[\#25292B\] {
+  color: #FAFAF7 !important;
+}
+
+html.koji-dark .koji-portal-shell .text-\[\#64676D\],
+html.koji-dark .koji-portal-shell .text-\[\#52585D\],
+html.koji-dark .koji-portal-shell .text-\[\#858992\] {
+  color: #B8BFBC !important;
+}
+
+html.koji-dark .koji-portal-shell .text-\[\#CE480F\] {
+  color: #F2763A !important;
+}
+
+/* Inputs, selects & textareas */
+html.koji-dark .koji-portal-shell input,
+html.koji-dark .koji-portal-shell select,
+html.koji-dark .koji-portal-shell textarea {
+  background-color: #25292B !important;
+  border-color: #3B4247 !important;
+  color: #FAFAF7 !important;
+}
+
+html.koji-dark .koji-portal-shell input::placeholder,
+html.koji-dark .koji-portal-shell textarea::placeholder {
+  color: #858D90 !important;
+}
+
+/* Tables & hover rows */
+html.koji-dark .koji-portal-shell thead,
+html.koji-dark .koji-portal-shell th {
+  background-color: #1F2326 !important;
+  color: #B8BFBC !important;
+  border-color: #2C3135 !important;
+}
+
+html.koji-dark .koji-portal-shell tr:hover td {
+  background-color: rgba(255, 255, 255, 0.03);
+}
+
+/* Dark-mode buttons with dark background stay clearly contrasted */
+html.koji-dark .koji-portal-shell .bg-\[\#181B1D\].text-white {
+  background-color: #25292B !important;
+  border-color: #3B4247 !important;
+  color: #FAFAF7 !important;
+}
+
+html.koji-dark .koji-portal-shell .hover\:bg-\[\#F7F6F2\]:hover {
+  background-color: #25292B !important;
+}

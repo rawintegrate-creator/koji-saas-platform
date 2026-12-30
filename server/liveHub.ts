@@ -30,16 +30,28 @@ const PUBLIC_SAFE_EVENTS = new Set<LiveEventName>([
   'site-config:updated',
 ]);
 
+/**
+ * Narrowly-scoped customer order-tracking SSE channel:
+ * Only delivered to clients authorized via cryptographically random `trackingToken`
+ * (or owning session) for THAT exact `(tenantId, orderId)`.
+ */
+const ORDER_TRACKING_EVENTS = new Set<LiveEventName>([
+  'orders:updated',
+  'chat:message',
+  'chat:read',
+]);
+
 interface LiveClient {
   id: number;
   res: Response;
   tenantId: string;
   branchId: string | null;
+  scopedOrderId: string | null;
   authenticated: boolean;
   actorEmail: string | null;
   isPlatformOperator: boolean;
   allowedTenantIds: Set<string>;
-  channel: 'staff' | 'display' | 'public';
+  channel: 'staff' | 'display' | 'public' | 'order_tracking';
   connectedAt: number;
 }
 
@@ -125,6 +137,23 @@ export function broadcastLiveEvent(
   const frame = `event: ${event}\ndata: ${serialized}\n\n`;
 
   for (const [id, client] of clients.entries()) {
+    // Narrowly-scoped per-order customer tracking stream (verified via trackingToken)
+    if (client.channel === 'order_tracking') {
+      if (!ORDER_TRACKING_EVENTS.has(event)) continue;
+      if (!effectiveScopeTenantId || client.tenantId !== effectiveScopeTenantId) continue;
+      const evOrderId = typeof payload.orderId === 'string' ? payload.orderId : '';
+      const evOrderNum = typeof payload.orderNumber === 'string' ? payload.orderNumber : '';
+      if (!client.scopedOrderId || (evOrderId !== client.scopedOrderId && evOrderNum !== client.scopedOrderId)) {
+        continue;
+      }
+      try {
+        client.res.write(frame);
+      } catch {
+        clients.delete(id);
+      }
+      continue;
+    }
+
     // Hard security boundary: never send private operational/chat/staff events to unauthenticated clients
     if (!isPublicSafe && !client.authenticated) continue;
 
@@ -243,6 +272,7 @@ export function registerLiveStreamRoute(
       res,
       tenantId: effectiveTenantId,
       branchId: branchIdRaw || null,
+      scopedOrderId: null,
       authenticated: Boolean(caller),
       actorEmail: caller?.email || null,
       isPlatformOperator,
@@ -270,5 +300,59 @@ export function registerLiveStreamRoute(
         heartbeatTimer = null;
       }
     });
+  });
+}
+
+/**
+ * Attaches an SSE stream strictly scoped to a single verified `(tenantId, orderId)` pair.
+ * Caller MUST verify `trackingToken` or owning session before invoking this helper.
+ */
+export function attachOrderTrackingClient(
+  req: Request,
+  res: Response,
+  scope: { tenantId: string; orderId: string; orderNumber?: string }
+): void {
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  if (typeof res.flushHeaders === 'function') {
+    res.flushHeaders();
+  }
+
+  const id = nextClientId++;
+  clients.set(id, {
+    id,
+    res,
+    tenantId: scope.tenantId,
+    branchId: null,
+    scopedOrderId: scope.orderId,
+    authenticated: false,
+    actorEmail: null,
+    isPlatformOperator: false,
+    allowedTenantIds: new Set([scope.tenantId]),
+    channel: 'order_tracking',
+    connectedAt: Date.now(),
+  });
+  ensureHeartbeat();
+
+  res.write(
+    `retry: 3000\nevent: connected\ndata: ${JSON.stringify({
+      ok: true,
+      clientId: id,
+      tenantId: scope.tenantId,
+      orderId: scope.orderId,
+      orderNumber: scope.orderNumber || null,
+      channel: 'order_tracking',
+      ts: Date.now(),
+    })}\n\n`
+  );
+
+  req.on('close', () => {
+    clients.delete(id);
+    if (clients.size === 0 && heartbeatTimer) {
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+    }
   });
 }
